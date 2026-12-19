@@ -59,7 +59,7 @@ export function make(kind:Kind,x:number,z:number,opts:Partial<Item>={}):Item{
  const tower=kind==='Tower'
  return {id:crypto.randomUUID(),seed:Math.floor(Math.random()*1e7),kind,x,z,angle:0,
  w:tower?3:kind==='Cottage'?4:kind==='Pond'?3:kind==='Tree'?4:kind==='Blossom'?3:kind==='Rock'?.85:kind==='Rose'?1.25:1.6,
- d:tower?3:3.7,h:tower?5.8:kind==='Cottage'?3.4:kind==='Wall'?1.45:.85,
+ d:tower?3:3.7,h:tower?5.8:kind==='Cottage'?3.85:kind==='Wall'?1.45:.85,
  pitch:tower?2.7:1.95,eaves:.28,lift:0,flat:false,chimney:!tower,wall:tower?'#dac3a2':'#ffe8ba',roof:tower?'#536987':'#bd522c',finish:tower?'Masonry':'Timber',shutters:'#447b86',points:[],level:0,bays:{},...opts}
 }
 export const home={x:0,z:0,distance:32,yaw:.25,tilt:.36}

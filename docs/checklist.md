@@ -2,9 +2,9 @@
 - [x] Art direction and illustrated tool sheet
 - [x] Foundation, deterministic terrain, camera
 - [x] Architecture and neighbour response
-- [ ] Landscape editing and environment
-- [ ] Animation and sound
-- [ ] Cinematic director and clock
-- [ ] World storage and history
+- [x] Landscape editing and environment
+- [x] Animation and sound
+- [x] Cinematic director and clock
+- [x] World storage and history
 - [ ] Browser and geometry audit, performance
 - [ ] Build, documentation and delivery

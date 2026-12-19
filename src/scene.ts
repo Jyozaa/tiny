@@ -1,3 +1,5 @@
+import {Life} from './life'
+import {Director,safe} from './director'
 import * as T from 'three'
 import {Field} from './field'
 import {terrain,vegetation,fence} from './garden'
@@ -17,15 +19,25 @@ export class Stage{
  aim=new V()
  last=performance.now()
  quality=1
+ director=new Director()
+ life:Life
+ low=false
+ reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+ tweens=new Map<T.Object3D,{age:number,plant:boolean,wood:boolean}>()
+ animate(a:Item){
+ const obj=this.object(a)
+ if(obj&&!this.reduced)this.tweens.set(obj,{age:0,plant:!building(a)&&!boundary(a),wood:a.kind==='Fence'||a.kind==='Cottage'})
+ }
  anim=(dt:number)=>{void dt}
  constructor(public canvas:HTMLCanvasElement,public world:World){
  this.render=new T.WebGLRenderer({canvas,antialias:true,alpha:false})
  this.render.shadowMap.enabled=true
  this.render.shadowMap.type=T.PCFSoftShadowMap
  this.view={...world.camera}
- this.sync()
+ this.sync();this.life=new Life(this)
  this.resize()
  addEventListener('resize',()=>this.resize())
+ if(this.reduced)this.life.step(0)
  this.frame()
  }
  resize(){
@@ -42,12 +54,12 @@ export class Stage{
  const obj=build();obj.userData.id=id;this.objects.set(id,{obj,key});this.scene.add(obj)
  }
  for(let x=-50;x<50;x+=10)for(let z=-50;z<50;z+=10){
- const key=f.near(x+5,z+5,5.2).map(a=>f.keys.get(a)).join()
+ const key=f.near(x+5,z+5,5.2).map(a=>brush(a)?f.keys.get(a):[a.kind,a.x,a.z,a.w,a.d,a.angle].join(':')).join()
  put('tile:'+x+','+z,key,()=>terrain(f,x,z))
  }
  for(const a of f.items){
  if(brush(a)&&!boundary(a)||!f.visible(a))continue
- const key=f.keys.get(a)+f.near(a.x,a.z,radius(a)).filter(v=>brush(v)||building(v)).map(v=>f.keys.get(v)).join()
+ const key=f.keys.get(a)+(boundary(a)?f.items:f.near(a.x,a.z,radius(a))).filter(v=>brush(v)||(building(a)&&building(v))).map(v=>f.keys.get(v)).join()
  put(a.id,key,()=>building(a)?architecture(a,f):boundary(a)?fence(a,f):vegetation(a,f))
  }
  for(const [id,{obj}] of this.objects)if(!seen.has(id)){dispose(obj);this.objects.delete(id)}
@@ -56,16 +68,31 @@ export class Stage{
  frame=()=>{
  requestAnimationFrame(this.frame)
  const now=performance.now()
- if(document.hidden)return
+ if(document.hidden||(this.low&&now-this.last<32))return
  const dt=clamp((now-this.last)*.001,0,.08);this.last=now
- time.value+=dt;this.anim(dt)
+ if(!this.reduced){
+ time.value+=dt
+ this.life.step(dt)
+ for(const [obj,t] of this.tweens){
+ t.age+=dt
+ const n=clamp(t.age/(t.plant?.46:t.wood?.34:.23))
+ const b=Math.sin(n*Math.PI)*(1-n)
+ obj.scale.y=t.plant?1-(1-n)**3+.18*b:1-(1-n)**4*.23+b*(t.wood?.068:.024)
+ obj.scale.x=obj.scale.z=1+(t.plant?-.18:.035)*b
+ if(n===1)this.tweens.delete(obj)
+ }
+ }
+ this.anim(dt)
  const c=this.view
- for(const k of Object.keys(c) as (keyof typeof c)[])c[k]+=(this.world.camera[k]-c[k])*(1-Math.exp(-dt*12))
- const d=c.distance*Math.max(1,1.2/this.camera.aspect)
+ if(this.director.active)this.director.step(dt,c,this.field);else for(const k of Object.keys(c) as (keyof typeof c)[])c[k]+=(this.world.camera[k]-c[k])*(1-Math.exp(-dt*12))
+ const d=c.distance*clamp(1.14/this.camera.aspect,1,1.64)
  this.aim.set(c.x,this.field.height(c)+2.76,c.z)
  this.camera.position.set(Math.sin(c.yaw)*Math.cos(c.tilt),Math.sin(c.tilt),Math.cos(c.yaw)*Math.cos(c.tilt)).multiplyScalar(d).add(this.aim)
+ this.camera.position.y=this.aim.y+safe(c,this.field,this.camera.aspect)
  this.camera.lookAt(this.aim)
  for(const {obj} of this.objects.values()){if(!obj.userData.tree)continue;const v=obj.position;const dx=v.x-c.x,dz=v.z-c.z;const u=dx*Math.sin(c.yaw)+dz*Math.cos(c.yaw);obj.visible=u<d*.35||Math.abs(dx*Math.cos(c.yaw)-dz*Math.sin(c.yaw))>d*.49}
+ this.light.fog.near=d-1
+ this.light.fog.far=d+34
  this.light.update(this.world.hour,dt,this.aim)
  this.render.render(this.scene,this.camera)
  }

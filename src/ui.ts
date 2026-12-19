@@ -1,0 +1,155 @@
+import {Editor} from './editor'
+import {building,boundary,brush,clamp,createWorld,groups,home,path,type Kind,type Item} from './world'
+import {display,reset} from './clock'
+import {icon,type Icon} from './icons'
+
+const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(action:string,name:string,i?:Icon,extra='',body='')=>`<button type="button" data-do="${action}" aria-label="${name}" title="${name}" ${extra}>${i?icon(i):''}${body||(!i?name:'')}</button>`
+const toggle=(k:string,label:string,v:boolean)=>`<label>${label}<input data-prop="${k}" type="checkbox" ${v?'checked':''}></label>`
+const range=(k:string,label:string,v:number,min=0,max=1,step=.05)=>`<label>${label}<input type="range" aria-label="${label}" data-prop="${k}" value="${v}" min="${min}" max="${max}" step="${step}"></label>`
+const select=(k:string,label:string,v:string,choices:string[])=>`<label>${label}<select aria-label="${label}" data-prop="${k}">${choices.map(c=>`<option ${v===c?'selected':''}>${c}</option>`).join('')}</select></label>`
+function inspector(a:Item){
+ let html=`<header><h2>${a.kind}</h2>${btn('copy','Duplicate','copy')}${btn('delete','Delete','delete')}${btn('close','Deselect','close')}</header>`
+ if(building(a)){
+ const tower=a.kind==='Tower'
+ html+=range('angle','Rotate',a.angle,-360,360,1)+range('w',tower?'Diameter':'Width',a.w,1.9,9)+(!tower?range('d','Depth',a.d,2,9):'')+range('h','Height',a.h,1.9,10)+range('lift','Elevation',a.lift,0,3)
+ html+=select('finish','Surface',a.finish,['Timber','Lime','Masonry'])+select('profile','Roof',a.flat?'Parapet':tower?'Spire':'Gable',[tower?'Spire':'Gable','Parapet'])
+ if(!a.flat)html+=range('pitch','Roof rise',a.pitch,.55,5)+range('eaves','Overhang',a.eaves,.08,.66)
+ if(!tower)html+=toggle('chimney','Chimney',a.chimney)
+ html+=`<label>Colours <span class="swatches">${(['wall','roof','shutters'] as const).map(k=>`<input type="color" title="${k}" aria-label="${k}" data-prop="${k}" value="${a[k]}">`).join('')}</span></label>`
+ html+='<details><summary>Openings</summary>'
+ const levels=Math.max(1,Math.floor(a.h/1.8))
+ for(let i=0;i<4;i++){
+ let n=tower?1:Math.max(1,Math.floor((i%2?a.d:a.w)/1.35))
+ if(!i&&n===2)n=3
+ for(let j=0;j<levels;j++)for(let k=0;k<n;k++){
+ const id=tower?i*10+j:i*100+k*10+j
+ html+=select('bay'+id,['Front','Right','Back','Left'][i]+' '+(j+1)+'.'+(k+1),a.bays[id]??'Auto',['Auto','Window',...(!j?['Door']:[]),'Lantern','Blank'])
+ }
+ }
+ html+='</details>'
+ }else if(boundary(a))html+=range('h','Height',a.h,.5,3)+select('kind','Material',a.kind,['Fence','Wall'])
+ else{
+ html+=range('w',path(a)?'Width':brush(a)?'Radius':'Size',a.w,path(a)?.6:.5,7)
+ if(path(a))html+=select('kind','Surface',a.kind,['Dirt','Stone'])
+ }
+ return html
+}
+function palette(e:Editor,k:Kind){
+ const options=groups.find(v=>v.includes(k))!
+ const a=e.fresh({x:0,z:0})
+ return `<div class="palette surface">${options.map(v=>btn('tool'+v,v,undefined,`aria-pressed="${k===v}"`)).join('')}${brush(a)&&!boundary(a)?range('brush',path(a)?'Width':'Radius',a.w,.65,6):''}${btn('close','Cancel','close')}</div>`
+}
+function panel(e:Editor){
+ const o=e.options,c=o.clock,w=e.world,p=e.panel
+ let html=''
+ if(p==='Worlds'){
+ html=`<input type="text" aria-label="World name" data-prop="name" value="${escape(w.name)}" maxlength="32"><div class="worlds">${e.library.worlds.map((v,i)=>btn('world'+i,escape(v.name),undefined,`aria-pressed="${w===v}"`)).join('')}</div>
+ <div class="row">${btn('new','New meadow')}${btn('village','New village')}</div>
+ <div class="row">${btn('export','Export')}${btn('import','Import')}${e.library.worlds.length>1?btn('remove','Delete world','delete'):''}</div>
+ <input type="file" hidden accept=".json" id="file">
+ ${select('quality','Graphics',o.quality<1?'Low':o.quality>1.4?'High':'Balanced',['Low','Balanced','High'])}
+ ${btn('home','Reset view')}`
+ }
+ if(p==='Daylight')html=`<div class="row">${['Dawn','Day','Dusk','Night'].map((n,i)=>btn('hour'+i,n)).join('')}</div>${range('hour','Time',w.hour,0,24,.1)}${toggle('cycle','Day cycle',w.auto)}`
+ if(p==='Sound')html=toggle('mute','Mute',o.mute)+range('master','Master',o.master)+range('nature','Ambience',o.nature)+range('build','Construction',o.build)+range('timer','Timer',o.timer)
+ if(p==='Controls')html=`<dl><dt>Orbit</dt><dd>Drag open land or right drag</dd><dt>Pan</dt><dd>Shift + drag or middle drag</dd><dt>Zoom</dt><dd>Scroll or pinch</dd><dt>Move</dt><dd>Drag an object or path point</dd><dt>Build</dt><dd>Choose a tool, click to place or drag to paint</dd><dt>Cancel</dt><dd>Esc or right click</dd><dt>Rotate</dt><dd>R or select and slide</dd><dt>History</dt><dd>⌘ / Ctrl + Z, Shift to redo</dd></dl>
+ <div class="row">${btn('out','Zoom out','minus')}${btn('home','Reset view')}${btn('in','Zoom in','plus')}</div>`
+ if(p==='Session')html=(['Focus','Short','Long','every'] as const).map((k,i)=>`<label>${['Focus (min)','Short break (min)','Long break (min)','Intervals'][i]}<input type="number" min="1" max="${i===3?12:180}" value="${c[k]}" data-prop="clock${k}"></label>`).join('')+toggle('auto','Auto start',c.auto)+toggle('chime','Chime',c.chime)+toggle('power','Low power',o.power)
+ if(p==='Camera')html=toggle('still','Stationary',e.stage.director.still)+range('motion','Movement',o.motion,.2,2,.1)+btn('next','Next view')
+ return `<aside class="surface ${p==='Worlds'?'left':''}"><header><h2>${p}</h2>${btn('close','Close','close')}</header>${html}</aside>`
+}
+function tools(e:Editor){
+ const a=e.active,h=e.history
+ return `<div class="top left surface world">${btn('Worlds','Worlds',undefined,'',icon('menu')+'<strong>'+escape(e.world.name)+'</strong>'+icon('down'))}</div>
+ <div class="top right">${btn('Daylight','Daylight','sun','class="surface"')}${btn('Sound','Sound',e.options.mute?'mute':'sound','class="surface"')}${btn('focus','Focus','hour','class="surface primary"','Focus')}</div>
+ <div class="bottom left surface history">${btn('undo','Undo','undo',h.past.length?'':'disabled')}${btn('redo','Redo','redo',h.future.length?'':'disabled')}</div>
+ <div class="bottom right surface">${btn('Controls','Controls','help')}</div>
+ <div class="dock surface">${btn('close','Select','pointer',`aria-pressed="${!a}"`)}<i></i>${groups.map((ks,i)=>btn('tool'+ks[0],ks[0],undefined,`aria-pressed="${!!a&&ks.includes(a)}"`,`<span class="art" style="background-position:${(i%4)*100/3}% ${i<4?0:100}%"></span>`)).join('')}</div>
+ ${a&&!e.panel?palette(e,a):''}${e.item&&!e.panel?`<aside class="surface inspect">${inspector(e.item)}</aside>`:''}`
+}
+function focus(e:Editor){
+ const c=e.options.clock
+ if(e.minimized)return `<div class="top right surface">${btn('hide','Show timer','hour')}</div>`
+ return `<div class="top left surface">${btn('focus','Build','back','','Build')}</div>
+ <div class="top right">${btn('Camera','Camera','camera','class="surface"')}${btn('Sound','Sound','sound','class="surface"')}${btn('Session','Session','settings','class="surface"')}${btn('hide','Hide timer','eye','class="surface"')}</div>
+ <div class="clock surface">${btn('reset','Reset','reset')}<div><small>${c.phase==='Focus'?'Focus '+(1+c.done%c.every)+' / '+c.every:c.phase+' break'}</small><time>${display(c)}</time></div>
+ ${btn('toggle',c.end?'Pause':c.left<c[c.phase]*60000?'Resume':'Start',c.end?'pause':'play','class="primary"')}${btn('skip','Skip','skip')}</div>`
+}
+export function ui(e:Editor){
+ const main=document.querySelector('main')!,o=e.options
+ function draw(){
+ const a=main.querySelector('aside'),scroll=a?.scrollTop??0,opened=a?.querySelector('details')?.open
+ const message=e.message||e.library.warning
+ main.innerHTML=(o.focus?focus(e):tools(e))+(e.panel?panel(e):'')+(message?`<output class="surface">${escape(message)}</output>`:'')
+ const b=main.querySelector('aside')
+ if(b){const d=b.querySelector('details');if(d&&opened)d.open=true;b.scrollTop=scroll}
+ }
+ e.redraw=draw;e.updateClock=()=>{const t=main.querySelector('time');if(t)t.textContent=display(o.clock)}
+ const actions:Record<string,()=>void>={
+ focus:()=>e.focus(),hide:()=>{e.minimized=!e.minimized;e.panel=''},
+ undo:()=>e.undo(),redo:()=>e.undo(true),delete:()=>e.remove(),copy:()=>e.duplicate(),
+ close:()=>{if(e.panel)e.panel='';else e.tool()},
+ home:()=>{e.world.camera={...home};e.save();e.panel=''},
+ new:()=>addWorld(false),village:()=>addWorld(true),
+ remove:()=>{if(confirm('Delete this world?')){const w=e.world;e.switch(e.library.worlds.find(v=>v!==w)!);e.library.remove(w)}},
+ export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(e.world)],{type:'application/json'}));a.download=e.world.name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+ import:()=>{const input=main.querySelector<HTMLInputElement>('#file')!;input.onchange=async()=>{try{const file=input.files![0];if(file.size>5000000)throw Error();e.switch(e.library.import(await file.text()))}catch{e.message='Cannot open this world.';draw()}};input.click()},
+ in:()=>e.zoom(-.18),out:()=>e.zoom(.18),next:()=>{const d=e.stage.director;d.still=false;d.next(e.stage.view,e.stage.field);e.panel=''},
+ reset:()=>e.timer('reset'),toggle:()=>e.timer('toggle'),skip:()=>e.timer('skip')
+ }
+ function addWorld(v:boolean){const w=createWorld((v?'Briar Glen ':'Meadow ')+(e.library.worlds.length+1),v);e.library.worlds.push(w);e.switch(w)}
+ main.onclick=ev=>{
+ const el=(ev.target as HTMLElement).closest('button'),k=el?.dataset.do
+ if(!k)return
+ e.message='';e.audio.play()
+ if(k==='import'){actions.import();return}
+ if(actions[k])actions[k]()
+ else if(k.startsWith('tool'))e.tool(k.slice(4) as Kind)
+ else if(k.startsWith('hour')){e.world.auto=false;e.world.hour=[6.7,14,17.54,23][Number(k.slice(4))];e.save()}
+ else if(k.startsWith('world'))e.switch(e.library.worlds[Number(k.slice(5))])
+ else{e.cancel();e.panel=e.panel===k?'':k}
+ draw()
+ }
+ main.oninput=ev=>{
+ const input=ev.target as HTMLInputElement,k=input.dataset.prop
+ if(k==='hour'){e.world.hour=+input.value;e.world.auto=false}
+ if(k&&input.type==='range'&&e.item&&['w','d','h','lift','angle','pitch','eaves'].includes(k)){
+ const a={...e.item,[k]:+input.value}
+ if(a.kind==='Tower')a.d=a.w
+ e.show(a)
+ }
+ }
+ main.onchange=ev=>{
+ const input=ev.target as HTMLInputElement,k=input.dataset.prop
+ if(!k)return
+ const v=input.value,n=+v,c=input.checked
+ e.clear(e.preview)
+ if(k==='brush'&&e.active)e.widths[e.active]=n
+ else if(k==='hour')e.world.hour=n
+ else if(k==='cycle')e.world.auto=c
+ else if(k==='name')e.world.name=v.trim()||e.world.name
+ else if(k==='quality'){o.quality=v==='Low'?.8:v==='High'?1.8:1.3;e.quality()}
+ else if(k==='still')e.stage.director.still=c
+ else if(k==='motion')o.motion=e.stage.director.speed=n
+ else if(k==='auto'||k==='chime')o.clock[k]=c
+ else if(k.startsWith('clock')){
+ const prop=k.slice(5) as 'Focus'|'Short'|'Long'|'every'
+ o.clock[prop]=clamp(Math.round(n),1,prop==='every'?12:180)
+ if(o.clock.phase===prop)reset(o.clock)
+ }else if(k==='power'){o.power=c;e.quality()}
+ else if(k==='mute'||k==='master'||k==='nature'||k==='timer'||k==='build'){
+ if(k==='mute')o.mute=c;else o[k]=n;e.audio.adjust()
+ }else if(e.item){
+ if(k.startsWith('bay')){
+ const bays={...e.item.bays}
+ if(v==='Auto')delete bays[k.slice(3)];else bays[k.slice(3)]=v as 'Window'
+ e.edit({bays})
+ }else if(k==='profile')e.edit({flat:v==='Parapet'})
+ else if(k==='w'&&e.item.kind==='Tower')e.edit({w:n,d:n})
+ else e.edit({[k]:input.type==='range'?n:input.type==='checkbox'?c:v})
+ }
+ e.save();draw()
+ }
+ draw()
+}
