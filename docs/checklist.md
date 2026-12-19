@@ -6,5 +6,5 @@
 - [x] Animation and sound
 - [x] Cinematic director and clock
 - [x] World storage and history
-- [ ] Browser and geometry audit, performance
-- [ ] Build, documentation and delivery
+- [x] Browser and geometry audit, performance
+- [x] Build and documentation for GitHub delivery
