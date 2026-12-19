@@ -446,3 +446,12 @@ output {
     transition: none !important;
   }
 }
+.grip{position:absolute;translate:-50% -50%;width:30px;height:30px;min-height:0;padding:4px;background:#fff8dcf0;color:#334d42;box-shadow:0 2px 6px #2b291f5e;touch-action:none;border:1px solid #fff8de}
+.grip svg{width:18px;height:18px}
+.grip:hover,.grip:active{color:#fff6d8;background:#386050;transform:scale(1.14)}
+body[data-grabbing] .grip{opacity:.65;pointer-events:none}
+.inspect.compact{width:auto;max-width:96vw;top:auto;bottom:calc(var(--gap) + var(--tool)*1.26 + 10px);left:50%;right:auto;transform:translateX(-50%);padding:5px 11px 5px 19px}
+.compact header{margin:0;gap:3px}
+.compact h2{font-size:17px;margin-right:12px}
+.compact svg{width:19px}
+@media(max-width:850px){.inspect.compact{bottom:calc(var(--tool)*1.26 + 68px)}}

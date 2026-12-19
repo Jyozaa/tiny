@@ -1,6 +1,5 @@
 import * as T from 'three'
-import { architecture } from './architecture'
-import { vegetation } from './garden'
+import {projectGrips,reshape,facadeSlot,type Grip} from './grips'
 import { Stage } from './scene'
 import {
   History,
@@ -35,13 +34,6 @@ type Drag = {
   moved: boolean
   node: number
 }
-const ghost = new T.MeshLambertMaterial({
-  vertexColors: true,
-  transparent: true,
-  opacity: 0.68,
-  side: T.DoubleSide,
-  forceSinglePass: true,
-})
 const gold = new T.LineBasicMaterial({
   color: 0xfff3ae,
   depthTest: false,
@@ -72,8 +64,39 @@ export class Editor {
   touch = new Map<number, Point>()
   pinch = 0
   midpoint?: Point
-  model?: T.Group
-  modelKey = ''
+  detail=false
+  repeat=false
+  draft?:Item
+  pending?:Item
+  grip?:{key:Grip,x:number,y:number,item:Item,scale:number}
+  pointer?:Point
+  placement?:Item
+  controls(){
+    if(!this.panel&&!this.options.focus&&this.item)projectGrips(this.draft??this.item,this.stage.camera,this.stage.field)
+  }
+  handle(e:PointerEvent,key:Grip){
+    if(!this.item||e.button)return
+    e.preventDefault()
+    this.stage.canvas.setPointerCapture(e.pointerId)
+    this.grip={key,x:e.clientX,y:e.clientY,item:this.item,scale:this.stage.view.distance*.52/innerHeight*clamp(1.14/this.stage.camera.aspect,1,1.64)}
+    document.body.dataset.grabbing=key
+  }
+  restore(){
+    this.pending=undefined
+    this.grip=undefined
+    delete document.body.dataset.grabbing
+    if(this.draft){this.draft=undefined;this.stage.sync()}
+  }
+  flush(){
+    const a=this.pending
+    if(!a)return
+    this.pending=undefined
+    this.draft=a
+    const exists=this.world.items.some(v=>v.id===a.id)
+    this.stage.sync(exists?this.world.items.map(v=>v.id===a.id?a:v):[...this.world.items,a],a)
+    this.clear(this.marker)
+    if(exists&&line(a))this.outline(this.marker,a)
+  }
   constructor(
     public library: Library,
     public world: World,
@@ -87,6 +110,7 @@ export class Editor {
     s.director.speed = options.motion
     if (options.focus) s.director.start(s.view, s.field)
     this.quality()
+    s.before=()=>this.flush();s.after=()=>this.controls()
     s.anim = (dt) => {
       if (this.world.auto) this.world.hour = (this.world.hour + dt * 0.066) % 24
     }
@@ -94,9 +118,25 @@ export class Editor {
     canvas.onpointerdown = (e) => this.down(e)
     canvas.onpointermove = (e) => this.move(e)
     canvas.onpointerup = (e) => this.up(e)
-    canvas.onpointercancel = () => this.cancel()
+    canvas.onpointercancel = () => {this.cancel();this.mark()}
+    canvas.ondblclick=e=>{
+      const a=this.item
+      if(!a||!building(a)||this.options.focus||this.active)return
+      this.rayAt(e as PointerEvent)
+      const obj=s.object(a)
+      if(!obj)return
+      const hit=this.ray.intersectObject(obj,true)[0]
+      if(!hit)return
+      const h=hit.point.y-obj.position.y
+      if(h>a.h){this.edit({flat:!a.flat,h:Math.max(1.9,a.h)});return}
+      const slot=facadeSlot(a,hit.point.x,h,hit.point.z)
+      const prev=a.bays[slot.id]??(slot.door?'Door':'Window')
+      const next=prev==='Window'?'Lantern':prev==='Lantern'?'Blank':prev==='Blank'&&!slot.level?'Door':'Window'
+      this.edit({bays:{...a.bays,[slot.id]:next}})
+    }
+    window.addEventListener('blur',()=>{this.cancel();this.mark()})
     canvas.onpointerleave = () => {
-      if (!this.drag) this.clear(this.preview)
+      if (!this.drag&&!this.grip){this.clear(this.preview);if(this.active)this.restore()}
     }
     canvas.oncontextmenu = (e) => e.preventDefault()
     canvas.onwheel = (e) => {
@@ -171,13 +211,11 @@ export class Editor {
     this.refresh()
   }
   clear(g: T.Group) {
-    if (g === this.preview && this.model) {
-      dispose(this.model)
-      this.model = undefined
-    }
+
     while (g.children.length) dispose(g.children[0])
   }
   cancel() {
+    this.restore();this.placement=undefined
     this.clear(this.preview)
     this.touch.clear()
     this.drag = undefined
@@ -187,6 +225,7 @@ export class Editor {
   tool(k?: Kind) {
     this.cancel()
     this.panel = ''
+    this.detail=false;this.repeat=false
     this.active = k
     this.selected = undefined
     this.mark()
@@ -194,7 +233,7 @@ export class Editor {
   }
   select(a?: Item) {
     this.active = undefined
-    this.selected = a?.id
+    this.detail=false;this.selected = a?.id
     this.panel = ''
     this.mark()
     this.redraw()
@@ -207,11 +246,13 @@ export class Editor {
   }
   commit(items: Item[], chosen?: Item, animate = false) {
     if (!schema.safeParse({ ...this.world, items }).success) {
-      this.message = 'This change exceeds the world limits.'
+      this.restore();this.mark();this.message = 'This change exceeds the world limits.'
       this.redraw()
       return
     }
-    if (!this.history.push(this.world.items, items)) return
+    if (!this.history.push(this.world.items, items)){this.restore();this.mark();return}
+    this.pending=this.draft=undefined
+    this.placement=undefined
     this.world.items = items
     this.selected = chosen?.id
     this.panel = ''
@@ -344,40 +385,21 @@ export class Editor {
   }
   mark() {
     this.clear(this.marker)
-    if (this.item) this.outline(this.marker, this.item)
+    if (this.item&&!building(this.item)) this.outline(this.marker, this.item)
   }
-  show(a: Item) {
-    const g = this.preview
-    while (g.children.length) dispose(g.children[0])
-    if (!brush(a)) {
-      const key = [a.kind, a.w, a.d, a.h, a.pitch, a.eaves, a.angle, a.lift].join()
-      if (!this.model || this.modelKey !== key) {
-        if (this.model) dispose(this.model)
-        const field = this.stage.field
-        this.model = building(a) ? architecture(a, field) : vegetation(a, field)
-        this.model.traverse((o) => {
-          if (o instanceof T.Mesh) {
-            o.material = ghost
-            o.castShadow = false
-          }
-        })
-        this.modelKey = key
-        this.stage.scene.add(this.model)
-      }
-      this.model.position.set(
-        a.x,
-        building(a) ? this.stage.field.base(a).y : this.stage.field.height(a),
-        a.z,
-      )
-      this.model.visible = true
-      if (this.stage.field.visible(a)) return
-      this.model.visible = false
+  show(a:Item){
+    this.clear(this.preview)
+    if(brush(a)){
+      this.outline(this.preview,a)
+      if(!this.drag&&!this.item)return
     }
-    this.outline(g, a)
+    this.pending={...a,points:a.points.slice()}
   }
   fresh(p: Point) {
     const k = this.active!,
       a = make(k, p.x, p.z)
+    if(this.placement?.kind===k)a.id=this.placement.id
+    this.placement=a
     a.seed = this.variant
     a.angle = this.rotation
     a.w = this.widths[k] ?? a.w
@@ -398,13 +420,14 @@ export class Editor {
     this.touch.set(e.pointerId, { x: sx, z: sy })
     this.stage.canvas.setPointerCapture(e.pointerId)
     if (this.touch.size > 1) {
-      this.drag = undefined
+      this.restore();this.drag = undefined
       this.clear(this.preview)
       const [a, b] = this.touch.values()
       this.pinch = dist(a, b)
       this.midpoint = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
       return
     }
+    if(e.button||e.shiftKey)this.restore()
     const start = this.point(e),
       initial = { ...this.world.camera }
     let mode: Drag['mode'] = 'orbit',
@@ -447,6 +470,10 @@ export class Editor {
   }
   move(e: PointerEvent) {
     if (this.options.focus) return
+    if(this.grip){
+      const g=this.grip
+      this.show(reshape(g.item,g.key,e.clientX-g.x,e.clientY-g.y,g.scale));return
+    }
     if (this.touch.has(e.pointerId)) this.touch.set(e.pointerId, { x: e.clientX, z: e.clientY })
     if (this.touch.size > 1) {
       const [a, b] = this.touch.values(),
@@ -487,6 +514,11 @@ export class Editor {
     }
   }
   up(e: PointerEvent) {
+    if(this.grip){
+      const g=this.grip
+      this.grip=undefined;delete document.body.dataset.grabbing
+      this.replace(reshape(g.item,g.key,e.clientX-g.x,e.clientY-g.y,g.scale));return
+    }
     this.touch.delete(e.pointerId)
     const d = this.drag
     if (!d) return
@@ -530,16 +562,16 @@ export class Editor {
           v.h === a.h,
       )
     ) {
-      this.message = 'A matching building is already here.'
+      this.restore();this.message = 'A matching building is already here.'
       this.redraw()
       return
     }
     if (!this.stage.field.visible(a)) {
-      this.message = 'Choose open ground.'
+      this.restore();this.message = 'Choose open ground.'
       this.redraw()
       return
     }
-    const keep = sculpt(a) || a.kind === 'Flowers'
+    const keep = this.repeat||e.shiftKey||sculpt(a) || a.kind === 'Flowers'
     if (!keep) this.active = undefined
     this.commit([...this.world.items, a], keep ? undefined : a, true)
     if (keep) {
@@ -550,7 +582,7 @@ export class Editor {
   key(e: KeyboardEvent) {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
     if (e.key === 'Escape') {
-      if (this.drag) {
+      if (this.drag||this.grip) {
         this.cancel()
         this.mark()
         return

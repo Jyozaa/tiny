@@ -50,6 +50,8 @@ const item = point.extend({
   h: size,
   lift: z.number().min(0).max(5),
   pitch: size,
+  curve:z.number().min(-.32).max(.5).default(.14),
+  thickness:z.number().min(.55).max(1.85).default(1),
   eaves: z.number().min(0).max(0.8),
   roof: colour,
   wall: colour,
@@ -87,7 +89,7 @@ export const schema = z
       if (
         ids.has(a.id) ||
         a.id.startsWith('tile:') ||
-        (building(a) && Math.min(a.w, a.d, a.h) < 1.8) ||
+        (building(a) && (Math.min(a.w,a.d)<1.8||a.h<(a.flat?.55:1.8))) ||
         (line(a) && a.points.length < 2) ||
         a.points.some((p, i) => i && dist(p, a.points[i - 1]) > 12)
       )
@@ -149,6 +151,7 @@ export function make(kind: Kind, x: number, z: number, opts: Partial<Item> = {})
                   : 1.6,
     d: tower ? 3 : 3.7,
     h: tower ? 5.8 : kind === 'Cottage' ? 3.85 : kind === 'Wall' ? 1.45 : 0.85,
+    curve:.14,thickness:1,
     pitch: tower ? 2.7 : 1.95,
     eaves: 0.28,
     lift: 0,

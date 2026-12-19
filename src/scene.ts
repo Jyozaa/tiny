@@ -58,8 +58,11 @@ export class Stage {
     this.camera.aspect = innerWidth / innerHeight
     this.camera.updateProjectionMatrix()
   }
-  sync() {
-    const f = (this.field = new Field(this.world.items)),
+  before?:()=>void
+  after?:()=>void
+  sync(items=this.world.items,live?:Item) {
+    const begin=performance.now()
+    const f = (this.field = new Field(items)),
       seen = new Set<string>()
     const put = (id: string, key: string, build: () => T.Object3D) => {
       seen.add(id)
@@ -83,6 +86,7 @@ export class Stage {
       put(a.id, key, () => architecture(a, f))
       f.reserve(this.object(a)!.userData.treads)
     }
+    if(!live||brush(live)&&!boundary(live))
     for (let x = -50; x < 50; x += 10)
       for (let z = -50; z < 50; z += 10) {
         const key = f
@@ -93,7 +97,9 @@ export class Stage {
               : [a.kind, a.x, a.z, a.w, a.d, a.angle, a.lift, JSON.stringify(a.bays)].join(':'),
           )
           .join()
-        put('tile:' + x + ',' + z, key, () => terrain(f, x, z))
+        const id='tile:'+x+','+z
+        const changed=live&&this.objects.get(id)?.key!==key
+        put(id,changed?'live;'+key:key,()=>terrain(f,x,z,10,!!changed))
       }
     for (const a of f.items) {
       if (building(a) || (brush(a) && !boundary(a)) || !f.visible(a)) continue
@@ -106,11 +112,13 @@ export class Stage {
       put(a.id, key, () => (boundary(a) ? fence(a, f) : vegetation(a, f)))
     }
     for (const [id, { obj }] of this.objects)
-      if (!seen.has(id)) {
+      if (!seen.has(id)&&!(live&&id.startsWith('tile:'))) {
         dispose(obj)
         this.objects.delete(id)
       }
     if (this.reduced && this.life) this.life.step(0)
+    performance.measure('regenerate',{start:begin})
+    if(performance.getEntriesByName('regenerate').length>600)performance.clearMeasures('regenerate')
   }
   object(a: Item) {
     return this.objects.get(a.id)?.obj
@@ -120,7 +128,7 @@ export class Stage {
     const now = performance.now()
     if (document.hidden || (this.low && now - this.last < 32)) return
     const dt = clamp((now - this.last) * 0.001, 0, 0.08)
-    this.last = now
+    this.last = now;this.before?.()
     if (!this.reduced) {
       time.value += dt
       this.life.step(dt)
@@ -157,6 +165,6 @@ export class Stage {
     this.light.fog.near = d - 1
     this.light.fog.far = d + 34
     this.light.update(this.world.hour, dt, this.aim)
-    this.render.render(this.scene, this.camera)
+    this.render.render(this.scene, this.camera);this.after?.()
   }
 }

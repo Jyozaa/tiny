@@ -118,14 +118,14 @@ export function vegetation(a: Item, f: Field) {
   g.add(l.mesh(rose ? wind : canopy))
   return g
 }
-export function terrain(f: Field, X: number, Z: number, size = 10) {
+export function terrain(f: Field, X: number, Z: number, size = 10, live=false) {
   const g = new T.Group(),
     b = new Batch(),
     lake = new Batch(),
     flora = new Batch(),
     rocks = new Batch()
   const far = Math.max(Math.abs(X + size / 2), Math.abs(Z + size / 2)) > 30
-  const count = far ? 15 : 48,
+  const count = far ? 15 : live?24:48,
     step = size / count
   const r = random(X * 7831 + Z * 723 + 234)
   function vertex(x: number, z: number) {
@@ -203,7 +203,7 @@ export function terrain(f: Field, X: number, Z: number, size = 10) {
   g.add(b.mesh(ground, false))
   if (lake.xyz.length) g.add(lake.mesh(water, false))
   if (!far) {
-    for (let i = 0; i < 4300; i++) {
+    for (let i = 0; i < (live?780:4300); i++) {
       const x = X + r() * size,
         z = Z + r() * size
       const { y, water, road, stone: stonePath, blocked, flowers, erase } = f.at(x, z)
@@ -282,8 +282,8 @@ export function fence(a: Item, f: Field) {
     }
     const v = new V(p.x, sample.y, p.z)
     if (!wall) {
-      b.box(v.x, v.y + a.h * 0.46, v.z, 0.145, a.h * 1.18, 0.145, '#935c33', 0.028)
-      b.box(v.x, v.y + a.h * 1.047, v.z, 0.16, 0.062, 0.16, '#c59255')
+      b.box(v.x, v.y + a.h * 0.46, v.z, 0.145*a.thickness, a.h * 1.18, 0.145*a.thickness, '#935c33', 0.028)
+      b.box(v.x, v.y + a.h * 1.047, v.z, 0.16*a.thickness, 0.062, 0.16*a.thickness, '#c59255')
     }
     if (prev) {
       if (wall) {
@@ -297,7 +297,7 @@ export function fence(a: Item, f: Field) {
             mid.z,
             d.length() + 0.06,
             a.h / n + 0.05,
-            j === n - 1 ? 0.52 : 0.43,
+            (j === n - 1 ? 0.52 : 0.43)*a.thickness,
             tone('#b3a58d', 0.87 + (j % 3) * 0.1),
             Math.atan2(d.y, Math.hypot(d.x, d.z)),
             0,
@@ -306,7 +306,7 @@ export function fence(a: Item, f: Field) {
       } else
         for (const t of [0.34, 0.8]) {
           const off = new V(0, a.h * t, 0)
-          b.beam(prev.clone().add(off), v.clone().add(off), 0.094, 0.116, '#b17b45')
+          b.beam(prev.clone().add(off), v.clone().add(off), 0.094*a.thickness, 0.116*a.thickness, '#b17b45')
         }
     }
     prev = v
