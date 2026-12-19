@@ -25,3 +25,14 @@ No local Tiny Glade copy was available on macOS. Revisited the links above. Samp
 ## Second-pass result
 
 The starting view now leaves room beside a smaller cottage. The existing manor remains available as a village preset. All seven tool illustrations come from the scene generators. See [visual comparisons and measurements](verification.md) for the changes and remaining trade-offs.
+
+## Lighting study
+
+For the third pass, I compared the supplied four lighting references against [the public gameplay clips and Steam gallery](https://store.steampowered.com/app/2198150/Tiny_Glade/), [developer showcases](https://steamcommunity.com/app/2198150/allnews/) and [community captures](https://steamcommunity.com/app/2198150/screenshots/). The rendering presentation linked above provided technical context. These are visual observations. The implementation choices below belong to Briar Glen.
+
+- In morning scenes the lit edge of a roof or blossom stands out against violet shade. A single orange ambient colour obscured this contrast in the old renderer. The new dawn profile uses peach light, cooler fill and a brighter mist layer in the distance.
+- In daylight the brightest greens occur near the tops of the trees. Blue-green shadow remains visible beneath them. The new shader reuses the sun visibility sample to vary leaf transmission and keeps the response of timber distinct from the lime infill.
+- At low sun angles, long shadows and bright gaps in distant foliage give the scene depth. The shader weights scattered light by viewing direction. Water reflects those changes through the same sky and a mirrored camera.
+- Night needs both a legible roof silhouette and a much smaller pool of warm light. Window emission and local lamps ramp independently of the moon's angle. Focus softens the foreground while the building stays readable.
+
+No reference imagery or game assets are bundled. [View the matched captures and profiling notes](lighting.md).
