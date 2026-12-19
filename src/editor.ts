@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {projectGrips,reshape,facadeSlot,type Grip} from './grips'
+import { projectGrips, reshape, facadeSlot, type Grip } from './grips'
 import { Stage } from './scene'
 import {
   History,
@@ -32,6 +32,7 @@ type Drag = {
   initial: World['camera']
   item?: Item
   moved: boolean
+  field: Stage['field']
   node: number
 }
 const gold = new T.LineBasicMaterial({
@@ -64,38 +65,52 @@ export class Editor {
   touch = new Map<number, Point>()
   pinch = 0
   midpoint?: Point
-  detail=false
-  repeat=false
-  draft?:Item
-  pending?:Item
-  grip?:{key:Grip,x:number,y:number,item:Item,scale:number}
-  pointer?:Point
-  placement?:Item
-  controls(){
-    if(!this.panel&&!this.options.focus&&this.item)projectGrips(this.draft??this.item,this.stage.camera,this.stage.field)
+  detail = false
+  repeat = false
+  draft?: Item
+  pending?: Item
+  grip?: { key: Grip; x: number; y: number; item: Item; scale: number }
+  pointer?: Point
+  placement?: Item
+  controls() {
+    if (!this.panel && !this.options.focus && this.item)
+      projectGrips(this.draft ?? this.item, this.stage.camera, this.stage.field)
   }
-  handle(e:PointerEvent,key:Grip){
-    if(!this.item||e.button)return
+  handle(e: PointerEvent, key: Grip) {
+    if (!this.item || e.button) return
     e.preventDefault()
     this.stage.canvas.setPointerCapture(e.pointerId)
-    this.grip={key,x:e.clientX,y:e.clientY,item:this.item,scale:this.stage.view.distance*.52/innerHeight*clamp(1.14/this.stage.camera.aspect,1,1.64)}
-    document.body.dataset.grabbing=key
+    this.grip = {
+      key,
+      x: e.clientX,
+      y: e.clientY,
+      item: this.item,
+      scale:
+        ((this.stage.view.distance * 0.52) / innerHeight) * clamp(1.14 / this.stage.camera.aspect, 1, 1.64),
+    }
+    document.body.dataset.grabbing = key
   }
-  restore(){
-    this.pending=undefined
-    this.grip=undefined
+  restore() {
+    this.pending = undefined
+    this.grip = undefined
     delete document.body.dataset.grabbing
-    if(this.draft){this.draft=undefined;this.stage.sync()}
+    if (this.draft) {
+      this.draft = undefined
+      this.stage.sync()
+    }
   }
-  flush(){
-    const a=this.pending
-    if(!a)return
-    this.pending=undefined
-    this.draft=a
-    const exists=this.world.items.some(v=>v.id===a.id)
-    this.stage.sync(exists?this.world.items.map(v=>v.id===a.id?a:v):[...this.world.items,a],a)
+  flush() {
+    const a = this.pending
+    if (!a) return
+    this.pending = undefined
+    this.draft = a
+    const exists = this.world.items.some((v) => v.id === a.id)
+    this.stage.sync(
+      exists ? this.world.items.map((v) => (v.id === a.id ? a : v)) : [...this.world.items, a],
+      a,
+    )
     this.clear(this.marker)
-    if(exists&&line(a))this.outline(this.marker,a)
+    if (exists && line(a)) this.outline(this.marker, a)
   }
   constructor(
     public library: Library,
@@ -106,11 +121,12 @@ export class Editor {
     const options = library.settings
     this.audio = new Sound(options)
     s.scene.add(this.preview, this.marker)
-    s.director.still = s.reduced
+    s.director.still = s.reduced || options.still
     s.director.speed = options.motion
     if (options.focus) s.director.start(s.view, s.field)
     this.quality()
-    s.before=()=>this.flush();s.after=()=>this.controls()
+    s.before = () => this.flush()
+    s.after = () => this.controls()
     s.anim = (dt) => {
       if (this.world.auto) this.world.hour = (this.world.hour + dt * 0.066) % 24
     }
@@ -118,25 +134,44 @@ export class Editor {
     canvas.onpointerdown = (e) => this.down(e)
     canvas.onpointermove = (e) => this.move(e)
     canvas.onpointerup = (e) => this.up(e)
-    canvas.onpointercancel = () => {this.cancel();this.mark()}
-    canvas.ondblclick=e=>{
-      const a=this.item
-      if(!a||!building(a)||this.options.focus||this.active)return
-      this.rayAt(e as PointerEvent)
-      const obj=s.object(a)
-      if(!obj)return
-      const hit=this.ray.intersectObject(obj,true)[0]
-      if(!hit)return
-      const h=hit.point.y-obj.position.y
-      if(h>a.h){this.edit({flat:!a.flat,h:Math.max(1.9,a.h)});return}
-      const slot=facadeSlot(a,hit.point.x,h,hit.point.z)
-      const prev=a.bays[slot.id]??(slot.door?'Door':'Window')
-      const next=prev==='Window'?'Lantern':prev==='Lantern'?'Blank':prev==='Blank'&&!slot.level?'Door':'Window'
-      this.edit({bays:{...a.bays,[slot.id]:next}})
+    canvas.onpointercancel = () => {
+      this.cancel()
+      this.mark()
     }
-    window.addEventListener('blur',()=>{this.cancel();this.mark()})
+    canvas.ondblclick = (e) => {
+      const a = this.item
+      if (!a || !building(a) || this.options.focus || this.active) return
+      this.rayAt(e as PointerEvent)
+      const obj = s.object(a)
+      if (!obj) return
+      const hit = this.ray.intersectObject(obj, true)[0]
+      if (!hit) return
+      const h = hit.point.y - obj.position.y
+      if (h > a.h) {
+        this.edit({ flat: !a.flat, h: Math.max(1.9, a.h) })
+        return
+      }
+      const slot = facadeSlot(a, hit.point.x, h, hit.point.z)
+      const prev = a.bays[slot.id] ?? (slot.door ? 'Door' : 'Window')
+      const next =
+        prev === 'Window'
+          ? 'Lantern'
+          : prev === 'Lantern'
+            ? 'Blank'
+            : prev === 'Blank' && !slot.level
+              ? 'Door'
+              : 'Window'
+      this.edit({ bays: { ...a.bays, [slot.id]: next } })
+    }
+    window.addEventListener('blur', () => {
+      this.cancel()
+      this.mark()
+    })
     canvas.onpointerleave = () => {
-      if (!this.drag&&!this.grip){this.clear(this.preview);if(this.active)this.restore()}
+      if (!this.drag && !this.grip) {
+        this.clear(this.preview)
+        if (this.active) this.restore()
+      }
     }
     canvas.oncontextmenu = (e) => e.preventDefault()
     canvas.onwheel = (e) => {
@@ -211,11 +246,11 @@ export class Editor {
     this.refresh()
   }
   clear(g: T.Group) {
-
     while (g.children.length) dispose(g.children[0])
   }
   cancel() {
-    this.restore();this.placement=undefined
+    this.restore()
+    this.placement = undefined
     this.clear(this.preview)
     this.touch.clear()
     this.drag = undefined
@@ -225,7 +260,8 @@ export class Editor {
   tool(k?: Kind) {
     this.cancel()
     this.panel = ''
-    this.detail=false;this.repeat=false
+    this.detail = false
+    this.repeat = false
     this.active = k
     this.selected = undefined
     this.mark()
@@ -233,7 +269,8 @@ export class Editor {
   }
   select(a?: Item) {
     this.active = undefined
-    this.detail=false;this.selected = a?.id
+    this.detail = false
+    this.selected = a?.id
     this.panel = ''
     this.mark()
     this.redraw()
@@ -246,13 +283,19 @@ export class Editor {
   }
   commit(items: Item[], chosen?: Item, animate = false) {
     if (!schema.safeParse({ ...this.world, items }).success) {
-      this.restore();this.mark();this.message = 'This change exceeds the world limits.'
+      this.restore()
+      this.mark()
+      this.message = 'This change exceeds the world limits.'
       this.redraw()
       return
     }
-    if (!this.history.push(this.world.items, items)){this.restore();this.mark();return}
-    this.pending=this.draft=undefined
-    this.placement=undefined
+    if (!this.history.push(this.world.items, items)) {
+      this.restore()
+      this.mark()
+      return
+    }
+    this.pending = this.draft = undefined
+    this.placement = undefined
     this.world.items = items
     this.selected = chosen?.id
     this.panel = ''
@@ -304,15 +347,16 @@ export class Editor {
   }
   point(e: PointerEvent) {
     this.rayAt(e)
+    const field = this.drag?.field ?? this.stage.field
     const p = new V(),
       ray = this.ray.ray
     let t = 0
     for (; t < 140; t += 0.32) {
       ray.at(t, p)
-      if (p.y <= this.stage.field.height(p)) break
+      if (p.y <= field.height(p)) break
     }
     for (let n = 0.16; n > 0.001; n /= 2) {
-      t += p.y > this.stage.field.height(p) ? n : -n
+      t += p.y > field.height(p) ? n : -n
       ray.at(t, p)
     }
     return { x: clamp(p.x, -24, 24), z: clamp(p.z, -24, 24) }
@@ -385,21 +429,21 @@ export class Editor {
   }
   mark() {
     this.clear(this.marker)
-    if (this.item&&!building(this.item)) this.outline(this.marker, this.item)
+    if (this.item && !building(this.item)) this.outline(this.marker, this.item)
   }
-  show(a:Item){
+  show(a: Item) {
     this.clear(this.preview)
-    if(brush(a)){
-      this.outline(this.preview,a)
-      if(!this.drag&&!this.item)return
+    if (brush(a)) {
+      this.outline(this.preview, a)
+      if (!this.drag && !this.item) return
     }
-    this.pending={...a,points:a.points.slice()}
+    this.pending = { ...a, points: a.points.slice() }
   }
   fresh(p: Point) {
     const k = this.active!,
       a = make(k, p.x, p.z)
-    if(this.placement?.kind===k)a.id=this.placement.id
-    this.placement=a
+    if (this.placement?.kind === k) a.id = this.placement.id
+    this.placement = a
     a.seed = this.variant
     a.angle = this.rotation
     a.w = this.widths[k] ?? a.w
@@ -420,14 +464,15 @@ export class Editor {
     this.touch.set(e.pointerId, { x: sx, z: sy })
     this.stage.canvas.setPointerCapture(e.pointerId)
     if (this.touch.size > 1) {
-      this.restore();this.drag = undefined
+      this.restore()
+      this.drag = undefined
       this.clear(this.preview)
       const [a, b] = this.touch.values()
       this.pinch = dist(a, b)
       this.midpoint = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
       return
     }
-    if(e.button||e.shiftKey)this.restore()
+    if (e.button || e.shiftKey) this.restore()
     const start = this.point(e),
       initial = { ...this.world.camera }
     let mode: Drag['mode'] = 'orbit',
@@ -446,7 +491,7 @@ export class Editor {
         if (item) mode = 'move'
       }
     }
-    this.drag = { mode, sx, sy, start, initial, item, moved: false, node }
+    this.drag = { mode, sx, sy, start, initial, item, moved: false, node, field: this.stage.field }
   }
   movedItem(d: Drag, p: Point): Item {
     const a = d.item!
@@ -470,9 +515,10 @@ export class Editor {
   }
   move(e: PointerEvent) {
     if (this.options.focus) return
-    if(this.grip){
-      const g=this.grip
-      this.show(reshape(g.item,g.key,e.clientX-g.x,e.clientY-g.y,g.scale));return
+    if (this.grip) {
+      const g = this.grip
+      this.show(reshape(g.item, g.key, e.clientX - g.x, e.clientY - g.y, g.scale))
+      return
     }
     if (this.touch.has(e.pointerId)) this.touch.set(e.pointerId, { x: e.clientX, z: e.clientY })
     if (this.touch.size > 1) {
@@ -508,23 +554,27 @@ export class Editor {
         const a = d.item!,
           points = a.points
         const prev = points.at(-1)!
-        if (dist(prev, p) > 0.32 && points.length < 600) points.push(p)
-        this.show(a)
+        if (dist(prev, p) > 0.24 && points.length < 600) {
+          points.push(p)
+          this.show({ ...a, points: [...points] })
+        }
       } else this.show(this.movedItem(d, p))
     }
   }
   up(e: PointerEvent) {
-    if(this.grip){
-      const g=this.grip
-      this.grip=undefined;delete document.body.dataset.grabbing
-      this.replace(reshape(g.item,g.key,e.clientX-g.x,e.clientY-g.y,g.scale));return
+    if (this.grip) {
+      const g = this.grip
+      this.grip = undefined
+      delete document.body.dataset.grabbing
+      this.replace(reshape(g.item, g.key, e.clientX - g.x, e.clientY - g.y, g.scale))
+      return
     }
     this.touch.delete(e.pointerId)
     const d = this.drag
     if (!d) return
+    const p = this.point(e)
     this.drag = undefined
     this.clear(this.preview)
-    const p = this.point(e)
     if (e.button === 2 && !d.moved) {
       this.tool()
       return
@@ -562,16 +612,18 @@ export class Editor {
           v.h === a.h,
       )
     ) {
-      this.restore();this.message = 'A matching building is already here.'
+      this.restore()
+      this.message = 'A matching building is already here.'
       this.redraw()
       return
     }
     if (!this.stage.field.visible(a)) {
-      this.restore();this.message = 'Choose open ground.'
+      this.restore()
+      this.message = 'Choose open ground.'
       this.redraw()
       return
     }
-    const keep = this.repeat||e.shiftKey||sculpt(a) || a.kind === 'Flowers'
+    const keep = this.repeat || e.shiftKey || sculpt(a) || a.kind === 'Flowers'
     if (!keep) this.active = undefined
     this.commit([...this.world.items, a], keep ? undefined : a, true)
     if (keep) {
@@ -582,7 +634,7 @@ export class Editor {
   key(e: KeyboardEvent) {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
     if (e.key === 'Escape') {
-      if (this.drag||this.grip) {
+      if (this.drag || this.grip) {
         this.cancel()
         this.mark()
         return

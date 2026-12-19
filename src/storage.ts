@@ -9,6 +9,7 @@ const options = z.object({
   timer: volume,
   mute: z.boolean(),
   power: z.boolean(),
+  still: z.boolean().default(false),
   motion: z.number().min(0).max(2),
   quality: z.number().min(0.5).max(2),
   focus: z.boolean(),
@@ -23,6 +24,7 @@ export const defaults = (): Settings => ({
   timer: 0.72,
   mute: false,
   power: false,
+  still: false,
   motion: 1,
   quality: 1.3,
   focus: false,
@@ -62,7 +64,7 @@ export class Library {
     } catch {
       this.fail()
     }
-    if (!this.worlds.length) this.worlds.push(createWorld())
+    if (!this.worlds.length) this.worlds.push(createWorld('Briar Glen', true, true))
     const w = this.worlds.find((a) => a.id === this.settings.active) ?? this.worlds[0]
     this.save(w)
     return w

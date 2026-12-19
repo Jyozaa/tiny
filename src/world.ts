@@ -50,8 +50,8 @@ const item = point.extend({
   h: size,
   lift: z.number().min(0).max(5),
   pitch: size,
-  curve:z.number().min(-.32).max(.5).default(.14),
-  thickness:z.number().min(.55).max(1.85).default(1),
+  curve: z.number().min(-0.32).max(0.5).default(0.14),
+  thickness: z.number().min(0.55).max(1.85).default(1),
   eaves: z.number().min(0).max(0.8),
   roof: colour,
   wall: colour,
@@ -89,7 +89,7 @@ export const schema = z
       if (
         ids.has(a.id) ||
         a.id.startsWith('tile:') ||
-        (building(a) && (Math.min(a.w,a.d)<1.8||a.h<(a.flat?.55:1.8))) ||
+        (building(a) && (Math.min(a.w, a.d) < 1.8 || a.h < (a.flat ? 0.55 : 1.8))) ||
         (line(a) && a.points.length < 2) ||
         a.points.some((p, i) => i && dist(p, a.points[i - 1]) > 12)
       )
@@ -135,13 +135,13 @@ export function make(kind: Kind, x: number, z: number, opts: Partial<Item> = {})
     z,
     angle: 0,
     w: tower
-      ? 3
+      ? 2.86
       : kind === 'Cottage'
-        ? 4
+        ? 4.25
         : kind === 'Pond'
           ? 3
           : kind === 'Tree'
-            ? 4
+            ? 4.25
             : kind === 'Blossom'
               ? 3
               : kind === 'Rock'
@@ -149,18 +149,19 @@ export function make(kind: Kind, x: number, z: number, opts: Partial<Item> = {})
                 : kind === 'Rose'
                   ? 1.25
                   : 1.6,
-    d: tower ? 3 : 3.7,
-    h: tower ? 5.8 : kind === 'Cottage' ? 3.85 : kind === 'Wall' ? 1.45 : 0.85,
-    curve:.14,thickness:1,
-    pitch: tower ? 2.7 : 1.95,
+    d: tower ? 2.86 : 3.46,
+    h: tower ? 5.15 : kind === 'Cottage' ? 2.62 : kind === 'Wall' ? 1.28 : 0.77,
+    curve: 0.14,
+    thickness: 1,
+    pitch: tower ? 2.47 : 2.08,
     eaves: 0.28,
     lift: 0,
     flat: false,
     chimney: !tower,
-    wall: tower ? '#dac3a2' : '#ffe8ba',
-    roof: tower ? '#536987' : '#bd522c',
+    wall: tower ? '#c7baa5' : '#efe1c9',
+    roof: tower ? '#637689' : '#b4684e',
     finish: tower ? 'Masonry' : 'Timber',
-    shutters: '#447b86',
+    shutters: '#668981',
     points: [],
     level: 0,
     bays: {},
@@ -168,7 +169,7 @@ export function make(kind: Kind, x: number, z: number, opts: Partial<Item> = {})
   }
 }
 export const home = { x: 0, z: 0, distance: 32, yaw: 0.25, tilt: 0.36 }
-export function createWorld(name = 'Briar Glen', village = true): World {
+export function createWorld(name = 'Briar Glen', village = true, starter = false): World {
   const items: Item[] = [],
     r = random(31)
   const add = (k: Kind, x: number, z: number, o: Partial<Item> = {}) =>
@@ -176,7 +177,79 @@ export function createWorld(name = 'Briar Glen', village = true): World {
   function stroke(k: Kind, w: number, p: number[][]) {
     add(k, p[0][0], p[0][1], { w, points: p.map(([x, z]) => ({ x, z })) })
   }
-  if (village) {
+  if (starter) {
+    stroke('Pond', 3.28, [
+      [4, 4.3],
+      [6, 3.3],
+      [9, 3.8],
+      [11, 6],
+    ])
+    stroke('Dirt', 1.21, [
+      [-1.1, 1.1],
+      [-1.22, 2.46],
+      [-0.56, 4.17],
+      [-1.12, 5.6],
+      [-3, 7.3],
+      [-3.55, 9.1],
+      [-1.8, 13],
+      [-2, 18],
+    ])
+    stroke('Fence', 0.8, [
+      [-6, 2.6],
+      [-5, 3.54],
+      [-3.15, 3.91],
+      [-2.34, 4.7],
+      [-3.48, 5.88],
+      [-5.22, 7.3],
+    ])
+    stroke('Wall', 0.72, [
+      [2, -2.4],
+      [3.2, -1.26],
+      [6, -0.87],
+      [7.6, -1.3],
+    ])
+    items.at(-1)!.h = 0.71
+    add('Cottage', -1.22, -0.52, { angle: 3, w: 4.72, d: 4.32, h: 3.86, pitch: 2.12 })
+    add('Cottage', -4.02, -1.23, {
+      angle: 86,
+      w: 3.16,
+      d: 2.97,
+      h: 2.36,
+      pitch: 1.55,
+      finish: 'Lime',
+      chimney: false,
+      roof: '#946050',
+      bays: { 10: 'Window' },
+    })
+    add('Tree', -6.36, 0.36, { w: 4.78 })
+    add('Tree', 4.9, -2.11, { w: 5.33 })
+    add('Blossom', 1.43, -3, { w: 3.26 })
+    for (const [x, z, w] of [
+      [-3, 2, 1.11],
+      [-2.42, 1.89, 0.96],
+      [-5.3, 1, 1.57],
+      [0.25, 1.52, 0.89],
+      [1, 1.53, 1.17],
+      [3.87, -0.23, 1.31],
+      [-4, 4.7, 1.13],
+      [-4.52, 4.44, 0.93],
+      [7, -0.35, 1.6],
+      [1.97, 5.74, 0.75],
+    ])
+      add('Rose', x, z, { w })
+    for (const [x, z] of [
+      [1.64, 6.14],
+      [2.3, 6.56],
+      [3.9, 0.5],
+      [-5.46, 5.38],
+    ])
+      add('Rock', x, z, { w: 1.2 })
+    stroke('Flowers', 0.68, [
+      [-4.3, 2.12],
+      [-3.5, 2.64],
+      [-2.55, 2.52],
+    ])
+  } else if (village) {
     stroke('Pond', 3.85, [
       [6, 6.7],
       [8, 5],
@@ -216,17 +289,17 @@ export function createWorld(name = 'Briar Glen', village = true): World {
       [13, -5],
     ])
     add('Cottage', 0, 0, { w: 4.6, d: 4.6, h: 4.15, pitch: 2.28, angle: 6 })
-    add('Cottage', -3.95, 0.44, { w: 3.7, h: 2.76, angle: -8, roof: '#cb6536' })
+    add('Cottage', -3.95, 0.44, { w: 3.7, h: 2.76, angle: -8, roof: '#b87155' })
     add('Cottage', 4.05, -0.38, {
       w: 4.25,
       h: 2.65,
       pitch: 1.8,
       angle: 12,
       wall: '#f2d299',
-      roof: '#b04b28',
+      roof: '#a25e49',
     })
     add('Tower', 2.15, -2.75, { w: 3.25, d: 3.25, h: 6.4, pitch: 2.8 })
-    add('Cottage', -2.9, -2.15, { w: 3.9, d: 3.8, h: 3.65, pitch: 1.9, angle: 90, roof: '#ad4929' })
+    add('Cottage', -2.9, -2.15, { w: 3.9, d: 3.8, h: 3.65, pitch: 1.9, angle: 90, roof: '#a35f46' })
     for (const [x, z, w] of [
       [-8.3, 0.2, 3.4],
       [-6.7, 6.4, 2.8],
@@ -235,7 +308,7 @@ export function createWorld(name = 'Briar Glen', village = true): World {
       [-12, -8, 4],
       [3, -12, 4.2],
     ])
-      add('Blossom', x, z, { w })
+      add(x === -8.3 ? 'Blossom' : 'Tree', x, z, { w })
     for (const [x, z] of [
       [-5.9, 2.4],
       [-5.2, 2.65],
@@ -268,14 +341,22 @@ export function createWorld(name = 'Briar Glen', village = true): World {
   for (let i = 0; i < 83; i++) {
     const t = i * 2.4,
       d = 17 + r() * 25
-    add(r() < 0.11 ? 'Blossom' : 'Tree', Math.cos(t) * d, Math.sin(t) * d, { w: 3 + r() * 5 })
+    add(r() < 0.035 ? 'Blossom' : 'Tree', Math.cos(t) * d, Math.sin(t) * d, { w: 3 + r() * 5 })
   }
   for (let i = 0; i < 62; i++) {
     const t = i * 2.4,
       d = 9 + r() * 20
     add(r() < 0.35 ? 'Rose' : 'Rock', Math.cos(t) * d, Math.sin(t) * d, { w: 0.6 + r() * 1.35 })
   }
-  return { name, id: crypto.randomUUID(), items, hour: 14, auto: false, camera: { ...home }, version: 1 }
+  return {
+    name,
+    id: crypto.randomUUID(),
+    items,
+    hour: 14,
+    auto: false,
+    camera: starter ? { x: 0, z: 0.72, yaw: 0.35, tilt: 0.389, distance: 25.8 } : { ...home },
+    version: 1,
+  }
 }
 export function samples(a: Item, step = 0.28) {
   if (a.points.length < 2) return a.points.length ? a.points : [{ x: a.x, z: a.z }]

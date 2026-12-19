@@ -1,0 +1,89 @@
+import { angle, type Item } from './world'
+import type { Batch } from './mesh'
+
+// Planes in the target building's local space. Positive distances lie outside.
+// A small inset leaves the wall finish over the cut, even at curved junctions.
+type Plane = [number, number, number, number]
+export function hull(a: Item, y: number, other: Item, base: number) {
+  const planes: Plane[] = []
+  const c = Math.cos(angle(a)),
+    s = Math.sin(angle(a)),
+    dx = a.x - other.x,
+    dz = a.z - other.z
+  function side(t: number, r: number, up = 0) {
+    const u = Math.sin(t + angle(other)),
+      v = Math.cos(t + angle(other))
+    planes.push([u * c - v * s, up, u * s + v * c, dx * u + dz * v - r + (y - base) * up])
+  }
+  const tower = other.kind === 'Tower',
+    n = tower ? 16 : 4
+  for (let j = 0; j < n; j++) {
+    const t = (j * Math.PI * 2) / n
+    const radius = Math.hypot(Math.sin(t) * other.w, Math.cos(t) * other.d) * 0.5
+    side(t, radius * (tower ? 0.98 : 1) - 0.012)
+  }
+  if (other.flat || tower) planes.push([0, 1, 0, y - base - other.h + 0.025])
+  else {
+    const slope = other.pitch / (other.w * 0.5)
+    for (const sign of [-1, 1])
+      side(
+        (sign * Math.PI) / 2,
+        (other.h + other.pitch - 0.035 - Math.max(0, other.curve) * other.pitch * 0.25) / slope,
+        1 / slope,
+      )
+  }
+  return planes
+}
+export function trim(batch: Batch, planes: Plane[]) {
+  const { xyz, norm, rgb } = batch,
+    indices: number[] = []
+  // Cache outside masks. Most triangles need only a bitwise test.
+  const masks = new Uint32Array(xyz.length / 3)
+  const value = (p: Plane, i: number) =>
+    p[0] * xyz[i * 3] + p[1] * xyz[i * 3 + 1] + p[2] * xyz[i * 3 + 2] + p[3]
+  for (let i = 0; i < masks.length; i++) {
+    let mask = 0
+    for (let j = 0; j < planes.length; j++) if (value(planes[j], i) >= 0) mask |= 1 << j
+    masks[i] = mask
+  }
+  function cut(i: number, j: number, t: number) {
+    const k = xyz.length / 3
+    for (const attr of [xyz, norm, rgb])
+      for (let d = 0; d < 3; d++) attr.push(attr[i * 3 + d] * (1 - t) + attr[j * 3 + d] * t)
+    return k
+  }
+  for (let i = 0; i < batch.index.length; i += 3) {
+    const a = batch.index[i],
+      b = batch.index[i + 1],
+      c = batch.index[i + 2]
+    if (masks[a] & masks[b] & masks[c]) {
+      indices.push(a, b, c)
+      continue
+    }
+    const mask = masks[a] | masks[b] | masks[c]
+    if (!mask) continue
+    let polygon = [a, b, c]
+    for (let j = 0; j < planes.length && polygon.length >= 3; j++) {
+      if (!(mask & (1 << j))) continue
+      const outside: number[] = [],
+        inside: number[] = []
+      const plane = planes[j]
+      let last = polygon[polygon.length - 1],
+        d = value(plane, last)
+      for (const v of polygon) {
+        const e = value(plane, v)
+        if (d >= 0 !== e >= 0) {
+          const k = cut(last, v, d / (d - e))
+          outside.push(k)
+          inside.push(k)
+        }
+        ;(e >= 0 ? outside : inside).push(v)
+        last = v
+        d = e
+      }
+      for (let k = 2; k < outside.length; k++) indices.push(outside[0], outside[k - 1], outside[k])
+      polygon = inside
+    }
+  }
+  batch.index = indices
+}

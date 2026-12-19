@@ -1,4 +1,4 @@
-import {gripHTML,type Grip} from './grips'
+import { gripHTML, type Grip } from './grips'
 import { Editor } from './editor'
 import {
   building,
@@ -25,16 +25,16 @@ const range = (k: string, label: string, v: number, min = 0, max = 1, step = 0.0
   `<label>${label}<input type="range" aria-label="${label}" data-prop="${k}" value="${v}" min="${min}" max="${max}" step="${step}"></label>`
 const select = (k: string, label: string, v: string, choices: string[]) =>
   `<label>${label}<select aria-label="${label}" data-prop="${k}">${choices.map((c) => `<option ${v === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>`
-function inspector(a: Item,detail:boolean) {
-  let html = `<header><h2>${a.kind}</h2>${btn('details','Details','settings',`aria-pressed="${detail}"`)}${btn('copy', 'Duplicate', 'copy')}${btn('delete', 'Delete', 'delete')}${btn('close', 'Deselect', 'close')}</header>`
-  if(!detail&&(building(a)||boundary(a)))return html
+function inspector(a: Item, detail: boolean) {
+  let html = `<header><h2>${a.kind}</h2>${btn('details', 'Details', 'settings', `aria-pressed="${detail}"`)}${btn('copy', 'Duplicate', 'copy')}${btn('delete', 'Delete', 'delete')}${btn('close', 'Deselect', 'close')}</header>`
+  if (!detail && (building(a) || boundary(a))) return html
   if (building(a)) {
     const tower = a.kind === 'Tower'
     html +=
       range('angle', 'Rotate', a.angle, -360, 360, 1) +
       range('w', tower ? 'Diameter' : 'Width', a.w, 1.9, 9) +
       (!tower ? range('d', 'Depth', a.d, 2, 9) : '') +
-      range('h', 'Height', a.h, a.flat?.55:1.9, 10) +
+      range('h', 'Height', a.h, a.flat ? 0.55 : 1.9, 10) +
       range('lift', 'Elevation', a.lift, 0, 3)
     html +=
       select('finish', 'Surface', a.finish, ['Timber', 'Lime', 'Masonry']) +
@@ -44,7 +44,9 @@ function inspector(a: Item,detail:boolean) {
       ])
     if (!a.flat)
       html +=
-        range('pitch', 'Roof rise', a.pitch, 0.55, 5) + range('eaves', 'Overhang', a.eaves, 0.08, 0.66)+range('curve','Bow',a.curve,-.32,.5,.01)
+        range('pitch', 'Roof rise', a.pitch, 0.55, 5) +
+        range('eaves', 'Overhang', a.eaves, 0.08, 0.66) +
+        range('curve', 'Bow', a.curve, -0.32, 0.5, 0.01)
     if (!tower) html += toggle('chimney', 'Chimney', a.chimney)
     html += `<label>Colours <span class="swatches">${(['wall', 'roof', 'shutters'] as const).map((k) => `<input type="color" title="${k}" aria-label="${k}" data-prop="${k}" value="${a[k]}">`).join('')}</span></label>`
     html += '<details><summary>Openings</summary>'
@@ -65,7 +67,10 @@ function inspector(a: Item,detail:boolean) {
     }
     html += '</details>'
   } else if (boundary(a))
-    html += range('h', 'Height', a.h, 0.45, 4)+range('thickness','Thickness',a.thickness,.55,1.85) + select('kind', 'Material', a.kind, ['Fence', 'Wall'])
+    html +=
+      range('h', 'Height', a.h, 0.45, 4) +
+      range('thickness', 'Thickness', a.thickness, 0.55, 1.85) +
+      select('kind', 'Material', a.kind, ['Fence', 'Wall'])
   else {
     html += range('w', path(a) ? 'Width' : brush(a) ? 'Radius' : 'Size', a.w, path(a) ? 0.6 : 0.5, 7)
     if (path(a)) html += select('kind', 'Surface', a.kind, ['Dirt', 'Stone'])
@@ -75,7 +80,7 @@ function inspector(a: Item,detail:boolean) {
 function palette(e: Editor, k: Kind) {
   const options = groups.find((v) => v.includes(k))!
   const a = e.fresh({ x: 0, z: 0 })
-  return `<div class="palette surface">${options.map((v) => btn('tool' + v, v, undefined, `aria-pressed="${k === v}"`)).join('')}${brush(a) && !boundary(a) ? range('brush', path(a) ? 'Width' : 'Radius', a.w, 0.65, 6) : ''}${!['Raise','Lower','Level','Erase','Pond','Flowers'].includes(k)?btn('repeat','Repeat','repeat',`aria-pressed="${e.repeat}"`):''}${btn('close', 'Cancel', 'close')}</div>`
+  return `<div class="palette surface">${options.map((v) => btn('tool' + v, v, undefined, `aria-pressed="${k === v}"`)).join('')}${brush(a) && !boundary(a) ? range('brush', path(a) ? 'Width' : 'Radius', a.w, 0.65, 6) : ''}${!['Raise', 'Lower', 'Level', 'Erase', 'Pond', 'Flowers'].includes(k) ? btn('repeat', 'Repeat', 'repeat', `aria-pressed="${e.repeat}"`) : ''}${btn('close', 'Cancel', 'close')}</div>`
 }
 function panel(e: Editor) {
   const o = e.options,
@@ -129,7 +134,7 @@ function tools(e: Editor) {
  <div class="bottom left surface history">${btn('undo', 'Undo', 'undo', h.past.length ? '' : 'disabled')}${btn('redo', 'Redo', 'redo', h.future.length ? '' : 'disabled')}</div>
  <div class="bottom right surface">${btn('Controls', 'Controls', 'help')}</div>
  <div class="dock surface">${btn('close', 'Select', 'pointer', `aria-pressed="${!a}"`)}<i></i>${groups.map((ks, i) => btn('tool' + ks[0], ks[0], undefined, `aria-pressed="${!!a && ks.includes(a)}"`, `<span class="art" style="background-position:${((i % 4) * 100) / 3}% ${i < 4 ? 0 : 100}%"></span>`)).join('')}</div>
- ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${!e.detail?gripHTML(e.item):''}<aside class="surface inspect ${!e.detail&&(building(e.item)||boundary(e.item))?'compact':''}">${inspector(e.item,e.detail)}</aside>` : ''}`
+ ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${!e.detail ? gripHTML(e.item) : ''}<aside class="surface inspect ${!e.detail && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail)}</aside>` : ''}`
 }
 function focus(e: Editor) {
   const c = e.options.clock
@@ -159,9 +164,9 @@ export function ui(e: Editor) {
       b.scrollTop = scroll
     }
   }
-  main.onpointerdown=ev=>{
-    const node=(ev.target as HTMLElement).closest<HTMLElement>('[data-grip]')
-    if(node)e.handle(ev,node.dataset.grip as Grip)
+  main.onpointerdown = (ev) => {
+    const node = (ev.target as HTMLElement).closest<HTMLElement>('[data-grip]')
+    if (node) e.handle(ev, node.dataset.grip as Grip)
   }
   e.redraw = draw
   e.updateClock = () => {
@@ -170,8 +175,12 @@ export function ui(e: Editor) {
   }
   const actions: Record<string, () => void> = {
     focus: () => e.focus(),
-    repeat:()=>{e.repeat=!e.repeat},
-    details:()=>{e.detail=!e.detail},
+    repeat: () => {
+      e.repeat = !e.repeat
+    },
+    details: () => {
+      e.detail = !e.detail
+    },
     hide: () => {
       e.minimized = !e.minimized
       e.panel = ''
@@ -223,8 +232,8 @@ export function ui(e: Editor) {
     out: () => e.zoom(0.18),
     next: () => {
       const d = e.stage.director
-      d.still = false
       d.next(e.stage.view, e.stage.field)
+      if (d.still) Object.assign(e.stage.view, d.to)
       e.panel = ''
     },
     reset: () => e.timer('reset'),
@@ -270,7 +279,7 @@ export function ui(e: Editor) {
       k &&
       input.type === 'range' &&
       e.item &&
-      ['w', 'd', 'h', 'lift', 'angle', 'pitch', 'eaves','curve','thickness'].includes(k)
+      ['w', 'd', 'h', 'lift', 'angle', 'pitch', 'eaves', 'curve', 'thickness'].includes(k)
     ) {
       const a = { ...e.item, [k]: +input.value }
       if (a.kind === 'Tower') a.d = a.w
@@ -292,7 +301,7 @@ export function ui(e: Editor) {
     else if (k === 'quality') {
       o.quality = v === 'Low' ? 0.8 : v === 'High' ? 1.8 : 1.3
       e.quality()
-    } else if (k === 'still') e.stage.director.still = c
+    } else if (k === 'still') o.still = e.stage.director.still = c
     else if (k === 'motion') o.motion = e.stage.director.speed = n
     else if (k === 'auto' || k === 'chime') o.clock[k] = c
     else if (k.startsWith('clock')) {
@@ -312,7 +321,7 @@ export function ui(e: Editor) {
         if (v === 'Auto') delete bays[k.slice(3)]
         else bays[k.slice(3)] = v as 'Window'
         e.edit({ bays })
-      } else if (k === 'profile') e.edit({ flat: v === 'Parapet',h:Math.max(1.9,e.item.h) })
+      } else if (k === 'profile') e.edit({ flat: v === 'Parapet', h: Math.max(1.9, e.item.h) })
       else if (k === 'w' && e.item.kind === 'Tower') e.edit({ w: n, d: n })
       else e.edit({ [k]: input.type === 'range' ? n : input.type === 'checkbox' ? c : v })
     }

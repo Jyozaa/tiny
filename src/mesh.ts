@@ -21,7 +21,61 @@ export function color(c: Tint) {
 export function tone(c: Tint, n: number) {
   return color(c).clone().multiplyScalar(n)
 }
+export type Family = 'stone' | 'timber' | 'tile' | 'leaf' | 'glass'
+export interface Part {
+  id: string
+  family: Family
+  start: number
+  end: number
+  delay: number
+}
+// A chamfered block needs only 24 shared vertices. Normals lean slightly
+// across each arris, preserving the broad, flat faces of dressed stone.
+function chamfer() {
+  const g = new T.BufferGeometry(),
+    positions: number[] = [],
+    normals: number[] = [],
+    ix: number[] = []
+  for (let i = 0; i < 8; i++) {
+    const sign = [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]
+    for (let j = 0; j < 3; j++)
+      for (let k = 0; k < 3; k++) {
+        positions.push(sign[k] * (k === j ? 0.5 : 0.433))
+        normals.push(sign[k] * (k === j ? 0.989 : 0.104))
+      }
+  }
+  function face(...ids: number[]) {
+    const points = ids.map((i) => new V().fromArray(positions, i * 3))
+    if (points[1].clone().sub(points[0]).cross(points[2].clone().sub(points[0])).dot(points[0]) < 0)
+      ids.reverse()
+    for (let j = 2; j < ids.length; j++) ix.push(ids[0], ids[j - 1], ids[j])
+  }
+  for (let i = 0; i < 8; i++) {
+    face(i * 3, i * 3 + 1, i * 3 + 2)
+    for (let k = 0; k < 3; k++) {
+      const m = 1 << k,
+        j = (k + 1) % 3,
+        l = (k + 2) % 3
+      if (!(i & m)) face(i * 3 + j, i * 3 + l, (i + m) * 3 + l, (i + m) * 3 + j)
+      if (!(i & ~m))
+        face(i * 3 + k, (i + (1 << j)) * 3 + k, (i + (1 << j) + (1 << l)) * 3 + k, (i + (1 << l)) * 3 + k)
+    }
+  }
+  g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  g.setIndex(ix)
+  return g
+}
+const dressed = chamfer()
 export class Batch {
+  parts: Part[] = []
+  constructor(public detailed = false) {}
+  part(id: string, family: Family, delay = 0) {
+    const previous = this.parts.at(-1)
+    if (previous) previous.end = this.xyz.length
+    this.parts.push({ id, family, delay, start: this.xyz.length, end: 0 })
+  }
+
   xyz: number[] = []
   rgb: number[] = []
   norm: number[] = []
@@ -48,7 +102,13 @@ export class Batch {
     else for (let i = 0; i < a.position.count; i++) this.index.push(start + i)
   }
   box(x: number, y: number, z: number, w: number, h: number, d: number, c: Tint, rz = 0, rx = 0, ry = 0) {
-    this.add(cube, new V(x, y, z), new V(w, h, d), c, q.setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')))
+    this.add(
+      this.detailed && Math.max(w, h, d) < 2.2 ? dressed : cube,
+      new V(x, y, z),
+      new V(w, h, d),
+      c,
+      q.setFromEuler(new T.Euler(rx, ry, rz, 'YXZ')),
+    )
   }
   blob(x: number, y: number, z: number, w: number, h: number, d: number, c: Tint, rough = false) {
     this.add(rough ? pebble : ball, new V(x, y, z), new V(w, h, d), c, q.setFromAxisAngle(up, x + y * 2))
@@ -59,7 +119,7 @@ export class Batch {
     if (l < 0.0001) return
     if (round && !rods.has(round)) rods.set(round, new T.CylinderGeometry(0.38, 0.5, 1, round))
     this.add(
-      round ? rods.get(round)! : cube,
+      round ? rods.get(round)! : this.detailed ? dressed : cube,
       a.clone().lerp(b, 0.5),
       new V(w, l, d),
       c,
@@ -89,6 +149,10 @@ export class Batch {
     ] as const)
       g.setAttribute(name, new T.Float32BufferAttribute(v, 3))
     g.setIndex(this.index)
+    if (this.parts.length) {
+      this.parts.at(-1)!.end = this.xyz.length
+      g.userData.parts = this.parts
+    }
     const obj = new T.Mesh(g, material)
     obj.castShadow = shadows
     obj.receiveShadow = true

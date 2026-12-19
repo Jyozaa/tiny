@@ -52,12 +52,20 @@ export class Field {
   }
   bins = new Map<number, Patch[]>()
   keys = new Map<Item, string>()
+  private points = new Map<Item, Point[]>()
+  private bases = new Map<Item, { y: number; depth: number }>()
+  overlaps(a: Item, x: number, z: number, extent: number) {
+    const r = radius(a) + extent
+    return this.points.get(a)!.some((p) => Math.abs(p.x - x) < r && Math.abs(p.z - z) < r)
+  }
   constructor(public items: Item[]) {
     for (const a of items) {
       this.keys.set(a, JSON.stringify(a))
       const r = radius(a) + 1
       const patches = new Map<number, Patch>()
-      for (const v of brush(a) ? samples(a, 0.21) : [a]) {
+      const points = brush(a) ? samples(a, 0.21) : [a]
+      this.points.set(a, points)
+      for (const v of points) {
         for (let i = Math.floor((v.x - r) / 4); i <= Math.floor((v.x + r) / 4); i++)
           for (let j = Math.floor((v.z - r) / 4); j <= Math.floor((v.z + r) / 4); j++) {
             const key = i * 1000 + j
@@ -149,6 +157,8 @@ export class Field {
     return this.at(p.x, p.z).y
   }
   base(a: Item) {
+    const cached = this.bases.get(a)
+    if (cached) return cached
     let high = this.height(a),
       low = high
     const nx = Math.ceil(a.w / 0.6),
@@ -161,7 +171,9 @@ export class Field {
         high = Math.max(high, y)
         low = Math.min(low, y)
       }
-    return { y: high + a.lift, depth: high - low + a.lift + 0.28 }
+    const base = { y: high + a.lift, depth: high - low + a.lift + 0.28 }
+    this.bases.set(a, base)
+    return base
   }
   visible(a: Item) {
     if (brush(a) || building(a)) return true

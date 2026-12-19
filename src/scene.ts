@@ -1,3 +1,4 @@
+import { Assembly } from './assembly'
 import { Life } from './life'
 import { Director, safe } from './director'
 import * as T from 'three'
@@ -23,16 +24,12 @@ export class Stage {
   life: Life
   low = false
   reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  tweens = new Map<T.Object3D, { age: number; plant: boolean; wood: boolean }>()
+  assembly = new Assembly()
   animate(a: Item) {
-    if (!this.reduced) this.life.burst(a)
+    if (this.reduced) return
+    this.life.burst(a)
     const obj = this.object(a)
-    if (obj && !this.reduced)
-      this.tweens.set(obj, {
-        age: 0,
-        plant: !building(a) && !boundary(a),
-        wood: a.kind === 'Fence' || a.kind === 'Cottage',
-      })
+    if (obj) this.assembly.bind(obj)
   }
   anim = (dt: number) => {
     void dt
@@ -58,18 +55,21 @@ export class Stage {
     this.camera.aspect = innerWidth / innerHeight
     this.camera.updateProjectionMatrix()
   }
-  before?:()=>void
-  after?:()=>void
-  sync(items=this.world.items,live?:Item) {
-    const begin=performance.now()
+  before?: () => void
+  after?: () => void
+  sync(items = this.world.items, live?: Item) {
+    const begin = performance.now()
     const f = (this.field = new Field(items)),
       seen = new Set<string>()
     const put = (id: string, key: string, build: () => T.Object3D) => {
       seen.add(id)
       const old = this.objects.get(id)
       if (old?.key === key) return
-      if (old) dispose(old.obj)
       const obj = build()
+      if (old) {
+        if (!this.reduced && !id.startsWith('tile:')) this.assembly.bind(obj, old.obj)
+        dispose(old.obj)
+      }
       obj.userData.id = id
       this.objects.set(id, { obj, key })
       this.scene.add(obj)
@@ -80,45 +80,54 @@ export class Stage {
         f.keys.get(a) +
         f
           .near(a.x, a.z, radius(a) + 4.5)
-          .filter((v) => brush(v) || building(v))
+          .filter((v) =>
+            building(v)
+              ? Math.hypot(v.x - a.x, v.z - a.z) < radius(a) + radius(v)
+              : brush(v) && f.overlaps(v, a.x, a.z, radius(a) + 4),
+          )
           .map((v) => f.keys.get(v))
           .join()
       put(a.id, key, () => architecture(a, f))
       f.reserve(this.object(a)!.userData.treads)
     }
-    if(!live||brush(live)&&!boundary(live))
-    for (let x = -50; x < 50; x += 10)
-      for (let z = -50; z < 50; z += 10) {
-        const key = f
-          .near(x + 5, z + 5, 5.2)
-          .map((a) =>
-            brush(a)
-              ? f.keys.get(a)
-              : [a.kind, a.x, a.z, a.w, a.d, a.angle, a.lift, JSON.stringify(a.bays)].join(':'),
-          )
-          .join()
-        const id='tile:'+x+','+z
-        const changed=live&&this.objects.get(id)?.key!==key
-        put(id,changed?'live;'+key:key,()=>terrain(f,x,z,10,!!changed))
-      }
+    if (!live || (brush(live) && !boundary(live)))
+      for (let x = -50; x < 50; x += 10)
+        for (let z = -50; z < 50; z += 10) {
+          const key = f
+            .near(x + 5, z + 5, 5.2)
+            .filter((a) => f.overlaps(a, x + 5, z + 5, 5.2))
+            .map((a) =>
+              brush(a)
+                ? f.keys.get(a)
+                : [a.kind, a.x, a.z, a.w, a.d, a.angle, a.lift, JSON.stringify(a.bays)].join(':'),
+            )
+            .join()
+          const id = 'tile:' + x + ',' + z
+          const changed = live && this.objects.get(id)?.key !== key
+          put(id, changed ? 'live;' + key : key, () => terrain(f, x, z, 10, !!changed))
+        }
     for (const a of f.items) {
       if (building(a) || (brush(a) && !boundary(a)) || !f.visible(a)) continue
       const key =
         f.keys.get(a) +
-        (boundary(a) ? f.items : f.near(a.x, a.z, radius(a)))
+        (boundary(a)
+          ? [...new Set(a.points.flatMap((p) => f.near(p.x, p.z, 2)))]
+          : f.near(a.x, a.z, radius(a))
+        )
           .filter((v) => brush(v) || (boundary(a) && building(v)))
           .map((v) => f.keys.get(v))
           .join()
       put(a.id, key, () => (boundary(a) ? fence(a, f) : vegetation(a, f)))
     }
     for (const [id, { obj }] of this.objects)
-      if (!seen.has(id)&&!(live&&id.startsWith('tile:'))) {
+      if (!seen.has(id) && !(live && id.startsWith('tile:'))) {
+        this.assembly.tracks.delete(obj)
         dispose(obj)
         this.objects.delete(id)
       }
     if (this.reduced && this.life) this.life.step(0)
-    performance.measure('regenerate',{start:begin})
-    if(performance.getEntriesByName('regenerate').length>600)performance.clearMeasures('regenerate')
+    performance.measure('regenerate', { start: begin })
+    if (performance.getEntriesByName('regenerate').length > 600) performance.clearMeasures('regenerate')
   }
   object(a: Item) {
     return this.objects.get(a.id)?.obj
@@ -128,20 +137,12 @@ export class Stage {
     const now = performance.now()
     if (document.hidden || (this.low && now - this.last < 32)) return
     const dt = clamp((now - this.last) * 0.001, 0, 0.08)
-    this.last = now;this.before?.()
+    this.last = now
+    this.before?.()
     if (!this.reduced) {
       time.value += dt
       this.life.step(dt)
-      for (const [obj, t] of this.tweens) {
-        t.age += dt
-        const n = clamp(t.age / (t.plant ? 0.46 : t.wood ? 0.34 : 0.23))
-        const b = Math.sin(n * Math.PI) * (1 - n)
-        obj.scale.y = t.plant
-          ? 1 - (1 - n) ** 3 + 0.18 * b
-          : 1 - (1 - n) ** 4 * 0.23 + b * (t.wood ? 0.068 : 0.024)
-        obj.scale.x = obj.scale.z = 1 + (t.plant ? -0.18 : 0.035) * b
-        if (n === 1) this.tweens.delete(obj)
-      }
+      this.assembly.step(dt)
     }
     this.anim(dt)
     const c = this.view
@@ -150,7 +151,12 @@ export class Stage {
       for (const k of Object.keys(c) as (keyof typeof c)[])
         c[k] += (this.world.camera[k] - c[k]) * (1 - Math.exp(-dt * 12))
     const d = c.distance * clamp(1.14 / this.camera.aspect, 1, 1.64)
-    this.aim.set(c.x, this.field.height(c) + 2.76, c.z)
+    this.aim.set(
+      c.x,
+      this.aim.y +
+        (this.field.height(c) + 2.12 - this.aim.y) * (this.aim.y === 0 ? 1 : 1 - Math.exp(-dt * 4)),
+      c.z,
+    )
     this.camera.position
       .set(Math.sin(c.yaw) * Math.cos(c.tilt), Math.sin(c.tilt), Math.cos(c.yaw) * Math.cos(c.tilt))
       .multiplyScalar(d)
@@ -165,6 +171,7 @@ export class Stage {
     this.light.fog.near = d - 1
     this.light.fog.far = d + 34
     this.light.update(this.world.hour, dt, this.aim)
-    this.render.render(this.scene, this.camera);this.after?.()
+    this.render.render(this.scene, this.camera)
+    this.after?.()
   }
 }
