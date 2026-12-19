@@ -1,10 +1,10 @@
 :root {
-  --ink: #173b20;
-  --sage: #c1cf99;
+  --ink: #254337;
+  --sage: #c0d1ad;
   --cream: #fff6df;
   --gap: clamp(14px, 1.55vw, 26px);
-  --size: clamp(44px, 3.6vw, 58px);
-  --tool: clamp(52px, 6.65vw, 103px);
+  --size: clamp(40px, 3.12vw, 48px);
+  --tool: clamp(48px, 5vw, 72px);
   font:
     700 15px Nunito,
     sans-serif;
@@ -81,11 +81,11 @@ svg {
   flex-shrink: 0;
 }
 .surface {
-  background: linear-gradient(#fff9e9, #f7ebce);
+  background: #fcf3df;
   border: 1px solid #fffae9;
   box-shadow:
     0 3px 0 #77512f4a,
-    0 5px 15px #31251355,
+    0 5px 15px #31251338,
     inset 0 1px 2px #fff8;
   border-radius: 100px;
 }
@@ -149,7 +149,7 @@ strong {
   padding-inline: 6px;
 }
 .primary {
-  background: #173e22;
+  background: #274837;
   color: var(--cream);
   border: 1.5px solid var(--cream);
   box-shadow:
@@ -170,7 +170,7 @@ output {
 }
 .dock {
   padding: calc(var(--tool) * 0.106) calc(var(--tool) * 0.18);
-  gap: calc(var(--tool) * 0.132);
+  gap: calc(var(--tool) * 0.089);
 }
 .dock i {
   height: calc(var(--tool) * 0.67);

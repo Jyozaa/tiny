@@ -1,3 +1,4 @@
+import { Reflection } from './reflection'
 import { Assembly } from './assembly'
 import { Life } from './life'
 import { Director, safe } from './director'
@@ -12,6 +13,7 @@ type Entry = { key: string; obj: T.Object3D }
 export class Stage {
   scene = new T.Scene()
   camera = new T.PerspectiveCamera(29, 1, 0.08, 170)
+  reflection = new Reflection()
   light = new Lighting(this.scene)
   render: T.WebGLRenderer
   objects = new Map<string, Entry>()
@@ -40,7 +42,10 @@ export class Stage {
   ) {
     this.render = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
     this.render.shadowMap.enabled = true
-    this.render.shadowMap.type = T.PCFSoftShadowMap
+    this.render.shadowMap.type = T.PCFShadowMap
+    this.render.toneMapping = T.NeutralToneMapping
+    this.render.toneMappingExposure = 1.055
+    this.camera.layers.enable(1)
     this.view = { ...world.camera }
     this.sync()
     this.life = new Life(this)
@@ -93,18 +98,23 @@ export class Stage {
     if (!live || (brush(live) && !boundary(live)))
       for (let x = -50; x < 50; x += 10)
         for (let z = -50; z < 50; z += 10) {
-          const key = f
-            .near(x + 5, z + 5, 5.2)
-            .filter((a) => f.overlaps(a, x + 5, z + 5, 5.2))
-            .map((a) =>
-              brush(a)
-                ? f.keys.get(a)
-                : [a.kind, a.x, a.z, a.w, a.d, a.angle, a.lift, JSON.stringify(a.bays)].join(':'),
-            )
-            .join()
-          const id = 'tile:' + x + ',' + z
-          const changed = live && this.objects.get(id)?.key !== key
-          put(id, changed ? 'live;' + key : key, () => terrain(f, x, z, 10, !!changed))
+          const size = Math.abs(x + 5) < 10 && Math.abs(z + 5) < 10 ? 5 : 10
+          for (let u = x; u < x + 10; u += size)
+            for (let v = z; v < z + 10; v += size) {
+              const h = size / 2
+              const key = f
+                .near(u + h, v + h, h + 0.4)
+                .filter((a) => f.overlaps(a, u + h, v + h, h + 0.4))
+                .map((a) =>
+                  brush(a)
+                    ? f.keys.get(a)
+                    : [a.kind, a.x, a.z, a.w, a.d, a.angle, a.lift, JSON.stringify(a.bays)].join(':'),
+                )
+                .join()
+              const id = 'tile:' + u + ',' + v
+              const changed = live && this.objects.get(id)?.key !== key
+              put(id, changed ? 'live;' + key : key, () => terrain(f, u, v, size, !!changed))
+            }
         }
     for (const a of f.items) {
       if (building(a) || (brush(a) && !boundary(a)) || !f.visible(a)) continue
@@ -168,9 +178,21 @@ export class Stage {
       obj.visible = obj.position.distanceToSquared(this.camera.position) > (0.645 * d) ** 2
     }
     range.value = d
-    this.light.fog.near = d - 1
-    this.light.fog.far = d + 34
+    this.light.fog.near = Math.max(5, d - 4)
+    this.light.fog.far = d + 39
     this.light.update(this.world.hour, dt, this.aim)
+    let level = -100,
+      best = Infinity
+    for (const item of this.field.items)
+      if (item.kind === 'Pond') {
+        const cost = (item.x - c.x) ** 2 + (item.z - c.z) ** 2
+        if (cost < best) {
+          best = cost
+          level = item.level - 0.2
+        }
+      }
+    if (this.light.sun.shadow.map)
+      this.reflection.update(this.render, this.scene, this.camera, level, this.quality < 1)
     this.render.render(this.scene, this.camera)
     this.after?.()
   }

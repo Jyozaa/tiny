@@ -5,6 +5,7 @@ import {
   clamp,
   globalPoint,
   inside,
+  local,
   path,
   radius,
   samples,
@@ -55,7 +56,7 @@ export class Field {
   private points = new Map<Item, Point[]>()
   private bases = new Map<Item, { y: number; depth: number }>()
   overlaps(a: Item, x: number, z: number, extent: number) {
-    const r = radius(a) + extent
+    const r = (building(a) ? radius(a) + (a.lift > 0 ? Math.min(4, a.lift) : 0) : radius(a)) + extent
     return this.points.get(a)!.some((p) => Math.abs(p.x - x) < r && Math.abs(p.z - z) < r)
   }
   constructor(public items: Item[]) {
@@ -101,7 +102,14 @@ export class Field {
     for (const { a, p } of this.bins.get(cell(x, z)) ?? []) {
       if (building(a)) {
         if (inside(a, pos, 0.38)) blocked = true
-        if (inside(a, pos, 0.67)) shade = Math.min(shade, 0.69)
+        if (inside(a, pos, 1.12)) {
+          const q = local(a, pos)
+          const edge =
+            a.kind === 'Tower'
+              ? Math.hypot(q.x, q.z) - a.w * 0.5
+              : Math.max(Math.abs(q.x) - a.w * 0.5, Math.abs(q.z) - a.d * 0.5)
+          shade = Math.min(shade, 0.49 + 0.51 * smooth((edge + 0.08) / 1.16))
+        }
         continue
       }
       const d = distance(x, z, p)
@@ -138,7 +146,7 @@ export class Field {
             break
           default:
             if (d < a.w * (a.kind === 'Tree' || a.kind === 'Blossom' ? 0.1 : 0.39)) blocked = true
-            shade = Math.min(shade, 1 - t * 0.48)
+            shade = Math.min(shade, 1 - t * 0.33)
         }
       }
     }

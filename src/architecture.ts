@@ -280,11 +280,33 @@ export function architecture(a: Item, f: Field) {
             new V(x, high(x), z),
           )
         }
+        const roundel = width >= 3.85 && a.pitch > 1.49 && i === 0 && !covered(0, z, h + 0.56, 0.53)
+        if (roundel) {
+          const center = h + a.pitch * 0.36
+          l.part('oculus', 'glass', 0.14)
+          l.beam(new V(0, center, z), new V(0, center, z + 0.085), 0.735, 0.735, '#4a6268', 18)
+          for (let j = 0; j < 16; j++) {
+            const t = ((j + 0.5) * tau) / 16
+            b.box(
+              Math.cos(t) * 0.327,
+              center + Math.sin(t) * 0.327,
+              z + 0.086,
+              0.116,
+              0.145,
+              0.162,
+              edge,
+              t,
+            )
+          }
+          for (const t of [0, Math.PI / 2]) b.box(0, center, z + 0.096, 0.63, 0.04, 0.062, oak, t)
+          lights.push(new V(0, center, z + 0.36))
+        }
         for (let k = -2; k <= 2; k++) {
+          if (roundel && !k) continue
           const x = k * width * 0.155,
             H = high(x) - h
           b.box(x, h + H * 0.5, z + 0.021, 0.113, H, 0.14, oak)
-          if (k !== 0)
+          if (k !== 0 && (!roundel || Math.abs(k) === 2))
             b.beam(
               new V(x, h, z + 0.017),
               new V(Math.abs(k) === 1 ? 0 : x * 0.5, h + H * 0.68, z + 0.017),

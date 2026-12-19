@@ -53,7 +53,7 @@ function inspector(a: Item, detail: boolean) {
     const levels = Math.max(1, Math.floor(a.h / 1.8))
     for (let i = 0; i < 4; i++) {
       let n = tower ? 1 : Math.max(1, Math.floor((i % 2 ? a.d : a.w) / 1.35))
-      if (!i && n === 2) n = 3
+      if (!i && n === 2 && a.w >= 3.51) n = 3
       for (let j = 0; j < levels; j++)
         for (let k = 0; k < n; k++) {
           const id = tower ? i * 10 + j : i * 100 + k * 10 + j
