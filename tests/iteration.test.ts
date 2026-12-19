@@ -117,3 +117,11 @@ it('clears a spire across the middle of a camera route with safe endpoints', () 
     )
   })
 })
+it('preserves masonry beneath an elevated bridge', () => {
+  const a = make('Tower', 0, 0),
+    bridge = make('Cottage', 0, 0, { flat: true, h: 0.9, lift: 2.3 })
+  const planes = hull(a, 0, bridge, bridge.lift)
+  const inside = (y: number) => planes.every(([, normal, , d]) => normal * y + d < 0)
+  expect(inside(1)).toBe(false)
+  expect(inside(2.6)).toBe(true)
+})

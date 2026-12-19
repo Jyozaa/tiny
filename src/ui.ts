@@ -156,6 +156,8 @@ export function ui(e: Editor) {
       (o.focus ? focus(e) : tools(e)) +
       (e.panel ? panel(e) : '') +
       (message ? `<output class="surface">${escape(message)}</output>` : '')
+    // Place new handles synchronously so a quick second gesture hits its target.
+    e.controls()
     const b = main.querySelector('aside')
     if (b) {
       if (a) b.style.animation = 'none'

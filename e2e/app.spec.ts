@@ -135,6 +135,7 @@ test('live grips, cancelled resize, single undo, redo and stationary preference'
       y = box.y + box.height / 2
     await p.mouse.move(x, y)
     await p.mouse.down()
+    await expect(p.locator('body')).toHaveAttribute('data-grabbing', 'w')
     await p.mouse.move(x + 89, y, { steps: 10 })
     await expect.poll(async () => (await width.boundingBox())!.x).toBeGreaterThan(box.x + 20)
   }

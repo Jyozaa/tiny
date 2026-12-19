@@ -22,6 +22,8 @@ export function hull(a: Item, y: number, other: Item, base: number) {
     const radius = Math.hypot(Math.sin(t) * other.w, Math.cos(t) * other.d) * 0.5
     side(t, radius * (tower ? 0.98 : 1) - 0.012)
   }
+  // Keep adjoining walls intact beneath an elevated arcade.
+  if (!tower && other.lift >= 1.8) planes.push([0, -1, 0, base - y - 0.05])
   if (other.flat || tower) planes.push([0, 1, 0, y - base - other.h + 0.025])
   else {
     const slope = other.pitch / (other.w * 0.5)
