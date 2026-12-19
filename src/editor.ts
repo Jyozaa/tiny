@@ -7,7 +7,6 @@ import {
   building,
   clamp,
   dist,
-  globalPoint,
   line,
   make,
   path,
@@ -70,7 +69,6 @@ export class Editor {
   draft?: Item
   pending?: Item
   grip?: { key: Grip; x: number; y: number; item: Item; scale: number }
-  pointer?: Point
   placement?: Item
   controls() {
     if (!this.panel && !this.options.focus && this.item)
@@ -103,6 +101,7 @@ export class Editor {
     const a = this.pending
     if (!a) return
     this.pending = undefined
+    if (this.grip || this.drag?.moved) this.audio.play(this.grip?.key === 'pitch' ? 'Stone' : a.kind, true)
     this.draft = a
     const exists = this.world.items.some((v) => v.id === a.id)
     this.stage.sync(
@@ -301,7 +300,7 @@ export class Editor {
     this.panel = ''
     this.refresh()
     if (animate && chosen) this.stage.animate(chosen)
-    this.audio.play(animate ? chosen?.kind : undefined)
+    if (!animate || chosen) this.audio.play(chosen?.kind)
   }
   replace(a: Item) {
     this.commit(
@@ -398,34 +397,14 @@ export class Editor {
       if (line(a) && !path(a) && a.points.length > 1) return
     }
     const p = a.points.at(-1) ?? a
-    const rect = a.kind === 'Cottage',
-      rad = brush(a) ? (path(a) ? a.w * 0.5 : a.w) : 0.5 * a.w
-    const ring = rect
-      ? [
-          [-1, -1],
-          [1, -1],
-          [1, 1],
-          [-1, 1],
-          [-1, -1],
-        ].map(([x, z]) => globalPoint(a, x * (a.w * 0.5 + 0.13), z * (a.d * 0.5 + 0.13)))
-      : Array.from({ length: 49 }, (_, i) => ({
-          x: p.x + Math.cos((i * Math.PI) / 24) * rad,
-          z: p.z + Math.sin((i * Math.PI) / 24) * (a.kind === 'Tower' ? a.d * 0.5 : rad),
-        }))
-    const base = building(a) ? this.stage.field.base(a).y : undefined
-    this.draw(g, ring, base)
-    if (building(a)) {
-      this.draw(g, ring, base! + a.h)
-      for (let i = 0; i < ring.length - 1; i += rect ? 1 : 12) this.drawVertical(g, ring[i], base!, a.h)
-    }
-  }
-  drawVertical(g: T.Group, p: Point, y: number, h: number) {
-    const m = new T.Line(
-      new T.BufferGeometry().setFromPoints([new V(p.x, y, p.z), new V(p.x, y + h, p.z)]),
-      gold,
+    const radius = brush(a) ? (path(a) ? a.w * 0.5 : a.w) : 0.5 * a.w
+    this.draw(
+      g,
+      Array.from({ length: 49 }, (_, i) => ({
+        x: p.x + Math.cos((i * Math.PI) / 24) * radius,
+        z: p.z + Math.sin((i * Math.PI) / 24) * radius,
+      })),
     )
-    m.renderOrder = 102
-    g.add(m)
   }
   mark() {
     this.clear(this.marker)
@@ -492,6 +471,7 @@ export class Editor {
       }
     }
     this.drag = { mode, sx, sy, start, initial, item, moved: false, node, field: this.stage.field }
+    if (item && mode === 'draw') this.show(item)
   }
   movedItem(d: Drag, p: Point): Item {
     const a = d.item!
@@ -647,6 +627,7 @@ export class Editor {
       return
     }
     if (this.options.focus) return
+    if (this.grip || this.drag) return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault()
       this.undo(e.shiftKey)

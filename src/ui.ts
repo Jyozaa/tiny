@@ -33,9 +33,9 @@ function inspector(a: Item, detail: boolean) {
     html +=
       range('angle', 'Rotate', a.angle, -360, 360, 1) +
       range('w', tower ? 'Diameter' : 'Width', a.w, 1.9, 9) +
-      (!tower ? range('d', 'Depth', a.d, 2, 9) : '') +
+      (!tower ? range('d', 'Depth', a.d, 1.9, 9) : '') +
       range('h', 'Height', a.h, a.flat ? 0.55 : 1.9, 10) +
-      range('lift', 'Elevation', a.lift, 0, 3)
+      range('lift', 'Elevation', a.lift, 0, 4)
     html +=
       select('finish', 'Surface', a.finish, ['Timber', 'Lime', 'Masonry']) +
       select('profile', 'Roof', a.flat ? 'Parapet' : tower ? 'Spire' : 'Gable', [
@@ -44,8 +44,8 @@ function inspector(a: Item, detail: boolean) {
       ])
     if (!a.flat)
       html +=
-        range('pitch', 'Roof rise', a.pitch, 0.55, 5) +
-        range('eaves', 'Overhang', a.eaves, 0.08, 0.66) +
+        range('pitch', 'Roof rise', a.pitch, 0.45, 5) +
+        range('eaves', 'Overhang', a.eaves, 0.08, 0.8) +
         range('curve', 'Bow', a.curve, -0.32, 0.5, 0.01)
     if (!tower) html += toggle('chimney', 'Chimney', a.chimney)
     html += `<label>Colours <span class="swatches">${(['wall', 'roof', 'shutters'] as const).map((k) => `<input type="color" title="${k}" aria-label="${k}" data-prop="${k}" value="${a[k]}">`).join('')}</span></label>`

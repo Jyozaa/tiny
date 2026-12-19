@@ -58,6 +58,7 @@ export class Stage {
     this.render.setPixelRatio(Math.min(devicePixelRatio, this.quality))
     this.render.setSize(innerWidth, innerHeight, false)
     this.camera.aspect = innerWidth / innerHeight
+    this.director.aspect = this.camera.aspect
     this.camera.updateProjectionMatrix()
   }
   before?: () => void
@@ -171,7 +172,10 @@ export class Stage {
       .set(Math.sin(c.yaw) * Math.cos(c.tilt), Math.sin(c.tilt), Math.cos(c.yaw) * Math.cos(c.tilt))
       .multiplyScalar(d)
       .add(this.aim)
-    this.camera.position.y = this.aim.y + safe(c, this.field, this.camera.aspect)
+    const cruising = this.director.active && !this.director.still
+    const clearance = safe(c, this.field, this.camera.aspect, this.aim.y, cruising)
+    this.camera.position.y =
+      this.aim.y + Math.max(clearance, Math.sin(c.tilt) * d + (cruising ? this.director.lift : 0))
     this.camera.lookAt(this.aim)
     for (const { obj } of this.objects.values()) {
       if (!obj.userData.tree) continue

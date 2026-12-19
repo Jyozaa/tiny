@@ -100,9 +100,13 @@ export function projectGrips(a: Item, camera: PerspectiveCamera, f: Field) {
     let [u, v] = positions[node.dataset.grip as Grip]
     const pad = innerWidth < 580 ? 23 : 32
     u = clamp(u, pad, innerWidth - pad)
-    v = clamp(v, 68, innerHeight - 120)
-    for (let n = 0; n < 9 && occupied.some(([i, j]) => Math.hypot(i - u, j - v) < 36); n++)
-      v += v > innerHeight - 175 ? -38 : 38
+    v = clamp(v, 78, innerHeight - (innerWidth <= 850 ? 204 : 188))
+    const start = v
+    for (let n = 0; n < 12 && occupied.some(([i, j]) => Math.hypot(i - u, j - v) < 36); n++) {
+      const step = Math.ceil((n + 1) / 2) * 38
+      const candidate = start + step * (n % 2 ? 1 : -1)
+      if (candidate >= 74 && candidate <= innerHeight - 178) v = candidate
+    }
     occupied.push([u, v])
     node.style.left = u + 'px'
     node.style.top = v + 'px'
