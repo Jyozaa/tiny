@@ -204,7 +204,7 @@ export class Editor {
       this.library.options()
       this.redraw()
     }
-    if (this.options.focus) this.updateClock()
+    if (this.options.focus || this.panel === 'Daylight') this.updateClock()
   }
   timer(action: 'toggle' | 'reset' | 'skip') {
     command(this.options.clock, action)

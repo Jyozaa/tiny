@@ -1,3 +1,4 @@
+import { Lens } from './lens'
 import { Reflection } from './reflection'
 import { Assembly } from './assembly'
 import { Life } from './life'
@@ -13,8 +14,9 @@ type Entry = { key: string; obj: T.Object3D }
 export class Stage {
   scene = new T.Scene()
   camera = new T.PerspectiveCamera(29, 1, 0.08, 170)
+  lens = new Lens()
   reflection = new Reflection()
-  light = new Lighting(this.scene)
+  light: Lighting
   render: T.WebGLRenderer
   objects = new Map<string, Entry>()
   field!: Field
@@ -40,11 +42,11 @@ export class Stage {
     public canvas: HTMLCanvasElement,
     public world: World,
   ) {
+    this.light = new Lighting(this.scene, world.hour)
     this.render = new T.WebGLRenderer({ canvas, antialias: true, alpha: false })
     this.render.shadowMap.enabled = true
     this.render.shadowMap.type = T.PCFShadowMap
     this.render.toneMapping = T.NeutralToneMapping
-    this.render.toneMappingExposure = 1.055
     this.camera.layers.enable(1)
     this.view = { ...world.camera }
     this.sync()
@@ -181,10 +183,9 @@ export class Stage {
       if (!obj.userData.tree) continue
       obj.visible = obj.position.distanceToSquared(this.camera.position) > (0.645 * d) ** 2
     }
-    range.value = d
-    this.light.fog.near = Math.max(5, d - 4)
-    this.light.fog.far = d + 39
+    range.value = this.camera.position.distanceTo(this.aim)
     this.light.update(this.world.hour, dt, this.aim)
+    this.render.toneMappingExposure = this.light.state.exposure
     let level = -100,
       best = Infinity
     for (const item of this.field.items)
@@ -197,7 +198,7 @@ export class Stage {
       }
     if (this.light.sun.shadow.map)
       this.reflection.update(this.render, this.scene, this.camera, level, this.quality < 1)
-    this.render.render(this.scene, this.camera)
+    this.lens.draw(this.render, this.scene, this.camera, this.quality < 1, this.director.active, dt)
     this.after?.()
   }
 }

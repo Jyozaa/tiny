@@ -1,27 +1,122 @@
 import { mirror, project, level } from './reflection'
 import * as T from 'three'
-import { clamp, tau } from './world'
-import { V } from './mesh'
-export const time = { value: 0 },
-  night = { value: 0 }
-export const range = { value: 32 }
+import { air, atmosphere } from './atmosphere'
+export { Lighting, time, night, range } from './atmosphere'
+
 const common = `
  varying vec3 vPlace;
- uniform float clock;
- uniform float dark;
- uniform float distanceToTarget;
  varying float treeVisibility;
 `
-const grain = `
- float hash(vec2 v){
- vec3 p=fract(v.xyx*.1031);
- p+=dot(p,p.yzx+33.33);
- return fract((p.x+p.y)*p.z);
+// Reuse Three's PCF result for transmission and glints. Only the sun is
+// shadowed. Lamp irradiance is evaluated separately by the standard chunks.
+function sunLighting(soft: boolean) {
+  return (
+    'float sunlight=1.;\n' +
+    T.ShaderChunk.lights_fragment_begin
+      .replace(
+        'directLight.color *= ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap',
+        'sunlight = ( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap',
+      )
+      .replace(
+        'directionalLightShadow.shadowRadius,',
+        soft ? 'directionalLightShadow.shadowRadius * 1.85,' : 'directionalLightShadow.shadowRadius,',
+      )
+      .replace(
+        'vDirectionalShadowCoord[ i ] ) : 1.0;',
+        'vDirectionalShadowCoord[ i ] ) : 1.0; directLight.color *= sunlight;',
+      )
+  )
+}
+
+const volume = `
+ float mottling(vec3 v){
+   float y=floor(v.y);
+   vec2 base=v.xz+y*vec2(7.,23.);
+   return mix(noise(base),noise(base+vec2(7.,23.)),smoothstep(0.,1.,fract(v.y)));
  }
- float noise(vec2 p){
- vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
- return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+`
+const surfaceColor: Record<string, string> = {
+  solid: `
+ float timber=step(.5,vFinish)*(1.-step(1.5,vFinish));
+ float tile=step(1.5,vFinish);
+ float grit=mottling(vPlace*27.);
+ float patina=mottling(vPlace*3.6);
+ float fibre=mottling(vPlace*vec3(32.,3.5,32.)+patina*1.4);
+ diffuseColor.rgb*=.84+.19*patina+.11*grit;
+ diffuseColor.rgb*=mix(vec3(1.),vec3(1.03,.96,.91)*(.86+.27*fibre),timber);
+ diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.71,.82,.86),vec3(1.12,1.06,.94),patina),tile);
+ `,
+  canopy: `
+ float leaf=mottling(vPlace*8.2)+.58*mottling(vPlace*18.);
+ float fleck=smoothstep(.82,1.04,leaf);
+ // Break up the outer contour without moving tree anchors or leaf cards.
+ float grazing=abs(dot(normalize(vNormal),normalize(vViewPosition)));
+ if(leaf<.535-.94*grazing) discard;
+ diffuseColor.rgb*=.67+.31*leaf+.34*fleck;
+ `,
+  ground: `
+ float meadow=noise(p*1.7);
+ diffuseColor.rgb*=.76+.32*meadow+.13*noise(p*18.);
+ `,
+  wind: `diffuseColor.rgb*=.89+.26*noise(p*1.7);`,
+}
+const pond = `
+ vec2 w=vPlace.xz;
+ float swell=noise(w*vec2(1.1,4.9)+clock*vec2(.18,.32));
+ float ripple=noise(w*vec2(3.,14.)+vec2(-.39,.61)*clock+1.7*swell);
+ vec4 screen=poolProjection*vec4(vPlace,1.);
+ vec2 uv=screen.xy/max(.01,screen.w)*.5+.5;
+ vec3 wave=normalize(vec3(.09*(swell-.5),1.,.16*(ripple-.5)));
+ vec3 reflectedRay=reflect(ray,wave);
+ vec3 reflected=skyAt(reflectedRay);
+ if(abs(poolLevel-vPlace.y)<.03){
+   uv+=vec2(.007*(swell-.5),.017*(ripple+swell-1.));
+   float edge=max(abs(uv.x-.5),abs(uv.y-.5));
+   reflected=mix(texture2D(pool,uv).rgb,reflected,smoothstep(.46,.5,edge));
  }
+ float fresnel=.025+.975*pow(1.-clamp(dot(-ray,wave),0.,1.),5.);
+ outgoingLight=mix(outgoingLight*.72,reflected,.29+.7*fresnel);
+ outgoingLight+=radiance*sunlight*(1.6*pow(max(0.,dot(reflectedRay,sunAxis)),180.)
+      +.08*smoothstep(.81,1.,ripple+.12*swell));
+`
+const response: Record<string, string> = {
+  water: pond,
+  glass: `
+ float warmth=.48+.65*mottling(vPlace*.61)+.18*fract(vPlace.y*.52);
+ outgoingLight=mix(outgoingLight+skyTint*.036,vec3(2.71,1.15,.24)*warmth,pow(dark,2.2));
+ `,
+  solid: `
+ // Diffuse ground return, strongest on vertical faces near the meadow.
+ outgoingLight+=diffuseColor.rgb*vec3(.11,.12,.06)*skyTint*(1.-dark)
+   *(1.-abs(worldN.y))*exp(-max(0.,vPlace.y)*.6);
+ `,
+  canopy: `
+ float rim=pow(1.-abs(dot(ray,worldN)),2.);
+ float back=pow(max(0.,dot(ray,sunAxis)),2.);
+ float wrap=smoothstep(-.64,.65,dot(worldN,sunAxis));
+ float transmission=(.08+.39*rim+.55*back)*(.45+.55*wrap);
+ outgoingLight*=mix(vec3(.72,.87,1.15),vec3(1.),sunlight*wrap);
+ outgoingLight+=diffuseColor.rgb*radiance*vec3(1.34,1.06,.74)
+    *transmission*(.08+.92*sunlight)*(.36+fleck*.37);
+ `,
+  wind: `
+ float blade=1.-abs(dot(worldN,sunAxis));
+ outgoingLight+=diffuseColor.rgb*radiance*sunlight*(.036+.086*blade)*vec3(1.27,1.,.58);
+ `,
+}
+// A shallow mist layer gathers beyond the focal plane. World-space distance
+// keeps the material at the cursor clear at both ends of the zoom range.
+const perspective = `
+ float depth=max(0.,vViewPosition.z-distanceToTarget+1.5);
+ float veil=1.-exp(-haze*(.017*depth+.0013*depth*depth));
+ vec3 airLight=mix(skyTint,horizonTint,.66);
+ float forwardScatter=pow(max(0.,dot(ray,sunAxis)),3.);
+ airLight+=radiance*(.034+.255*forwardScatter)*haze;
+ // When facing low sunlight, lit air is visible even in front of the focal plane.
+ float lowSun=(1.-smoothstep(.22,.56,sunAxis.y))*(1.-dark);
+ outgoingLight+=radiance*lowSun*forwardScatter*.036*clamp(vViewPosition.z/27.,0.,1.);
+ airLight=mix(airLight,skyAt(ray),smoothstep(21.,42.,depth));
+ outgoingLight=mix(outgoingLight,airLight,veil);
 `
 function surface(kind = 'solid') {
   const base = { vertexColors: true, side: T.DoubleSide }
@@ -34,19 +129,23 @@ function surface(kind = 'solid') {
     m.opacity = 0.94
     m.depthWrite = false
   }
+  m.name = kind
   m.customProgramCacheKey = () => kind
   m.onBeforeCompile = (s) => {
-    s.uniforms.clock = time
+    Object.assign(s.uniforms, air)
     if (kind === 'water')
       Object.assign(s.uniforms, { pool: mirror, poolProjection: project, poolLevel: level })
-    s.uniforms.dark = night
-    s.uniforms.distanceToTarget = range
+
     s.vertexShader =
       common +
+      'uniform float distanceToTarget,clock;' +
+      (kind === 'solid' ? 'attribute float finish; varying float vFinish;' : '') +
+      '\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
  #include <begin_vertex>
+ ${kind === 'solid' ? 'vFinish=finish;' : ''}
  treeVisibility=smoothstep(.645,.755,length((modelViewMatrix*vec4(0.,0.,0.,1.)).xyz)/distanceToTarget);
  vPlace=(modelMatrix*vec4(position,1.)).xyz;
  ${
@@ -57,57 +156,64 @@ function surface(kind = 'solid') {
      : ''
  }`,
       )
+    const vegetation = kind === 'canopy' || kind === 'wind'
     s.fragmentShader =
       common +
+      atmosphere +
+      volume +
       (kind === 'water'
         ? 'uniform sampler2D pool;uniform mat4 poolProjection;uniform float poolLevel;'
-        : '') +
-      grain +
+        : kind === 'solid'
+          ? 'varying float vFinish;'
+          : '') +
+      '\n' +
       s.fragmentShader
-        .replace(
-          '#include <normal_fragment_begin>',
-          '#include <normal_fragment_begin>\n' + (kind === 'wind' ? 'normal *= faceDirection;' : ''),
-        )
         .replace(
           '#include <color_fragment>',
           `
  #include <color_fragment>
  vec2 p=vPlace.xz+vPlace.y*vec2(.74,.95);
  ${kind === 'canopy' || kind === 'trunk' ? 'if(treeVisibility<hash(gl_FragCoord.xy))discard;' : ''}
- ${
-   kind === 'canopy'
-     ? `float leaf=noise(p*5.6)+.45*noise(p*13.5);
-   diffuseColor.rgb*=.74+.31*leaf+.16*smoothstep(.93,1.2,leaf);`
-     : ''
- }
- ${kind === 'solid' ? `diffuseColor.rgb*=.864+.167*noise(p*4.2)+.114*noise(p*41.);` : ''}
- ${kind === 'ground' ? `diffuseColor.rgb*=.85+.19*noise(p*2.)+.12*noise(p*17.);` : ''}
+ ${surfaceColor[kind] ?? ''}
+ // Reduced chroma sensitivity under moonlight, before warm local lighting.
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.29,.57,.14))),smoothstep(.49,1.,dark)*.84);
  `,
         )
         .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+ ${kind === 'solid' ? 'roughnessFactor=clamp(.96-.14*timber-.22*tile+.08*(grit-.5),.62,1.);' : ''}`,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+ ${kind === 'wind' ? 'normal*=faceDirection;' : ''}
+ ${
+   kind === 'solid'
+     ? `float relief=.00072*grit+.0018*patina+.00066*timber*fibre;
+ vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);
+ vec3 tilt=dx*(dFdx(relief)/max(dot(dx,dx),.00001))+dy*(dFdy(relief)/max(dot(dy,dy),.00001));
+ normal=normalize(normal+tilt);`
+     : ''
+ }
+ vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+ vec3 ray=normalize(vPlace-cameraPosition);
+ `,
+        )
+        .replace('#include <lights_fragment_begin>', sunLighting(vegetation || kind === 'ground'))
+        .replace(
           '#include <opaque_fragment>',
           `
- ${kind === 'glass' ? 'outgoingLight=mix(outgoingLight,vec3(1.62,.69,.196),dark);' : ''}
+ ${response[kind] ?? ''}
  ${
-   kind === 'water'
+   kind === 'ground' || kind === 'wind'
      ? `
- vec2 w=vPlace.xz;
- float swell=noise(w*vec2(1.1,3.9)+clock*vec2(.18,.32));
- float ripple=noise(w*vec2(3.,14.)+vec2(-.39,.61)*clock+1.7*swell);
- vec4 screen=poolProjection*vec4(vPlace,1.);
- vec2 uv=screen.xy/max(.01,screen.w)*.5+.5;
- vec3 sky=vec3(.72,.86,.96)*(1.-.91*dark);
- vec3 reflected=sky;
- if(abs(poolLevel-vPlace.y)<.03){
-   reflected=texture2D(pool,clamp(uv+vec2(.006*(swell-.5),.021*(ripple+swell-1.)),.002,.998)).rgb;
- }
- float angle=abs(normalize(cameraPosition-vPlace).y);
- float fresnel=pow(1.-angle,3.);
- outgoingLight=mix(outgoingLight,reflected,.34+.55*fresnel);
- outgoingLight+=sky*.31*smoothstep(.83,1.04,ripple+.13*(swell-.5));
+ float dapple=smoothstep(.61,.96,noise(p*3.3)+.28*noise(p*9.3));
+ outgoingLight+=diffuseColor.rgb*radiance*dapple*.051*(1.-sunlight);
  `
      : ''
  }
+ ${perspective}
  #include <opaque_fragment>`,
         )
   }
@@ -121,55 +227,3 @@ export const solid = surface(),
   glass = surface('glass'),
   water = surface('water'),
   flag = surface('flag')
-export class Lighting {
-  lamps = Array.from({ length: 4 }, () => new T.PointLight(0xffae58, 0, 2.23, 1.6))
-  sun = new T.DirectionalLight()
-  sky = new T.HemisphereLight()
-  fog = new T.Fog(0xfff5d8, 32, 71)
-  hour = 14
-  constructor(scene: T.Scene) {
-    scene.fog = this.fog
-    scene.background = this.fog.color
-    const l = this.sun
-    l.castShadow = true
-    l.shadow.mapSize.set(2048, 2048)
-    Object.assign(l.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 1, far: 100 })
-    l.shadow.normalBias = 0.019
-    l.shadow.bias = -0.00012
-    l.shadow.radius = 2.55
-    scene.add(this.sky, l, l.target, ...this.lamps)
-  }
-  update(hour: number, dt: number, center: T.Vector3) {
-    this.hour += (((hour - this.hour + 36) % 24) - 12) * (1 - Math.exp(-dt * 3))
-    const a = ((this.hour - 6) * tau) / 24,
-      s = Math.sin(a)
-    const day = clamp((s + 0.18) * 3),
-      warm = day * clamp(1.4 - s * 1.8)
-    night.value = clamp(1 - day + warm * 0.48)
-    for (const lamp of this.lamps) lamp.intensity = night.value * 1.19
-    this.fog.color.set(0x394b71).lerp(new T.Color(0xd8e7df), day).lerp(new T.Color(0xf6bf97), warm)
-    this.sky.color.set(0x9fbbff).lerp(new T.Color(0xd9ecff), day)
-    this.sky.groundColor.set(0x746491).lerp(new T.Color(0xffdfbf), day)
-    this.sky.intensity = 1.07 + day * 0.83 - warm * 0.6
-    const span = clamp(Math.ceil(range.value * 0.53), 9, 29)
-    const l = this.sun,
-      cam = l.shadow.camera
-    if (span !== cam.right) {
-      Object.assign(cam, { left: -span, right: span, top: span, bottom: -span })
-      cam.updateProjectionMatrix()
-    }
-    const dir = new V(-0.54 + Math.cos(a) * 0.83, Math.max(0.27, s), 0.48).normalize()
-    const right = new V().crossVectors(l.up, dir).normalize(),
-      up = new V().crossVectors(dir, right)
-    const step = (span * 2) / l.shadow.mapSize.x
-    const anchor = center.clone()
-    for (const axis of [right, up]) {
-      const u = center.dot(axis)
-      anchor.addScaledVector(axis, Math.round(u / step) * step - u)
-    }
-    l.position.copy(anchor).addScaledVector(dir, 51)
-    l.target.position.copy(anchor)
-    this.sun.color.set(0xa4beff).lerp(new T.Color(0xfff2db), day).lerp(new T.Color(0xff9d66), warm)
-    this.sun.intensity = 0.73 + day * 2.07
-  }
-}

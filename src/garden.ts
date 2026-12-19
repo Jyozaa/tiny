@@ -25,7 +25,7 @@ const crowns = Array.from({ length: 6 }, (_, i) => {
   }
   return g
 })
-const greens = ['#73915e', '#849953', '#597e52', '#96a75d', '#6a8852', '#889f66']
+const greens = ['#739f58', '#93af54', '#528859', '#a7b85d', '#649357', '#80a660']
 const petals = ['#fff8de', '#fffef0', '#f3ca6b', '#eeada8', '#ccc1e8']
 const stone = ['#a49883', '#928c7d', '#b4ab93', '#837d75']
 export function blossom(b: Batch, x: number, y: number, z: number, s: number, c: Tint) {
@@ -197,10 +197,10 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
       { y, road, stone, shade } = h
     const dx = (grid[i + 1][j].y - grid[i - 1][j].y) / (2 * step)
     const dz = (grid[i][j + 1].y - grid[i][j - 1].y) / (2 * step)
-    const c = color('#a5ba77')
+    const c = color('#a2b956')
       .clone()
       .lerp(
-        color('#8aa76b'),
+        color('#759e54'),
         clamp(
           0.46 +
             0.25 * Math.sin(x * 1.61 + z) +
@@ -263,9 +263,9 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
           new V(x, t, z - step),
         )
         for (const [j, q] of [u - 1, u, k, k - 1].entries()) {
-          const shade = color('#699293')
+          const shade = color('#477b79')
             .clone()
-            .lerp(color('#acc3a7'), clamp(1 - (t - values[q].y) * 2.1))
+            .lerp(color('#92af85'), clamp(1 - (t - values[q].y) * 2.1))
           shade.toArray(lake.rgb, lake.rgb.length - 12 + 3 * j)
         }
       }
@@ -325,7 +325,8 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
           petals[Math.abs(Math.floor(x * 0.48) + Math.floor(z * 0.61)) % 5],
         )
       } else if (i < size * size * (Math.hypot(X + size / 2, Z + size / 2) < 20 ? 37 : 15)) {
-        const c = greens[i % greens.length]
+        const c = color(greens[i % greens.length])
+        const tip = tone(c, 1.29 + q * 0.46 + patch * 0.105)
         for (let j = 0; j < 3; j++) {
           const dx = 0.092 * Math.cos(t + j * 2),
             dz = 0.092 * Math.sin(t + j * 2)
@@ -335,8 +336,9 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
             new V(x + dx, y + (0.081 + p * 0.113) * (0.9 + patch * 0.18), z + dz),
             c,
             undefined,
-            new V(dx * 7, 1, dz * 7).normalize(),
+            new V(dx * 5, 1, dz * 5).normalize(),
           )
+          tip.toArray(flora.rgb, flora.rgb.length - 3)
         }
       }
     }

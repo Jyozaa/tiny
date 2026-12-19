@@ -243,7 +243,7 @@ export function architecture(a: Item, f: Field) {
         }
       }
     }
-    b.part('frame' + i, 'timber', 0.095)
+    b.part('frame' + i, tower ? 'stone' : 'timber', 0.095)
     if (tower) {
       b.place(w * 0.5 * Math.sin(t), 0, d * 0.5 * Math.cos(t), Math.atan2(Math.sin(t) * d, Math.cos(t) * w))
       b.box(0, h - 0.09, 0, width * 1.16, 0.22, 0.36, sand)
@@ -267,7 +267,7 @@ export function architecture(a: Item, f: Field) {
       for (let j = 1; j <= levels; j++)
         b.box(0, (h * j) / levels - 0.072, z, width + 0.18, 0.153, 0.205, oak)
       if (!a.flat && i % 2 === 0) {
-        b.part('gable' + i, 'timber', 0.115)
+        b.part('infill' + i, 'stone', 0.115)
         const high = (x: number) => profile(a, Math.abs(x) / (width * 0.5 + e))
         for (let j = 0; j < 14; j++) {
           const x = width * (j / 14 - 0.5),
@@ -280,6 +280,7 @@ export function architecture(a: Item, f: Field) {
             new V(x, high(x), z),
           )
         }
+        b.part('gable' + i, 'timber', 0.115)
         const roundel = width >= 3.85 && a.pitch > 1.49 && i === 0 && !covered(0, z, h + 0.56, 0.53)
         if (roundel) {
           const center = h + a.pitch * 0.36

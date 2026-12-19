@@ -312,6 +312,18 @@ input[type='number'] {
   justify-content: space-around;
   margin: 7px 0;
 }
+.row.periods {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.periods button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--cream);
+}
+.periods button:last-child {
+  grid-column: span 2;
+}
 .row button,
 aside > button {
   background: #dddfba;

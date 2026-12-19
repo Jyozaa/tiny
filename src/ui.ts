@@ -1,3 +1,4 @@
+import { periods } from './daylight'
 import { gripHTML, type Grip } from './grips'
 import { Editor } from './editor'
 import {
@@ -97,7 +98,7 @@ function panel(e: Editor) {
  ${btn('home', 'Reset view')}`
   }
   if (p === 'Daylight')
-    html = `<div class="row">${['Dawn', 'Day', 'Dusk', 'Night'].map((n, i) => btn('hour' + i, n)).join('')}</div>${range('hour', 'Time', w.hour, 0, 24, 0.1)}${toggle('cycle', 'Day cycle', w.auto)}`
+    html = `<div class="row periods">${periods.map(([n, h], i) => btn('hour' + i, n, undefined, `aria-pressed="${!w.auto && w.hour === h}"`)).join('')}</div>${range('hour', 'Time', w.hour, 0, 24, 0.1)}${toggle('cycle', 'Day cycle', w.auto)}`
   if (p === 'Sound')
     html =
       toggle('mute', 'Mute', o.mute) +
@@ -172,6 +173,10 @@ export function ui(e: Editor) {
   }
   e.redraw = draw
   e.updateClock = () => {
+    if (e.panel === 'Daylight' && e.world.auto) {
+      const slider = main.querySelector<HTMLInputElement>('[data-prop="hour"]')
+      if (slider) slider.value = String(e.world.hour)
+    }
     const t = main.querySelector('time')
     if (t) t.textContent = display(o.clock)
   }
@@ -261,7 +266,7 @@ export function ui(e: Editor) {
     else if (k.startsWith('tool')) e.tool(k.slice(4) as Kind)
     else if (k.startsWith('hour')) {
       e.world.auto = false
-      e.world.hour = [6.7, 14, 17.54, 23][Number(k.slice(4))]
+      e.world.hour = periods[Number(k.slice(4))][1]
       e.save()
     } else if (k.startsWith('world')) e.switch(e.library.worlds[Number(k.slice(5))])
     else {
@@ -275,6 +280,8 @@ export function ui(e: Editor) {
       k = input.dataset.prop
     if (k === 'hour') {
       e.world.hour = +input.value
+      for (const [i, [, h]] of periods.entries())
+        main.querySelector(`[data-do="hour${i}"]`)?.setAttribute('aria-pressed', String(e.world.hour === h))
       e.world.auto = false
     }
     if (

@@ -113,7 +113,7 @@ export class Life {
         vertexShader: `void main(){vec4 p=modelViewMatrix*vec4(position,1.);
  gl_PointSize=1080./max(2.,-p.z); gl_Position=projectionMatrix*p;}`,
         fragmentShader: `uniform float night;void main(){float glow=1.-smoothstep(.0,.5,length(gl_PointCoord-.5));
- gl_FragColor=vec4(1.,.48,.11,.19*night*glow*glow);}`,
+ gl_FragColor=vec4(1.,.48,.11,.102*night*night*glow*glow);}`,
       }),
     )
     this.glow.setAttribute('position', this.lamps)

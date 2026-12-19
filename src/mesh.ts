@@ -69,6 +69,7 @@ function chamfer() {
 const dressed = chamfer()
 export class Batch {
   parts: Part[] = []
+  cuts: number[] = []
   constructor(public detailed = false) {}
   part(id: string, family: Family, delay = 0) {
     const previous = this.parts.at(-1)
@@ -152,6 +153,15 @@ export class Batch {
     if (this.parts.length) {
       this.parts.at(-1)!.end = this.xyz.length
       g.userData.parts = this.parts
+    }
+    // Keep one draw for the assembly, including mixed masonry, joinery and tiles.
+    if (material.name === 'solid') {
+      const finish = new Uint8Array(this.xyz.length / 3)
+      for (const p of this.parts)
+        finish.fill(p.family === 'tile' ? 2 : p.family === 'timber' ? 1 : 0, p.start / 3, p.end / 3)
+      // A cut can itself be clipped again. Resolve parent vertices in order.
+      for (let i = 0; i < this.cuts.length; i += 2) finish[this.cuts[i]] = finish[this.cuts[i + 1]]
+      g.setAttribute('finish', new T.BufferAttribute(finish, 1))
     }
     const obj = new T.Mesh(g, material)
     obj.castShadow = shadows

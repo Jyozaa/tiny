@@ -87,6 +87,8 @@ export class Library {
       const tx = this.db.transaction('worlds', 'readwrite')
       tx.onabort = () => this.fail()
       tx.objectStore('worlds').put(w)
+      // Submit queued edits even when a reload interrupts the event loop.
+      tx.commit?.()
     } catch {
       this.fail()
     }

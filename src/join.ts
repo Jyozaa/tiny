@@ -50,6 +50,7 @@ export function trim(batch: Batch, planes: Plane[]) {
   }
   function cut(i: number, j: number, t: number) {
     const k = xyz.length / 3
+    batch.cuts.push(k, i)
     for (const attr of [xyz, norm, rgb])
       for (let d = 0; d < 3; d++) attr.push(attr[i * 3 + d] * (1 - t) + attr[j * 3 + d] * t)
     return k

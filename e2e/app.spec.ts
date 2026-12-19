@@ -164,3 +164,49 @@ test('live grips, cancelled resize, single undo, redo and stationary preference'
   await expect(p.getByLabel('Stationary')).toBeChecked()
   expect(errors).toEqual([])
 })
+
+test('lighting presets, cycle, saved time and focus power modes', async ({ page: p }) => {
+  const click = (name: string) => button(p, name).click()
+  const errors = await load(p)
+  p.on('console', (m) => {
+    if (/GL_INVALID|WebGL: INVALID|incomplete framebuffer/i.test(m.text())) errors.push(m.text())
+  })
+  await click('Daylight')
+  const slider = p.getByRole('slider', { name: 'Time' })
+  for (const [name, h] of Object.entries({
+    Morning: 7,
+    Midday: 12,
+    Afternoon: 15,
+    'Golden hour': 17,
+    Sunset: 18,
+    'Blue hour': 19,
+    Night: 23,
+  })) {
+    await click(name)
+    await expect(button(p, name)).toHaveAttribute('aria-pressed', 'true')
+    await expect(slider).toHaveValue(String(h))
+  }
+  await p.getByLabel('Day cycle').check()
+  await expect(slider).not.toHaveValue('23')
+  await click('Midday')
+  await expect(p.getByLabel('Day cycle')).not.toBeChecked()
+  await slider.press('ArrowRight')
+  await expect(slider).toHaveValue('12.1')
+  await p.reload()
+  await click('Daylight')
+  await expect(slider).toHaveValue('12.1')
+  await click('Night')
+  await click('Close')
+  await click('Focus')
+  await click('Session')
+  const low = p.getByLabel('Low power')
+  await low.check()
+  await expect(p.locator('canvas')).toHaveAttribute('width', '1024')
+  await low.uncheck()
+  await expect(p.locator('canvas')).toHaveAttribute('width', '1280')
+  await click('Close')
+  await click('Build')
+  await expect(button(p, 'Focus')).toBeVisible()
+  expect(await p.evaluate(() => document.querySelector('canvas')!.getContext('webgl2')!.getError())).toBe(0)
+  expect(errors).toEqual([])
+})
