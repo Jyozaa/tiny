@@ -8,7 +8,7 @@ The [GPC talk](https://www.youtube.com/watch?v=jusWW2pPnA0) ([transcript](https:
 
 [Three instancing](https://threejs.org/docs/pages/InstancedMesh.html) suits repeated geometry. Prefer indexed batches for mixed shapes with different colours. [Earcut](https://github.com/mapbox/earcut) expects clean rings. Avoid fragile freehand polygon triangulation with distance fields for terrain strokes and sampled splines for rails. Reviewed [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) as a CC0 option. Generate the trees and buildings here to keep the palette, dimensions and wind consistent.
 
-## Briar Glen visual system
+## First-pass visual system
 
 Full bleed sunlit meadow with a central russet manor, slate tower, curving path, right pond, sheep and blossom flanks. No overlay wash. Warm ivory #fff5dc surfaces, pine #173d22 ink, sage #c0cf96 selection, soft brown shadow. Book serif title and Focus, readable humanist controls. Round 48px utility buttons with 2px line glyphs. Compact menu and world name at top left, sunlight, sound and hourglass Focus at right. Eight slot centered illustrated dock with pointer and separator, undo pair and help at lower corners. Move corner tools above dock on narrow screens. Hide construction UI in focus. Only world name and Focus visible as initial text.
 
@@ -21,3 +21,7 @@ No local Tiny Glade copy was available on macOS. Revisited the links above. Samp
 - [Shape grammar](https://course.khoury.northeastern.edu/cs5150f13/readings/muller_buildings.pdf) suggests hierarchical component addresses. Keep a bay's trim stable across changes to other bays. Classify intersecting portions against neighbouring local volumes.
 - [Tree modelling](https://www.algorithmicbotany.org/papers/colonization.egwnp2007.html) and [stylised tree shading](https://www.aversionofreality.com/blog/2022/8/7/stylized-tree-shader) inform tapered forks, grouped crown masses and shared canopy normals. Avoid the original noisy cutouts.
 - [PBR](https://learnopengl.com/PBR/Theory), [reflection geometry](https://sbcode.net/threejs/reflector/) and [miniature photography](https://bhautik.org/tilt-shift-a-diy-guide/) suggest soft rough highlights, grazing reflections and selective focus. Measure scene complexity and extra passes before enabling them.
+
+## Second-pass result
+
+The starting view now leaves room beside a smaller cottage. The existing manor remains available as a village preset. All seven tool illustrations come from the scene generators. See [visual comparisons and measurements](verification.md) for the changes and remaining trade-offs.
