@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env*
+.DS_Store
+.vite/
+.cache/
+coverage/
+playwright-report/
+test-results/
+*.log
+*.tsbuildinfo
+*.pem
+*.key
