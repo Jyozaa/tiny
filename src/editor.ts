@@ -1,289 +1,578 @@
 import * as T from 'three'
-import {Stage} from './scene'
-import {History,brush,building,clamp,dist,globalPoint,line,make,path,samples,sculpt,type Item,type Kind,type Point,type World,schema} from './world'
-import {Library} from './storage'
-import {Sound} from './sound'
-import {V,dispose} from './mesh'
-import {command,reconcile} from './clock'
+import { architecture } from './architecture'
+import { vegetation } from './garden'
+import { Stage } from './scene'
+import {
+  History,
+  brush,
+  building,
+  clamp,
+  dist,
+  globalPoint,
+  line,
+  make,
+  path,
+  samples,
+  sculpt,
+  type Item,
+  type Kind,
+  type Point,
+  type World,
+  schema,
+} from './world'
+import { Library } from './storage'
+import { Sound } from './sound'
+import { V, dispose } from './mesh'
+import { command, reconcile } from './clock'
 
-type Drag={mode:'orbit'|'pan'|'move'|'draw'|'place',sx:number,sy:number,start:Point,initial:World['camera'],item?:Item,moved:boolean,node:number}
-const gold=new T.LineBasicMaterial({color:0xfff3ae,depthTest:false,transparent:true,opacity:.92})
-const white=new T.MeshBasicMaterial({color:0xfff9db,depthTest:false,transparent:true})
-export class Editor{
- stage:Stage
- audio:Sound
- history=new History()
- active?:Kind
- selected?:string
- drag?:Drag
- panel=''
- widths:Partial<Record<Kind,number>>={}
- rotation=0
- preview=new T.Group()
- marker=new T.Group()
- ray=new T.Raycaster()
- redraw=()=>{}
- updateClock=()=>{}
- saveId?:number
- minimized=false
- message=''
- 
- touch=new Map<number,Point>()
- pinch=0
- constructor(public library:Library,public world:World,canvas:HTMLCanvasElement){
- const s=this.stage=new Stage(canvas,world)
- const options=library.settings
- this.audio=new Sound(options)
- s.scene.add(this.preview,this.marker)
- s.director.still=s.reduced;s.director.speed=options.motion
- if(options.focus)s.director.start(s.view,s.field)
- this.quality()
- s.anim=dt=>{
- if(this.world.auto)this.world.hour=(this.world.hour+dt*.066)%24
- }
- window.addEventListener('pointerdown',()=>this.audio.start(),{capture:true})
- canvas.onpointerdown=e=>this.down(e)
- canvas.onpointermove=e=>this.move(e)
- canvas.onpointerup=e=>this.up(e)
- canvas.onpointercancel=()=>this.cancel()
- canvas.onpointerleave=()=>{if(!this.drag)this.clear(this.preview)}
- canvas.oncontextmenu=e=>e.preventDefault()
- canvas.onwheel=e=>{e.preventDefault();if(!options.focus)this.zoom(clamp(e.deltaY,-140,140)*.0018)}
- window.addEventListener('keydown',e=>this.key(e))
- window.addEventListener('pagehide',()=>this.save())
- document.addEventListener('visibilitychange',()=>{this.tick();this.save()})
- setInterval(()=>this.tick(),250)
- }
- get options(){return this.library.settings}
- get item(){return this.world.items.find(a=>a.id===this.selected)}
- quality(){
- const s=this.stage;s.low=this.options.power&&this.options.focus
- s.quality=s.low?.8:this.options.quality;s.resize()
- }
- tick(){
- const c=this.options.clock
- if(reconcile(c)){
- if(c.chime)this.audio.bell()
- this.library.options();this.redraw()
- }
- if(this.options.focus)this.updateClock()
- }
- timer(action:'toggle'|'reset'|'skip'){command(this.options.clock,action);this.library.options();this.redraw()}
- focus(){
- this.cancel();this.selected=this.active=undefined;this.panel='';this.mark()
- this.options.focus=!this.options.focus
- if(this.options.focus)this.stage.director.start(this.stage.view,this.stage.field)
- else this.stage.director.active=false
- this.quality();this.save();this.redraw()
- }
- save(){clearTimeout(this.saveId);this.library.save(this.world)}
- later(){clearTimeout(this.saveId);this.saveId=window.setTimeout(()=>this.save(),350)}
- switch(w:World){
- this.cancel();this.save();this.world=w;this.history=new History()
- const s=this.stage;s.world=w;s.view={...w.camera}
- this.selected=this.active=undefined;this.panel='';this.refresh()
- }
- clear(g:T.Group){while(g.children.length)dispose(g.children[0])}
- cancel(){this.clear(this.preview);this.touch.clear();this.drag=undefined;this.pinch=0}
- tool(k?:Kind){this.cancel();this.panel='';this.active=k;this.selected=undefined;this.mark();this.redraw()}
- select(a?:Item){
- this.active=undefined;this.selected=a?.id;this.panel='';this.mark();this.redraw()
- }
- refresh(){this.stage.sync();this.mark();this.save();this.redraw()}
- commit(items:Item[],chosen?:Item,animate=false){
- if(!schema.safeParse({...this.world,items}).success){
- this.message='This change exceeds the world limits.';this.redraw();return
- }
- if(!this.history.push(this.world.items,items))return
- this.world.items=items;this.selected=chosen?.id;this.panel=''
- this.refresh()
- if(animate&&chosen)this.stage.animate(chosen)
- this.audio.play(animate?chosen?.kind:undefined)
- }
- replace(a:Item){this.commit(this.world.items.map(v=>v.id===a.id?a:v),a)}
- edit(change:Partial<Item>){if(this.item)this.replace({...this.item,...change})}
- remove(){if(this.item)this.commit(this.world.items.filter(a=>a!==this.item))}
- duplicate(){
- const a=this.item;if(!a)return
- const dx=a.w+1
- const b={...a,id:crypto.randomUUID(),x:a.x+dx,points:a.points.map(p=>({...p,x:p.x+dx}))}
- this.commit([...this.world.items,b],b,true)
- }
- undo(redo=false){
- this.cancel();this.selected=undefined;this.panel=''
- this.world.items=this.history.step(this.world.items,redo)
- this.refresh()
- }
- zoom(v:number){const c=this.world.camera;c.distance=clamp(c.distance*Math.exp(v),5,49);this.later()}
- rayAt(e:PointerEvent){
- this.ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),this.stage.camera)
- }
- point(e:PointerEvent){
- this.rayAt(e)
- const p=new V(),ray=this.ray.ray
- let t=0
- for(;t<140;t+=.32){
- ray.at(t,p)
- if(p.y<=this.stage.field.height(p))break
- }
- for(let n=.16;n>.001;n/=2){t+=p.y>this.stage.field.height(p)?n:-n;ray.at(t,p)}
- return {x:clamp(p.x,-24,24),z:clamp(p.z,-24,24)}
- }
- pick(p:Point){
- const objs=this.world.items.map(a=>this.stage.object(a)).filter((a):a is T.Object3D=>!!a&&a.visible)
- const hit=this.ray.intersectObjects(objs,true)[0]
- if(hit){
- let o=hit.object
- while(!o.userData.id&&o.parent)o=o.parent
- return this.world.items.find(a=>a.id===o.userData.id)
- }
- return this.world.items.findLast(a=>brush(a)&&a.kind!=='Erase'&&samples(a).some(v=>dist(v,p)<(path(a)?a.w*.52:a.w*.88)))
- }
- draw(g:T.Group,points:Point[],y?:number){
- const v=points.map(p=>new V(p.x,(y??this.stage.field.height(p))+.06,p.z))
- const m=new T.Line(new T.BufferGeometry().setFromPoints(v),gold)
- m.renderOrder=101;g.add(m)
- }
- outline(g:T.Group,a:Item){
- if(brush(a)){
- const pts=samples(a)
- this.draw(g,pts)
- if(g===this.marker&&line(a))for(const p of a.points){
- const m=new T.Mesh(new T.SphereGeometry(.097,8,6),white);m.position.set(p.x,this.stage.field.height(p)+.1,p.z);m.renderOrder=103;g.add(m)
- }
- if(line(a)&&!path(a))return
- }
- const p=a.points.at(-1)??a
- const rect=a.kind==='Cottage',rad=brush(a)?(path(a)?a.w*.5:a.w):.5*a.w
- const ring=rect?[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([x,z])=>globalPoint(a,x*(a.w*.5+.13),z*(a.d*.5+.13))):
- Array.from({length:49},(_,i)=>({x:p.x+Math.cos(i*Math.PI/24)*rad,z:p.z+Math.sin(i*Math.PI/24)*(a.kind==='Tower'?a.d*.5:rad)}))
- const base=building(a)?this.stage.field.base(a).y:undefined
- this.draw(g,ring,base)
- if(building(a)){
- this.draw(g,ring,base!+a.h)
- for(let i=0;i<ring.length-1;i+=rect?1:12)this.drawVertical(g,ring[i],base!,a.h)
- }
- }
- drawVertical(g:T.Group,p:Point,y:number,h:number){
- const m=new T.Line(new T.BufferGeometry().setFromPoints([new V(p.x,y,p.z),new V(p.x,y+h,p.z)]),gold)
- m.renderOrder=102;g.add(m)
- }
- mark(){this.clear(this.marker);if(this.item)this.outline(this.marker,this.item)}
- show(a:Item){
- this.clear(this.preview);this.outline(this.preview,a)
- }
- fresh(p:Point){
- const k=this.active!,a=make(k,p.x,p.z)
- a.angle=this.rotation;a.w=this.widths[k]??a.w
- a.level=clamp(this.stage.field.height(p),-5,9)
- if(brush(a))a.points=[p]
- return a
- }
- down(e:PointerEvent){
- if(this.options.focus)return
- this.message=''
- if(this.panel){this.panel='';this.redraw();return}
- const sx=e.clientX,sy=e.clientY
- this.touch.set(e.pointerId,{x:sx,z:sy})
- this.stage.canvas.setPointerCapture(e.pointerId)
- if(this.touch.size>1){
- this.drag=undefined;this.clear(this.preview)
- const [a,b]=this.touch.values();this.pinch=dist(a,b);return
- }
- const start=this.point(e),initial={...this.world.camera}
- let mode:Drag['mode']='orbit',item:Item|undefined,node=-1
- if(e.shiftKey||e.button===1)mode='pan'
- else if(!e.button){
- if(this.active){item=this.fresh(start);mode=brush(item)?'draw':'place';this.show(item)}
- else{
- item=this.pick(start)
- if(this.item&&line(this.item))node=this.item.points.findIndex(p=>dist(p,start)<.39)
- if(node>=0)item=this.item
- if(item)mode='move'
- }
- }
- this.drag={mode,sx,sy,start,initial,item,moved:false,node}
- }
- movedItem(d:Drag,p:Point):Item{
- const a=d.item!
- if(d.mode==='place')return {...a,...p}
- const x=p.x-d.start.x,z=p.z-d.start.z
- if(d.node>=0){
- const points=a.points.map((v,i)=>i===d.node?p:v)
- return {...a,...points[0],points}
- }
- return {...a,x:a.x+x,z:a.z+z,points:a.points.map(v=>({x:v.x+x,z:v.z+z}))}
- }
- move(e:PointerEvent){
- if(this.options.focus)return
- if(this.touch.has(e.pointerId))this.touch.set(e.pointerId,{x:e.clientX,z:e.clientY})
- if(this.touch.size>1){
- const [a,b]=this.touch.values(),length=dist(a,b)
- if(length&&this.pinch)this.zoom(Math.log(this.pinch/length))
- this.pinch=length;return
- }
- const d=this.drag
- if(!d){if(this.active&&!this.panel)this.show(this.fresh(this.point(e)));return}
- const dx=e.clientX-d.sx,dy=e.clientY-d.sy
- if(Math.hypot(dx,dy)>4)d.moved=true
- if(!d.moved)return
- const c=this.world.camera,i=d.initial
- if(d.mode==='orbit'){
- c.yaw=i.yaw-dx*.006;c.tilt=clamp(i.tilt+dy*.005,.17,1.42);this.later()
- }else if(d.mode==='pan'){
- const scale=c.distance*.56/innerHeight,cs=Math.cos(i.yaw),sn=Math.sin(i.yaw)
- c.x=clamp(i.x-(dx*cs+dy*sn)*scale,-21,21);c.z=clamp(i.z+(dx*sn-dy*cs)*scale,-21,21);this.later()
- }else{
- const p=this.point(e)
- if(d.mode==='draw'){
- const a=d.item!,points=a.points
- const prev=points.at(-1)!
- if(dist(prev,p)>.32&&points.length<600)points.push(p)
- this.show(a)
- }else this.show(this.movedItem(d,p))
- }
- }
- up(e:PointerEvent){
- this.touch.delete(e.pointerId)
- const d=this.drag;if(!d)return
- this.drag=undefined;this.clear(this.preview)
- const p=this.point(e)
- if(e.button===2&&!d.moved){this.tool();return}
- if(d.mode==='orbit'){if(!d.moved)this.select();return}
- if(d.mode==='pan')return
- if(d.mode==='move'){
- if(!d.moved)this.select(d.item)
- else this.replace(this.movedItem(d,p))
- return
- }
- const a=d.mode==='draw'?d.item!:this.movedItem(d,p)
- if(line(a)&&a.points.length===1)a.points.push({x:p.x+1.8,z:p.z})
- if(a.kind==='Erase'){
- const pts=samples(a)
- this.commit([...this.world.items.filter(v=>building(v)||brush(v)||!pts.some(t=>dist(t,v)<a.w)),a])
- return
- }
- if(!this.stage.field.visible(a)){this.message='Choose open ground.';this.redraw();return}
- const keep=sculpt(a)||a.kind==='Flowers'
- if(!keep)this.active=undefined
- this.commit([...this.world.items,a],keep?undefined:a,true)
- if(keep)this.audio.play(a.kind)
- }
- key(e:KeyboardEvent){
- if(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement)return
- if(e.key==='Escape'){
- if(this.drag){this.cancel();this.mark();return}
- if(this.panel){this.panel='';this.redraw()}else if(this.options.focus)this.focus();else this.tool()
- return
- }
- if(this.options.focus)return
- if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();this.undo(e.shiftKey)}
- if(e.key==='Delete'||e.key==='Backspace')this.remove()
- if(e.key.toLowerCase()==='r'){
- if(this.item)this.edit({angle:(this.item.angle+15)%360})
- else this.rotation=(this.rotation+15)%360
- }
- if(e.key==='+'||e.key==='=')this.zoom(-.15)
- if(e.key==='-')this.zoom(.15)
- }
+type Drag = {
+  mode: 'orbit' | 'pan' | 'move' | 'draw' | 'place'
+  sx: number
+  sy: number
+  start: Point
+  initial: World['camera']
+  item?: Item
+  moved: boolean
+  node: number
+}
+const ghost = new T.MeshLambertMaterial({
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.68,
+  side: T.DoubleSide,
+  forceSinglePass: true,
+})
+const gold = new T.LineBasicMaterial({
+  color: 0xfff3ae,
+  depthTest: false,
+  transparent: true,
+  opacity: 0.92,
+})
+const white = new T.MeshBasicMaterial({ color: 0xfff9db, depthTest: false, transparent: true })
+export class Editor {
+  stage: Stage
+  audio: Sound
+  history = new History()
+  active?: Kind
+  selected?: string
+  drag?: Drag
+  panel = ''
+  widths: Partial<Record<Kind, number>> = {}
+  variant = 314159
+  rotation = 0
+  preview = new T.Group()
+  marker = new T.Group()
+  ray = new T.Raycaster()
+  redraw = () => {}
+  updateClock = () => {}
+  saveId?: number
+  minimized = false
+  message = ''
+
+  touch = new Map<number, Point>()
+  pinch = 0
+  midpoint?: Point
+  model?: T.Group
+  modelKey = ''
+  constructor(
+    public library: Library,
+    public world: World,
+    canvas: HTMLCanvasElement,
+  ) {
+    const s = (this.stage = new Stage(canvas, world))
+    const options = library.settings
+    this.audio = new Sound(options)
+    s.scene.add(this.preview, this.marker)
+    s.director.still = s.reduced
+    s.director.speed = options.motion
+    if (options.focus) s.director.start(s.view, s.field)
+    this.quality()
+    s.anim = (dt) => {
+      if (this.world.auto) this.world.hour = (this.world.hour + dt * 0.066) % 24
+    }
+    window.addEventListener('pointerdown', () => this.audio.start(), { capture: true })
+    canvas.onpointerdown = (e) => this.down(e)
+    canvas.onpointermove = (e) => this.move(e)
+    canvas.onpointerup = (e) => this.up(e)
+    canvas.onpointercancel = () => this.cancel()
+    canvas.onpointerleave = () => {
+      if (!this.drag) this.clear(this.preview)
+    }
+    canvas.oncontextmenu = (e) => e.preventDefault()
+    canvas.onwheel = (e) => {
+      e.preventDefault()
+      if (!options.focus) this.zoom(clamp(e.deltaY, -140, 140) * 0.0018)
+    }
+    window.addEventListener('keydown', (e) => this.key(e))
+    window.addEventListener('pagehide', () => this.save())
+    document.addEventListener('visibilitychange', () => {
+      this.tick()
+      this.save()
+    })
+    setInterval(() => this.tick(), 250)
+  }
+  get options() {
+    return this.library.settings
+  }
+  get item() {
+    return this.world.items.find((a) => a.id === this.selected)
+  }
+  quality() {
+    const s = this.stage
+    s.low = this.options.power && this.options.focus
+    s.quality = s.low ? 0.8 : this.options.quality
+    s.resize()
+  }
+  tick() {
+    const c = this.options.clock
+    if (reconcile(c)) {
+      if (c.chime) this.audio.bell()
+      this.library.options()
+      this.redraw()
+    }
+    if (this.options.focus) this.updateClock()
+  }
+  timer(action: 'toggle' | 'reset' | 'skip') {
+    command(this.options.clock, action)
+    this.library.options()
+    this.redraw()
+  }
+  focus() {
+    this.cancel()
+    this.selected = this.active = undefined
+    this.panel = ''
+    this.mark()
+    this.minimized = false
+    this.options.focus = !this.options.focus
+    if (this.options.focus) this.stage.director.start(this.stage.view, this.stage.field)
+    else this.stage.director.active = false
+    this.quality()
+    this.save()
+    this.redraw()
+  }
+  save() {
+    clearTimeout(this.saveId)
+    this.library.save(this.world)
+  }
+  later() {
+    clearTimeout(this.saveId)
+    this.saveId = window.setTimeout(() => this.save(), 350)
+  }
+  switch(w: World) {
+    this.cancel()
+    this.save()
+    this.world = w
+    this.history = new History()
+    const s = this.stage
+    s.world = w
+    s.view = { ...w.camera }
+    this.selected = this.active = undefined
+    this.panel = ''
+    this.refresh()
+  }
+  clear(g: T.Group) {
+    if (g === this.preview && this.model) {
+      dispose(this.model)
+      this.model = undefined
+    }
+    while (g.children.length) dispose(g.children[0])
+  }
+  cancel() {
+    this.clear(this.preview)
+    this.touch.clear()
+    this.drag = undefined
+    this.pinch = 0
+    this.midpoint = undefined
+  }
+  tool(k?: Kind) {
+    this.cancel()
+    this.panel = ''
+    this.active = k
+    this.selected = undefined
+    this.mark()
+    this.redraw()
+  }
+  select(a?: Item) {
+    this.active = undefined
+    this.selected = a?.id
+    this.panel = ''
+    this.mark()
+    this.redraw()
+  }
+  refresh() {
+    this.stage.sync()
+    this.mark()
+    this.save()
+    this.redraw()
+  }
+  commit(items: Item[], chosen?: Item, animate = false) {
+    if (!schema.safeParse({ ...this.world, items }).success) {
+      this.message = 'This change exceeds the world limits.'
+      this.redraw()
+      return
+    }
+    if (!this.history.push(this.world.items, items)) return
+    this.world.items = items
+    this.selected = chosen?.id
+    this.panel = ''
+    this.refresh()
+    if (animate && chosen) this.stage.animate(chosen)
+    this.audio.play(animate ? chosen?.kind : undefined)
+  }
+  replace(a: Item) {
+    this.commit(
+      this.world.items.map((v) => (v.id === a.id ? a : v)),
+      a,
+    )
+  }
+  edit(change: Partial<Item>) {
+    if (this.item) this.replace({ ...this.item, ...change })
+  }
+  remove() {
+    if (this.item) this.commit(this.world.items.filter((a) => a !== this.item))
+  }
+  duplicate() {
+    const a = this.item
+    if (!a) return
+    const dx = a.w + 1
+    const b = {
+      ...a,
+      id: crypto.randomUUID(),
+      x: a.x + dx,
+      points: a.points.map((p) => ({ ...p, x: p.x + dx })),
+    }
+    this.commit([...this.world.items, b], b, true)
+  }
+  undo(redo = false) {
+    this.cancel()
+    this.selected = undefined
+    this.panel = ''
+    this.world.items = this.history.step(this.world.items, redo)
+    this.refresh()
+  }
+  zoom(v: number) {
+    const c = this.world.camera
+    c.distance = clamp(c.distance * Math.exp(v), 5, 49)
+    this.later()
+  }
+  rayAt(e: PointerEvent) {
+    this.ray.setFromCamera(
+      new T.Vector2((2 * e.clientX) / innerWidth - 1, 1 - (2 * e.clientY) / innerHeight),
+      this.stage.camera,
+    )
+  }
+  point(e: PointerEvent) {
+    this.rayAt(e)
+    const p = new V(),
+      ray = this.ray.ray
+    let t = 0
+    for (; t < 140; t += 0.32) {
+      ray.at(t, p)
+      if (p.y <= this.stage.field.height(p)) break
+    }
+    for (let n = 0.16; n > 0.001; n /= 2) {
+      t += p.y > this.stage.field.height(p) ? n : -n
+      ray.at(t, p)
+    }
+    return { x: clamp(p.x, -24, 24), z: clamp(p.z, -24, 24) }
+  }
+  pick(p: Point) {
+    const objs = this.world.items
+      .map((a) => this.stage.object(a))
+      .filter((a): a is T.Object3D => !!a && a.visible)
+    const hit = this.ray.intersectObjects(objs, true)[0]
+    if (hit) {
+      let o = hit.object
+      while (!o.userData.id && o.parent) o = o.parent
+      return this.world.items.find((a) => a.id === o.userData.id)
+    }
+    return this.world.items.findLast(
+      (a) =>
+        brush(a) &&
+        a.kind !== 'Erase' &&
+        samples(a).some((v) => dist(v, p) < (path(a) ? a.w * 0.52 : a.w * 0.88)),
+    )
+  }
+  draw(g: T.Group, points: Point[], y?: number) {
+    const v = points.map((p) => new V(p.x, (y ?? this.stage.field.height(p)) + 0.06, p.z))
+    const m = new T.Line(new T.BufferGeometry().setFromPoints(v), gold)
+    m.renderOrder = 101
+    g.add(m)
+  }
+  outline(g: T.Group, a: Item) {
+    if (brush(a)) {
+      const pts = samples(a)
+      this.draw(g, pts)
+      if (g === this.marker && line(a))
+        for (const p of a.points) {
+          const m = new T.Mesh(new T.SphereGeometry(0.097, 8, 6), white)
+          m.position.set(p.x, this.stage.field.height(p) + 0.1, p.z)
+          m.renderOrder = 103
+          g.add(m)
+        }
+      if (line(a) && !path(a) && a.points.length > 1) return
+    }
+    const p = a.points.at(-1) ?? a
+    const rect = a.kind === 'Cottage',
+      rad = brush(a) ? (path(a) ? a.w * 0.5 : a.w) : 0.5 * a.w
+    const ring = rect
+      ? [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+          [-1, -1],
+        ].map(([x, z]) => globalPoint(a, x * (a.w * 0.5 + 0.13), z * (a.d * 0.5 + 0.13)))
+      : Array.from({ length: 49 }, (_, i) => ({
+          x: p.x + Math.cos((i * Math.PI) / 24) * rad,
+          z: p.z + Math.sin((i * Math.PI) / 24) * (a.kind === 'Tower' ? a.d * 0.5 : rad),
+        }))
+    const base = building(a) ? this.stage.field.base(a).y : undefined
+    this.draw(g, ring, base)
+    if (building(a)) {
+      this.draw(g, ring, base! + a.h)
+      for (let i = 0; i < ring.length - 1; i += rect ? 1 : 12) this.drawVertical(g, ring[i], base!, a.h)
+    }
+  }
+  drawVertical(g: T.Group, p: Point, y: number, h: number) {
+    const m = new T.Line(
+      new T.BufferGeometry().setFromPoints([new V(p.x, y, p.z), new V(p.x, y + h, p.z)]),
+      gold,
+    )
+    m.renderOrder = 102
+    g.add(m)
+  }
+  mark() {
+    this.clear(this.marker)
+    if (this.item) this.outline(this.marker, this.item)
+  }
+  show(a: Item) {
+    const g = this.preview
+    while (g.children.length) dispose(g.children[0])
+    if (!brush(a)) {
+      const key = [a.kind, a.w, a.d, a.h, a.pitch, a.eaves, a.angle, a.lift].join()
+      if (!this.model || this.modelKey !== key) {
+        if (this.model) dispose(this.model)
+        const field = this.stage.field
+        this.model = building(a) ? architecture(a, field) : vegetation(a, field)
+        this.model.traverse((o) => {
+          if (o instanceof T.Mesh) {
+            o.material = ghost
+            o.castShadow = false
+          }
+        })
+        this.modelKey = key
+        this.stage.scene.add(this.model)
+      }
+      this.model.position.set(
+        a.x,
+        building(a) ? this.stage.field.base(a).y : this.stage.field.height(a),
+        a.z,
+      )
+      this.model.visible = true
+      if (this.stage.field.visible(a)) return
+      this.model.visible = false
+    }
+    this.outline(g, a)
+  }
+  fresh(p: Point) {
+    const k = this.active!,
+      a = make(k, p.x, p.z)
+    a.seed = this.variant
+    a.angle = this.rotation
+    a.w = this.widths[k] ?? a.w
+    a.level = clamp(this.stage.field.height(p), -5, 9)
+    if (brush(a)) a.points = [p]
+    return a
+  }
+  down(e: PointerEvent) {
+    if (this.options.focus) return
+    this.message = ''
+    if (this.panel) {
+      this.panel = ''
+      this.redraw()
+      return
+    }
+    const sx = e.clientX,
+      sy = e.clientY
+    this.touch.set(e.pointerId, { x: sx, z: sy })
+    this.stage.canvas.setPointerCapture(e.pointerId)
+    if (this.touch.size > 1) {
+      this.drag = undefined
+      this.clear(this.preview)
+      const [a, b] = this.touch.values()
+      this.pinch = dist(a, b)
+      this.midpoint = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
+      return
+    }
+    const start = this.point(e),
+      initial = { ...this.world.camera }
+    let mode: Drag['mode'] = 'orbit',
+      item: Item | undefined,
+      node = -1
+    if (e.shiftKey || e.button === 1) mode = 'pan'
+    else if (!e.button) {
+      if (this.active) {
+        item = this.fresh(start)
+        mode = brush(item) ? 'draw' : 'place'
+        this.show(item)
+      } else {
+        item = this.pick(start)
+        if (this.item && line(this.item)) node = this.item.points.findIndex((p) => dist(p, start) < 0.39)
+        if (node >= 0) item = this.item
+        if (item) mode = 'move'
+      }
+    }
+    this.drag = { mode, sx, sy, start, initial, item, moved: false, node }
+  }
+  movedItem(d: Drag, p: Point): Item {
+    const a = d.item!
+    if (d.mode === 'place') return { ...a, ...p }
+    const x = p.x - d.start.x,
+      z = p.z - d.start.z
+    if (d.node >= 0) {
+      const points = a.points.map((v, i) => (i === d.node ? p : v))
+      return { ...a, ...points[0], points }
+    }
+    return { ...a, x: a.x + x, z: a.z + z, points: a.points.map((v) => ({ x: v.x + x, z: v.z + z })) }
+  }
+  pan(i: World['camera'], dx: number, dy: number) {
+    const c = this.world.camera
+    const scale = (i.distance * 0.56) / innerHeight,
+      cs = Math.cos(i.yaw),
+      sn = Math.sin(i.yaw)
+    c.x = clamp(i.x - (dx * cs + dy * sn) * scale, -21, 21)
+    c.z = clamp(i.z + (dx * sn - dy * cs) * scale, -21, 21)
+    this.later()
+  }
+  move(e: PointerEvent) {
+    if (this.options.focus) return
+    if (this.touch.has(e.pointerId)) this.touch.set(e.pointerId, { x: e.clientX, z: e.clientY })
+    if (this.touch.size > 1) {
+      const [a, b] = this.touch.values(),
+        length = dist(a, b)
+      if (length && this.pinch) this.zoom(Math.log(this.pinch / length))
+      const center = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
+      if (this.midpoint) this.pan(this.world.camera, center.x - this.midpoint.x, center.z - this.midpoint.z)
+      this.midpoint = center
+      this.pinch = length
+      return
+    }
+    const d = this.drag
+    if (!d) {
+      if (this.active && !this.panel) this.show(this.fresh(this.point(e)))
+      return
+    }
+    const dx = e.clientX - d.sx,
+      dy = e.clientY - d.sy
+    if (Math.hypot(dx, dy) > 4) d.moved = true
+    if (!d.moved) return
+    const c = this.world.camera,
+      i = d.initial
+    if (d.mode === 'orbit') {
+      c.yaw = i.yaw - dx * 0.006
+      c.tilt = clamp(i.tilt + dy * 0.005, 0.17, 1.42)
+      this.later()
+    } else if (d.mode === 'pan') {
+      this.pan(i, dx, dy)
+    } else {
+      const p = this.point(e)
+      if (d.mode === 'draw') {
+        const a = d.item!,
+          points = a.points
+        const prev = points.at(-1)!
+        if (dist(prev, p) > 0.32 && points.length < 600) points.push(p)
+        this.show(a)
+      } else this.show(this.movedItem(d, p))
+    }
+  }
+  up(e: PointerEvent) {
+    this.touch.delete(e.pointerId)
+    const d = this.drag
+    if (!d) return
+    this.drag = undefined
+    this.clear(this.preview)
+    const p = this.point(e)
+    if (e.button === 2 && !d.moved) {
+      this.tool()
+      return
+    }
+    if (d.mode === 'orbit') {
+      if (!d.moved) this.select()
+      return
+    }
+    if (d.mode === 'pan') return
+    if (d.mode === 'move') {
+      if (!d.moved) this.select(d.item)
+      else this.replace(this.movedItem(d, p))
+      return
+    }
+    const a = d.mode === 'draw' ? d.item! : this.movedItem(d, p)
+    if (line(a) && a.points.length === 1) a.points.push({ x: p.x + 1.8, z: p.z })
+    this.variant = (this.variant * 16807) % 2147483647
+    if (a.kind === 'Erase') {
+      const pts = samples(a)
+      this.commit([
+        ...this.world.items.filter((v) => building(v) || brush(v) || !pts.some((t) => dist(t, v) < a.w)),
+        a,
+      ])
+      return
+    }
+    if (
+      building(a) &&
+      this.world.items.some(
+        (v) =>
+          v.kind === a.kind &&
+          dist(v, a) < 0.05 &&
+          v.angle === a.angle &&
+          v.w === a.w &&
+          v.d === a.d &&
+          v.h === a.h,
+      )
+    ) {
+      this.message = 'A matching building is already here.'
+      this.redraw()
+      return
+    }
+    if (!this.stage.field.visible(a)) {
+      this.message = 'Choose open ground.'
+      this.redraw()
+      return
+    }
+    const keep = sculpt(a) || a.kind === 'Flowers'
+    if (!keep) this.active = undefined
+    this.commit([...this.world.items, a], keep ? undefined : a, true)
+    if (keep) {
+      this.audio.play(a.kind)
+      this.stage.animate(a)
+    }
+  }
+  key(e: KeyboardEvent) {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
+    if (e.key === 'Escape') {
+      if (this.drag) {
+        this.cancel()
+        this.mark()
+        return
+      }
+      if (this.panel) {
+        this.panel = ''
+        this.redraw()
+      } else if (this.options.focus) this.focus()
+      else this.tool()
+      return
+    }
+    if (this.options.focus) return
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      this.undo(e.shiftKey)
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') this.remove()
+    if (e.key.toLowerCase() === 'r') {
+      if (this.item && building(this.item)) this.edit({ angle: (this.item.angle + 15) % 360 })
+      else this.rotation = (this.rotation + 15) % 360
+    }
+    if (e.key === '+' || e.key === '=') this.zoom(-0.15)
+    if (e.key === '-') this.zoom(0.15)
+  }
 }

@@ -1,230 +1,466 @@
 import * as T from 'three'
-import {Batch,V,tone} from './mesh'
-import {angle,building,globalPoint,inside,random,tau,type Item} from './world'
-import {Field} from './field'
-import {flag,glass,solid} from './light'
-import {blossom} from './garden'
+import { Batch, V, tone } from './mesh'
+import { angle, building, globalPoint, inside, random, tau, type Item } from './world'
+import { Field } from './field'
+import { flag, glass, solid } from './light'
+import { blossom } from './garden'
 
-const oak='#78412a',edge='#ab6639',shadow='#50332b',iron='#4a3830',sand='#dfc6a1'
-function lantern(b:Batch,l:Batch,x:number,y:number,z:number){
- b.box(x,y+.22,z,.05,.06,.31,iron)
- l.box(x,y,z+.1,.14,.24,.14,'#ffbd47')
- for(const j of [-1,1]){
- b.box(x,y+j*.14,z+.1,.195,.053,.19,iron)
- b.box(x+j*.07,y,z+.174,.018,.26,.025,iron)
- }
+const oak = '#78412a',
+  edge = '#ab6639',
+  shadow = '#50332b',
+  iron = '#4a3830',
+  sand = '#dfc6a1'
+function lantern(b: Batch, l: Batch, x: number, y: number, z: number) {
+  b.box(x, y + 0.22, z, 0.05, 0.06, 0.31, iron)
+  l.box(x, y, z + 0.1, 0.14, 0.24, 0.14, '#ffbd47')
+  for (const j of [-1, 1]) {
+    b.box(x, y + j * 0.14, z + 0.1, 0.195, 0.053, 0.19, iron)
+    b.box(x + j * 0.07, y, z + 0.174, 0.018, 0.26, 0.025, iron)
+  }
 }
-function opening(b:Batch,l:Batch,a:Item,x:number,y:number,z:number,type:string,span:number,rand:()=>number){
- if(type==='Blank')return
- if(type==='Lantern'){lantern(b,l,x,y+1.15,z);return}
- if(type==='Door'){
- const w=Math.min(.47,span*.34),h=1.13
- b.box(x,y+h*.5,z,w*2,h,.13,shadow)
- for(let i=0;i<7;i++){
- const u=(i-3)*w/3.5,v=h+Math.sqrt(w*w-u*u)
- b.box(x+u,y+v/2,z+.065,w*.265,v,.075,tone('#9b572b',.8+rand()*.35))
- }
- for(let i=0;i<11;i++){
- const t=(i+.5)*Math.PI/11
- b.box(x+(w+.088)*Math.cos(t),y+h+(w+.088)*Math.sin(t),z+.05,.208,(w+.12)*.284,.25,tone(sand,.76+.24*rand()),t)
- }
- for(const j of [-1,1]){
- for(let i=0;i<4;i++)b.box(x+j*(w+.088),y+(i+.5)*h/4,z+.05,.19,h/4-.006,.24,tone(sand,.83+.22*rand()))
- b.box(x-w*.65,y+.61+j*.37,z+.116,w*.63,.055,.04,iron)
- }
- b.blob(x+w*.58,y+.76,z+.133,.056,.056,.053,'#dfad41')
- if(span>1.4)lantern(b,l,x+w+.29,y+1.42,z+.09)
- return
- }
- const w=Math.min(.68,span*.49),v=y+1.014,h=.876
- b.box(x,v,z,w+.14,h+.15,.13,shadow)
- l.box(x,v,z+.077,w,h,.046,'#394853')
- for(const j of [-1,1]){
- b.box(x+j*w*.5,v,z+.112,.07,h+.106,.11,edge)
- b.box(x,v+j*h*.56,z+.102,w+.21,.097,.163,oak)
- if(span>1.19&&a.finish!=='Masonry'){
- const u=x+j*(w*.5+.179)
- b.box(u,v,z+.04,.256,h+.05,.08,a.shutters)
- for(const s of [-1,1])b.box(u,v+s*.286,z+.094,.278,.063,.054,tone(a.shutters,.69))
- b.box(u,v,z+.087,.016,h,.018,tone(a.shutters,.65))
- }
- }
- b.box(x,v,z+.103,.04,h,.09,edge);b.box(x,v+.097,z+.121,w,.046,.064,edge)
- b.box(x,v-.54,z+.08,w+.29,.115,.36,sand)
- if(a.finish!=='Masonry'&&rand()>.21){
- b.box(x,v-.56,z+.244,w+.16,.177,.22,edge)
- for(let i=0;i<9;i++){
- const u=x+(i-4)*w*.115
- b.blob(u,v-.42,z+.272,.092,.092,.117,i%2?'#58702f':'#738935',true)
- blossom(b,u,v-.364+rand()*.077,z+.33,.091,i%3?'#fff7d2':'#f69375')
- }
- }
+function opening(
+  b: Batch,
+  l: Batch,
+  a: Item,
+  x: number,
+  y: number,
+  z: number,
+  type: string,
+  span: number,
+  rand: () => number,
+) {
+  if (type === 'Blank') return
+  if (type === 'Lantern') {
+    lantern(b, l, x, y + 1.15, z)
+    return
+  }
+  if (type === 'Door') {
+    const w = Math.min(0.47, span * 0.34),
+      h = 1.13
+    b.box(x, y + h * 0.5, z, w * 2, h, 0.13, shadow)
+    for (let i = 0; i < 7; i++) {
+      const u = ((i - 3) * w) / 3.5,
+        v = h + Math.sqrt(w * w - u * u)
+      b.box(x + u, y + v / 2, z + 0.065, w * 0.265, v, 0.075, tone('#9b572b', 0.8 + rand() * 0.35))
+    }
+    for (let i = 0; i < 11; i++) {
+      const t = ((i + 0.5) * Math.PI) / 11
+      b.box(
+        x + (w + 0.088) * Math.cos(t),
+        y + h + (w + 0.088) * Math.sin(t),
+        z + 0.05,
+        0.208,
+        (w + 0.12) * 0.284,
+        0.25,
+        tone(sand, 0.76 + 0.24 * rand()),
+        t,
+      )
+    }
+    for (const j of [-1, 1]) {
+      for (let i = 0; i < 4; i++)
+        b.box(
+          x + j * (w + 0.088),
+          y + ((i + 0.5) * h) / 4,
+          z + 0.05,
+          0.19,
+          h / 4 - 0.006,
+          0.24,
+          tone(sand, 0.83 + 0.22 * rand()),
+        )
+      b.box(x - w * 0.65, y + 0.61 + j * 0.37, z + 0.116, w * 0.63, 0.055, 0.04, iron)
+    }
+    b.blob(x + w * 0.58, y + 0.76, z + 0.133, 0.056, 0.056, 0.053, '#dfad41')
+    if (span > 1.4) lantern(b, l, x + w + 0.29, y + 1.42, z + 0.09)
+    return
+  }
+  const w = Math.min(0.68, span * 0.49),
+    v = y + 1.014,
+    h = 0.876
+  b.box(x, v, z, w + 0.14, h + 0.15, 0.13, shadow)
+  l.box(x, v, z + 0.077, w, h, 0.046, '#394853')
+  for (const j of [-1, 1]) {
+    b.box(x + j * w * 0.5, v, z + 0.112, 0.07, h + 0.106, 0.11, edge)
+    b.box(x, v + j * h * 0.56, z + 0.102, w + 0.21, 0.097, 0.163, oak)
+    if (span > 1.19 && a.finish !== 'Masonry') {
+      const u = x + j * (w * 0.5 + 0.179)
+      b.box(u, v, z + 0.04, 0.256, h + 0.05, 0.08, a.shutters)
+      for (const s of [-1, 1])
+        b.box(u, v + s * 0.286, z + 0.094, 0.278, 0.063, 0.054, tone(a.shutters, 0.69))
+      b.box(u, v, z + 0.087, 0.016, h, 0.018, tone(a.shutters, 0.65))
+    }
+  }
+  b.box(x, v, z + 0.103, 0.04, h, 0.09, edge)
+  b.box(x, v + 0.097, z + 0.121, w, 0.046, 0.064, edge)
+  b.box(x, v - 0.54, z + 0.08, w + 0.29, 0.115, 0.36, sand)
+  if (a.finish !== 'Masonry' && rand() > 0.21) {
+    b.box(x, v - 0.56, z + 0.244, w + 0.16, 0.177, 0.22, edge)
+    for (let i = 0; i < 9; i++) {
+      const u = x + (i - 4) * w * 0.115
+      b.blob(u, v - 0.42, z + 0.272, 0.092, 0.092, 0.117, i % 2 ? '#58702f' : '#738935', true)
+      blossom(b, u, v - 0.364 + rand() * 0.077, z + 0.33, 0.091, i % 3 ? '#fff7d2' : '#f69375')
+    }
+  }
 }
 
-export function architecture(a:Item,f:Field){
- const g=new T.Group(),b=new Batch(),l=new Batch(),roof=new Batch(),cloth=new Batch(),r=random(a.seed)
- const {y,depth}=f.base(a),h=a.h,w=a.w,d=a.d,p=a.pitch,e=a.eaves
- const near=f.near(a.x,a.z,Math.max(w,d)).filter(v=>building(v)&&v.id!==a.id).map(v=>({v,top:f.base(v).y+v.h+(v.flat?0:v.pitch)}))
- const covered=(x:number,z:number,height:number,pad=.25)=>{
- const pos=globalPoint(a,x,z)
- return near.some(({v,top})=>top>height+y&&inside(v,pos,pad))
- }
- g.position.set(a.x,y,a.z);g.rotation.y=angle(a)
- const tower=a.kind==='Tower',masonry=a.finish==='Masonry'
- const sides=tower?28:4,levels=Math.max(1,Math.floor(h/1.8))
- const offset=(a.seed%109)*.00009
- // A small stable course offset prevents coplanar joins along aligned wings.
- const coreTop=h+offset
- if(!tower){
- b.box(0,(coreTop-depth)/2,0,w+offset,coreTop+depth,d+offset,masonry?tone(a.wall,.72):a.wall)
- b.box(0,(.38-depth)/2,0,w+.045,.38+depth,d+.045,'#a79480')
- }
- if(tower){
- const body=new T.CylinderGeometry(.5,.5,h+depth,sides)
- b.add(body,new V(0,(h-depth)/2,0),new V(w,1,d),tone(a.wall,masonry?.72:1));body.dispose()
- }
- for(let i=0;i<sides;i++){
- const t=i*tau/sides
- const width=tower?Math.hypot(w*Math.cos(t),d*Math.sin(t))*Math.PI/sides:i%2?d:w
- const z=tower?0:(i%2?w:d)*.5+offset
- if(tower){
- const n=Math.atan2(Math.sin(t)*d,Math.cos(t)*w)
- for(const m of [b,l])m.place(w*.5*Math.sin(t),0,d*.5*Math.cos(t),n)
- }else for(const m of [b,l])m.place(0,0,0,t)
- const rows=Math.ceil(((masonry?h:.38)+depth)/.305)
- const row=((masonry?h:.38)+depth)/rows
- for(let j=0;j<rows;j++){
- const v=-depth+(j+.5)*row
- if(tower){
- const u=t+(j%2)*Math.PI/sides
- b.place(w*.5*Math.sin(u),0,d*.5*Math.cos(u),Math.atan2(Math.sin(u)*d,Math.cos(u)*w))
- b.box(0,v,0,width*.996,row-.009,.118+r()*.034,tone(a.wall,.77+r()*.31))
- }else{
- const count=Math.ceil(width/.6),bw=width/count
- for(let k=0;k<count+j%2;k++){
- const short=j%2&&(k===0||k===count)
- b.box(-width/2+bw*(k+(j%2?0:.5)+(short?(k?-.25:.25):0)),v,z,bw*(short?.5:1)-.011,row-.009,.133+r()*.038,tone(masonry?a.wall:sand,.7+.33*r()))
- }
- }
- }
- if(tower){
- b.place(w*.5*Math.sin(t),0,d*.5*Math.cos(t),Math.atan2(Math.sin(t)*d,Math.cos(t)*w))
- b.box(0,h-.09,0,width*1.16,.22,.36,sand)
- b.box(0,h-.49,0,width*1.11,.095,.18,tone(sand,.83))
- if(i%2===0)b.box(0,h-.294,.063,width*.61,.29,.238,tone(sand,.95))
- }else{
- for(const sign of [-1,1]){
- b.box(sign*(width*.5-.04),h*.5,z,.16,h,.145,oak)
- for(let j=0;j<h/.35-1;j++)if(j<3||a.finish!=='Timber')b.box(sign*(width*.5-.091),j*.35+.17,z,.28+.11*(j%2),.335,.221,tone(sand,.78+.22*r()))
- }
- for(let j=1;j<=levels;j++)b.box(0,h*j/levels-.072,z,width+.18,.153,.205,oak)
- if(!a.flat&&i%2===0){
- b.face(new V(-width/2,h,z),new V(width/2,h,z),new V(0,h+p,z),a.wall)
- for(let k=-2;k<=2;k++){
- const x=k*width*.155,H=p*(1-2*Math.abs(x)/width)
- b.box(x,h+H*.5,z+.021,.113,H,.14,oak)
- if(k!==0)b.beam(new V(x,h,z+.017),new V(x*.5,h+H*.68,z+.017),.096,.106,oak)
- }
- }
- }
- if(tower&&i%7)continue
- let bays=tower?1:Math.max(1,Math.floor(width/1.35))
- if(i===0&&!tower&&bays===2)bays=3
- const span=width/bays
- for(let k=0;k<bays;k++){
- const x=-width/2+(k+.5)*span
- if(a.finish==='Timber'&&k&&!tower){
- b.box(x-span*.5,h*.5,z+.016,.112,h,.123,oak)
- for(let j=1;j<=levels;j++)for(const sign of [-1,1]){
- const v=j*h/levels
- b.beam(new V(x-span*.5,v-.51,z+.035),new V(x-span*.5+sign*.43,v-.06,z+.035),.087,.12,oak)
- }
- }
- for(let j=0;j<levels;j++){
- const v=j*h/levels
- const xx=x*Math.cos(t)+(tower?w*.5:z)*Math.sin(t),zz=(tower?d*.5:z)*Math.cos(t)-x*Math.sin(t)
- if(covered(xx,zz,v+.34,.57))continue
- const index=tower?i/7*10+j:i*100+k*10+j
- const type=a.bays[index]??(i===0&&k===Math.floor(bays/2)&&!j?'Door':'Window')
- const delta=tower||masonry?.088:.016
- opening(b,l,a,x,v,z+delta,type,tower?1.12:span,r)
- if(type==='Door'&&!j){
- const foot=globalPoint(a,xx+Math.sin(t)*.3,zz+Math.cos(t)*.3)
- const rise=Math.max(.08,y-f.height(foot)),steps=Math.min(8,Math.ceil(rise/.18))
- for(let s=0;s<steps;s++){
- const height=rise*(steps-s)/steps
- b.box(x,height-rise-.08-depth*.5,z+.23+s*.23,1.29,depth+.16,.5,s%2?sand:'#c9ae8b')
- }
- }
- }
- }
- }
- if(a.flat){
- if(!tower)roof.box(0,h+.04,0,w+e,.14,d+e,a.roof)
- for(let j=0;j<sides;j++){
- const t=j*tau/sides,L=j%2?d:w
- if(tower){
- roof.place(w*.5*Math.sin(t),0,d*.5*Math.cos(t),Math.atan2(d*Math.sin(t),w*Math.cos(t)))
- roof.box(0,h+.13,0,Math.hypot(w*Math.cos(t),d*Math.sin(t))*.128,j%2?.29:.72,.33,a.wall)
- }else{
- roof.place(0,0,0,t)
- const count=Math.ceil(L/.78)
- for(let k=0;k<count;k++)roof.box((k+.5)*L/count-L*.5,h+.25,(j%2?w:d)/2,L/count*.56,.49,.31,a.wall)
- }
- }
- }else if(tower){
- const rows=Math.ceil(p/.24)
- for(let j=0;j<rows;j++){
- const count=Math.max(9,Math.ceil(2*Math.PI*(1-j/rows)*(w+d)*.25/.39))
- for(let k=0;k<count;k++){
- function v(i:number,n:number){
- const t=(k+i+(j%2)*.5)*tau/count,rate=(j+n)/rows,scale=(1-rate)*(1-rate*.26)+(n?0:.019)
- return new V(Math.sin(t)*(w/2+e)*scale,h+rate*p,Math.cos(t)*(d/2+e)*scale)
- }
- const A=v(0,0),B=v(1,0),C=v(1,1),D=v(0,1)
- roof.face(A,B,C,tone(a.roof,.78+r()*.49),D)
- roof.face(A,A.clone().setY(A.y-.061),B.clone().setY(B.y-.061),tone(a.roof,.55),B)
- }
- }
- const core=new T.CylinderGeometry(.015,1,p,sides)
- roof.add(core,new V(0,h+p*.5,0),new V((w/2+e)*.825,1,(d/2+e)*.825),tone(a.roof,.55));core.dispose()
- const apex=h+p
- roof.box(0,apex+.26,0,.062,1,.062,oak)
- roof.blob(0,apex+.77,0,.092,.103,.092,'#f9ab3f')
- for(let i=0;i<15;i++){
- const pt=(k:number,j:number)=>new V(k*.113,apex+.65-j*.36-.014*k+.07*Math.sin(k*.42),.1*Math.sin(k*.49))
- cloth.face(pt(i,0),pt(i,1),pt(i+1,1),'#cf3929',pt(i+1,0))
- }
- }else{
- const run=w/2+e,slant=Math.hypot(run,p),len=d+2*e,rows=Math.ceil(slant/.307),cols=Math.ceil(len/.4)
- for(const sign of [-1,1]){
- const rot=-sign*Math.atan2(p,run)
- roof.box(sign*run*.5,h+p*.5,0,slant+.08,.155,len,shadow,rot)
- for(let j=0;j<rows;j++){
- const u=(j+.5)/rows,x=sign*run*(1-u),v=h+p*u+.12
- for(let k=0;k<cols+j%2;k++){
- const short=j%2&&(k===0||k===cols),z=-len/2+len/cols*(k+(j%2?0:.5)+(short?(k?-.25:.25):0))
- if(near.some(({v:other})=>other.h+f.height(other)>y+v+.23&&inside(other,globalPoint(a,x,z),-.3)))continue
- roof.box(x,v+r()*.016,z,slant/rows+.018,.105,len/cols*(short?.5:1)-.016,tone(a.roof,.8+.37*r()),rot-sign*.165)
- }
- }
- for(const side of [-1,1])roof.box(sign*run*.5,h+p*.5,side*len*.5,slant+.15,.226,.123,edge,rot)
- roof.box(sign*run,h-.02,0,.17,.232,len+.12,oak)
- }
- for(let i=0;i<cols;i++)roof.beam(new V(0,h+p+.12,i*len/cols-len*.5),new V(0,h+p+.12,(i+1)*len/cols-len*.5),.345,.345,tone(a.roof,1+r()*.27),9)
- }
- roof.place()
- const [cx,cz]=[[-.22*w,-d*.18],[-.22*w,d*.19],[.23*w,-d*.17],[.22*w,d*.15]].find(([x,z])=>!covered(x,z,h,.48))??[0,0]
- if(a.chimney&&!tower&&!covered(cx,cz,h,.48)){
- const top=h+(a.flat?.84:p+.72)
- roof.box(cx,(h+top)*.5,cz,.5,top-h,.51,'#9a7356')
- for(let i=0;i<(top-h)/.23;i++)for(const j of [-1,1])roof.box(cx+j*.144,h+.23*i,cz,.28,.219,.555,tone(sand,.66+.38*r()))
- roof.box(cx,top,cz,.687,.168,.68,sand)
- roof.box(cx,top+.166,cz,.39,.213,.394,edge)
- g.userData.smoke=new V(cx,top+.32,cz)
- }
- g.add(b.mesh(solid),roof.mesh(solid))
- if(l.xyz.length)g.add(l.mesh(glass))
- if(cloth.xyz.length)g.add(cloth.mesh(flag))
- return g
+export function architecture(a: Item, f: Field) {
+  const lights: T.Vector3[] = []
+  const treads: { x: number; z: number }[] = []
+  const g = new T.Group(),
+    b = new Batch(),
+    l = new Batch(),
+    roof = new Batch(),
+    cloth = new Batch(),
+    r = random(a.seed)
+  const { y, depth } = f.base(a),
+    h = a.h,
+    w = a.w,
+    d = a.d,
+    p = a.pitch,
+    e = a.eaves
+  const near = f
+    .near(a.x, a.z, Math.max(w, d))
+    .filter((v) => building(v) && v.id !== a.id)
+    .map((v) => ({ v, top: f.base(v).y + v.h + (v.flat ? 0 : v.pitch) }))
+  const covered = (x: number, z: number, height: number, pad = 0.25) => {
+    const pos = globalPoint(a, x, z)
+    return near.some(({ v, top }) => top > height + y && inside(v, pos, pad))
+  }
+  g.position.set(a.x, y, a.z)
+  g.rotation.y = angle(a)
+  const tower = a.kind === 'Tower',
+    masonry = a.finish === 'Masonry'
+  const sides = tower ? 28 : 4,
+    levels = Math.max(1, Math.floor(h / 1.8))
+  const offset = (a.seed % 109) * 0.00009
+  // A small stable course offset prevents coplanar joins along aligned wings.
+  const coreTop = h + offset
+  if (!tower) {
+    b.box(
+      0,
+      (coreTop - depth) / 2,
+      0,
+      w + offset,
+      coreTop + depth,
+      d + offset,
+      masonry ? tone(a.wall, 0.72) : a.wall,
+    )
+    b.box(0, (0.38 - depth) / 2, 0, w + 0.045, 0.38 + depth, d + 0.045, '#a79480')
+  }
+  if (tower) {
+    const body = new T.CylinderGeometry(0.5, 0.5, h + depth, sides)
+    b.add(body, new V(0, (h - depth) / 2, 0), new V(w, 1, d), tone(a.wall, masonry ? 0.72 : 1))
+    body.dispose()
+  }
+  for (let i = 0; i < sides; i++) {
+    const t = (i * tau) / sides
+    const width = tower ? (Math.hypot(w * Math.cos(t), d * Math.sin(t)) * Math.PI) / sides : i % 2 ? d : w
+    const z = tower ? 0 : (i % 2 ? w : d) * 0.5 + offset
+    if (tower) {
+      const n = Math.atan2(Math.sin(t) * d, Math.cos(t) * w)
+      for (const m of [b, l]) m.place(w * 0.5 * Math.sin(t), 0, d * 0.5 * Math.cos(t), n)
+    } else for (const m of [b, l]) m.place(0, 0, 0, t)
+    const rows = Math.ceil(((masonry ? h : 0.38) + depth) / 0.305)
+    const row = ((masonry ? h : 0.38) + depth) / rows
+    for (let j = 0; j < rows; j++) {
+      const v = -depth + (j + 0.5) * row
+      if (tower) {
+        const u = t + ((j % 2) * Math.PI) / sides
+        b.place(
+          w * 0.5 * Math.sin(u),
+          0,
+          d * 0.5 * Math.cos(u),
+          Math.atan2(Math.sin(u) * d, Math.cos(u) * w),
+        )
+        b.box(0, v, 0, width * 0.996, row - 0.009, 0.118 + r() * 0.034, tone(a.wall, 0.77 + r() * 0.31))
+      } else {
+        const count = Math.ceil(width / 0.6),
+          bw = width / count
+        for (let k = 0; k < count + (j % 2); k++) {
+          const short = j % 2 && (k === 0 || k === count)
+          b.box(
+            -width / 2 + bw * (k + (j % 2 ? 0 : 0.5) + (short ? (k ? -0.25 : 0.25) : 0)),
+            v,
+            z,
+            bw * (short ? 0.5 : 1) - 0.011,
+            row - 0.009,
+            0.133 + r() * 0.038,
+            tone(masonry ? a.wall : sand, 0.7 + 0.33 * r()),
+          )
+        }
+      }
+    }
+    if (tower) {
+      b.place(w * 0.5 * Math.sin(t), 0, d * 0.5 * Math.cos(t), Math.atan2(Math.sin(t) * d, Math.cos(t) * w))
+      b.box(0, h - 0.09, 0, width * 1.16, 0.22, 0.36, sand)
+      b.box(0, h - 0.49, 0, width * 1.11, 0.095, 0.18, tone(sand, 0.83))
+      if (i % 2 === 0) b.box(0, h - 0.294, 0.063, width * 0.61, 0.29, 0.238, tone(sand, 0.95))
+    } else {
+      for (const sign of [-1, 1]) {
+        b.box(sign * (width * 0.5 - 0.04), h * 0.5, z, 0.16, h, 0.145, oak)
+        for (let j = 0; j < h / 0.35 - 1; j++)
+          if (j < 3 || a.finish !== 'Timber')
+            b.box(
+              sign * (width * 0.5 - 0.091),
+              j * 0.35 + 0.17,
+              z,
+              0.28 + 0.11 * (j % 2),
+              0.335,
+              0.221,
+              tone(sand, 0.78 + 0.22 * r()),
+            )
+      }
+      for (let j = 1; j <= levels; j++)
+        b.box(0, (h * j) / levels - 0.072, z, width + 0.18, 0.153, 0.205, oak)
+      if (!a.flat && i % 2 === 0) {
+        b.face(new V(-width / 2, h, z), new V(width / 2, h, z), new V(0, h + p, z), a.wall)
+        for (let k = -2; k <= 2; k++) {
+          const x = k * width * 0.155,
+            H = p * (1 - (2 * Math.abs(x)) / width)
+          b.box(x, h + H * 0.5, z + 0.021, 0.113, H, 0.14, oak)
+          if (k !== 0)
+            b.beam(
+              new V(x, h, z + 0.017),
+              new V(Math.abs(k) === 1 ? 0 : x * 0.5, h + H * 0.68, z + 0.017),
+              0.096,
+              0.106,
+              oak,
+            )
+        }
+      }
+    }
+    if (tower && i % 7) continue
+    let bays = tower ? 1 : Math.max(1, Math.floor(width / 1.35))
+    if (i === 0 && !tower && bays === 2) bays = 3
+    const span = width / bays
+    for (let k = 0; k < bays; k++) {
+      const x = -width / 2 + (k + 0.5) * span
+      if (a.finish === 'Timber' && k && !tower) {
+        b.box(x - span * 0.5, h * 0.5, z + 0.016, 0.112, h, 0.123, oak)
+        for (let j = 1; j <= levels; j++)
+          for (const sign of [-1, 1]) {
+            const v = (j * h) / levels
+            b.beam(
+              new V(x - span * 0.5, v - 0.51, z + 0.035),
+              new V(x - span * 0.5 + sign * 0.43, v - 0.06, z + 0.035),
+              0.087,
+              0.12,
+              oak,
+            )
+          }
+      }
+      for (let j = 0; j < levels; j++) {
+        const v = (j * h) / levels
+        const xx = x * Math.cos(t) + (tower ? w * 0.5 : z) * Math.sin(t),
+          zz = (tower ? d * 0.5 : z) * Math.cos(t) - x * Math.sin(t)
+        if (covered(xx, zz, v + (j ? 1.35 : 0.34), 0.48)) continue
+        const index = tower ? (i / 7) * 10 + j : i * 100 + k * 10 + j
+        const type = a.bays[index] ?? (i === 0 && k === Math.floor(bays / 2) && !j ? 'Door' : 'Window')
+        const delta = tower || masonry ? 0.088 : 0.016
+        opening(b, l, a, x, v, z + delta, type, tower ? 1.12 : span, r)
+        if (type === 'Window' || type === 'Lantern' || (type === 'Door' && span > 1.4)) {
+          const side = type === 'Door' ? 0.76 : 0
+          const glow = new V(
+            xx + side * Math.cos(t) + 0.41 * Math.sin(t),
+            v + (type === 'Window' ? 1.02 : 1.36),
+            zz - side * Math.sin(t) + 0.41 * Math.cos(t),
+          )
+          lights.push(glow)
+        }
+        if (type === 'Door' && !j) {
+          // Re-sample both treads and supports along the slope, including the outer corners.
+          const floor = (run: number, side = 0) =>
+            f.height(
+              globalPoint(
+                a,
+                xx + Math.sin(t) * run + Math.cos(t) * side,
+                zz + Math.cos(t) * run - Math.sin(t) * side,
+              ),
+            )
+          let steps = 1
+          while (steps < 18 && steps * 0.235 < y - floor(0.34 + steps * 0.24)) steps++
+          const rise = Math.max(0.08, y - floor(0.34 + steps * 0.24))
+          for (let s = 0; s < steps; s++) {
+            const run = 0.24 + s * 0.24,
+              top = 0.04 - (rise * s) / steps
+            treads.push(globalPoint(a, xx + Math.sin(t) * run, zz + Math.cos(t) * run))
+            const bottom = Math.min(
+              top - 0.15,
+              floor(run + 0.18, -0.66) - y - 0.18,
+              floor(run + 0.18, 0.66) - y - 0.18,
+              floor(run) - y - 0.16,
+            )
+            b.box(
+              x,
+              (top + bottom) * 0.5,
+              z + run - (s ? 0 : 0.105),
+              1.29,
+              top - bottom,
+              s ? 0.252 : 0.49,
+              s % 2 ? sand : '#c9ae8b',
+            )
+          }
+        }
+      }
+    }
+  }
+  if (a.flat) {
+    if (!tower) roof.box(0, h + 0.04, 0, w + e, 0.14, d + e, a.roof)
+    for (let j = 0; j < sides; j++) {
+      const t = (j * tau) / sides,
+        L = j % 2 ? d : w
+      if (tower) {
+        roof.place(
+          w * 0.5 * Math.sin(t),
+          0,
+          d * 0.5 * Math.cos(t),
+          Math.atan2(d * Math.sin(t), w * Math.cos(t)),
+        )
+        roof.box(
+          0,
+          h + 0.13,
+          0,
+          Math.hypot(w * Math.cos(t), d * Math.sin(t)) * 0.128,
+          j % 2 ? 0.29 : 0.72,
+          0.33,
+          a.wall,
+        )
+      } else {
+        roof.place(0, 0, 0, t)
+        const count = Math.ceil(L / 0.78)
+        for (let k = 0; k < count; k++)
+          roof.box(
+            ((k + 0.5) * L) / count - L * 0.5,
+            h + 0.25,
+            (j % 2 ? w : d) / 2,
+            (L / count) * 0.56,
+            0.49,
+            0.31,
+            a.wall,
+          )
+      }
+    }
+  } else if (tower) {
+    const rows = Math.ceil(p / 0.24)
+    for (let j = 0; j < rows; j++) {
+      const count = Math.max(9, Math.ceil((2 * Math.PI * (1 - j / rows) * (w + d) * 0.25) / 0.39))
+      for (let k = 0; k < count; k++) {
+        function v(i: number, n: number) {
+          const t = ((k + i + (j % 2) * 0.5) * tau) / count,
+            rate = (j + n) / rows,
+            scale = (1 - rate) * (1 - rate * 0.26) + (n ? 0 : 0.019)
+          return new V(Math.sin(t) * (w / 2 + e) * scale, h + rate * p, Math.cos(t) * (d / 2 + e) * scale)
+        }
+        const A = v(0, 0),
+          B = v(1, 0),
+          C = v(1, 1),
+          D = v(0, 1)
+        roof.face(A, B, C, tone(a.roof, 0.78 + r() * 0.49), D)
+
+        roof.face(
+          A,
+          B,
+          B.clone()
+            .multiplyScalar(0.89)
+            .setY(B.y - 0.065),
+          tone(a.roof, 0.52),
+          A.clone()
+            .multiplyScalar(0.89)
+            .setY(A.y - 0.065),
+        )
+        roof.face(A, A.clone().setY(A.y - 0.061), B.clone().setY(B.y - 0.061), tone(a.roof, 0.55), B)
+      }
+    }
+    const core = new T.CylinderGeometry(0.015, 1, p, sides)
+    roof.add(
+      core,
+      new V(0, h + p * 0.5, 0),
+      new V((w / 2 + e) * 0.825, 1, (d / 2 + e) * 0.825),
+      tone(a.roof, 0.55),
+    )
+    core.dispose()
+    const apex = h + p
+    roof.box(0, apex + 0.26, 0, 0.062, 1, 0.062, oak)
+    roof.blob(0, apex + 0.77, 0, 0.092, 0.103, 0.092, '#f9ab3f')
+    for (let i = 0; i < 15; i++) {
+      const pt = (k: number, j: number) =>
+        new V(
+          k * 0.113,
+          apex + 0.65 - j * 0.36 - 0.014 * k + 0.07 * Math.sin(k * 0.42),
+          0.1 * Math.sin(k * 0.49),
+        )
+      cloth.face(pt(i, 0), pt(i, 1), pt(i + 1, 1), '#cf3929', pt(i + 1, 0))
+    }
+  } else {
+    const run = w / 2 + e,
+      slant = Math.hypot(run, p),
+      len = d + 2 * e,
+      rows = Math.ceil(slant / 0.307),
+      cols = Math.ceil(len / 0.4)
+    for (const sign of [-1, 1]) {
+      const rot = -sign * Math.atan2(p, run)
+      roof.box(sign * run * 0.5, h + p * 0.5, 0, slant + 0.08, 0.155, len, shadow, rot)
+      for (let j = 0; j < rows; j++) {
+        const u = (j + 0.5) / rows,
+          x = sign * run * (1 - u),
+          v = h + p * u + 0.12
+        for (let k = 0; k < cols + (j % 2); k++) {
+          const short = j % 2 && (k === 0 || k === cols),
+            z = -len / 2 + (len / cols) * (k + (j % 2 ? 0 : 0.5) + (short ? (k ? -0.25 : 0.25) : 0))
+          if (
+            near.some(
+              ({ v: other, top }) =>
+                top - (other.flat ? 0 : other.pitch) > y + v + 0.23 &&
+                inside(other, globalPoint(a, x, z), -0.3),
+            )
+          )
+            continue
+          roof.box(
+            x,
+            v + r() * 0.016,
+            z,
+            slant / rows + 0.018,
+            0.105,
+            (len / cols) * (short ? 0.5 : 1) - 0.016,
+            tone(a.roof, 0.8 + 0.37 * r()),
+            rot - sign * 0.165,
+          )
+        }
+      }
+      for (const side of [-1, 1])
+        roof.box(sign * run * 0.5, h + p * 0.5, side * len * 0.5, slant + 0.15, 0.226, 0.123, edge, rot)
+      roof.box(sign * run, h - 0.02, 0, 0.17, 0.232, len + 0.12, oak)
+    }
+    for (let i = 0; i < cols; i++)
+      roof.beam(
+        new V(0, h + p + 0.12, (i * len) / cols - len * 0.5),
+        new V(0, h + p + 0.12, ((i + 1) * len) / cols - len * 0.5),
+        0.345,
+        0.345,
+        tone(a.roof, 1 + r() * 0.27),
+        9,
+      )
+  }
+  roof.place()
+  const [cx, cz] = [
+    [-0.22 * w, -d * 0.18],
+    [-0.22 * w, d * 0.19],
+    [0.23 * w, -d * 0.17],
+    [0.22 * w, d * 0.15],
+  ].find(([x, z]) => !covered(x, z, h, 0.48)) ?? [0, 0]
+  if (a.chimney && !tower && !covered(cx, cz, h, 0.48)) {
+    const top = h + (a.flat ? 0.84 : p + 0.72)
+    roof.box(cx, (h + top) * 0.5, cz, 0.5, top - h, 0.51, '#9a7356')
+    for (let i = 0; i < (top - h) / 0.23; i++)
+      for (const j of [-1, 1])
+        roof.box(cx + j * 0.144, h + 0.23 * i, cz, 0.28, 0.219, 0.555, tone(sand, 0.66 + 0.38 * r()))
+    roof.box(cx, top, cz, 0.687, 0.168, 0.68, sand)
+    roof.box(cx, top + 0.166, cz, 0.39, 0.213, 0.394, edge)
+    g.userData.smoke = new V(cx, top + 0.32, cz)
+  }
+  g.add(b.mesh(solid), roof.mesh(solid))
+  if (l.xyz.length) g.add(l.mesh(glass))
+  if (cloth.xyz.length) g.add(cloth.mesh(flag))
+  g.userData.treads = treads
+  g.userData.lights = lights
+  return g
 }
