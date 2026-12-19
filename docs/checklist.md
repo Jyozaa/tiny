@@ -1,0 +1,10 @@
+- [x] Inspect empty main and research references
+- [x] Art direction and illustrated tool sheet
+- [ ] Foundation, deterministic terrain, camera
+- [ ] Architecture and neighbour response
+- [ ] Landscape editing and environment
+- [ ] Animation and sound
+- [ ] Cinematic director and clock
+- [ ] World storage and history
+- [ ] Browser and geometry audit, performance
+- [ ] Build, documentation and delivery
