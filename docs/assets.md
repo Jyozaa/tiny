@@ -2,11 +2,13 @@
 
 | Shipped material | Origin and terms |
 | --- | --- |
-| Buildings, beams, shingles, frames, doors, lanterns, flags, paving, walls, trees, herbs, rocks, birds and sheep | Original parameterized mesh generators in `src/architecture.ts`, `src/garden.ts`, `src/life.ts` and `src/mesh.ts`. No external models or game data. |
+| Buildings, beams, shingles, frames, doors, lanterns, flags, paving, walls and rocks | Original parameterized mesh generators in `src/architecture.ts`, `src/roof.ts`, `src/garden.ts` and `src/mesh.ts`. |
+| Roots, branches, leaves, flowers and grass | Original swept stems, petal geometry, generated 128 × 128 leaf mask and terrain batches in `src/shape.ts`, `src/trees.ts`, `src/flower.ts` and `src/garden.ts`. |
+| Sheep, swallows, mallards, butterflies and rabbit | Original 3D geometry and animation in `src/sheep.ts`, `src/fauna.ts`, `src/flight.ts`, `src/wildlife.ts` and `src/rig.ts`. No external models or animation clips. |
 | Terrain, foliage shading, surface variation, glass, smoke, sky, water and lens effects | Original TypeScript and GLSL in `src/field.ts`, `src/light.ts`, `src/daylight.ts`, `src/atmosphere.ts`, `src/lens.ts`, `src/reflection.ts` and `src/life.ts`. |
-| Ambience, material sounds and chime | Original generated impact samples, filtered ambience and a melodic Web Audio chime in `src/sound.ts`. No external recordings. |
+| Ambience, animals, material sounds and chime | Original Web Audio synthesis in `src/sound.ts`. Wind, leaves and pond noise use varying filters. Bird phrases, sheep voices and steps respond to the animals. Impact samples and chimes are generated locally. No external recordings or sample licences. |
 | Controls | Original SVG paths in `src/icons.ts` and `src/grips.ts`. The seven transparent tool renders in `public/tools.png` come from the mesh generators. Regenerate with `node scripts/render-tools.mjs` after installing Playwright Chromium. |
-| Screenshots and videos | Browser captures from this game. The [comparison world](lighting/briar-glen.json) was exported from the original starter scene. Gameplay recordings include its generated Web Audio. |
+| Screenshots and videos | Browser captures from Briar Glen. The [comparison world](lighting/briar-glen.json) is an exported starter scene. The [load fixture](environment/settlement.json) extends an earlier village save. The editor and Focus recordings include generated Web Audio. The wildlife reel uses a scripted camera and is silent. |
 | Lora semibold and Nunito bold Latin | Bundled locally via Fontsource under SIL OFL 1.1. See [Lora](../public/licenses/lora.txt) and [Nunito](../public/licenses/nunito.txt). |
 | Three.js and Zod | MIT, with [Three.js](../public/licenses/three.txt) and [Zod](../public/licenses/zod.txt) notices in the built app. |
 

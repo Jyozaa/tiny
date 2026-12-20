@@ -2,7 +2,7 @@
 
 A free-form medieval diorama editor with a cinematic Pomodoro mode. Start at a pond-side cottage with room to build. Choose **Worlds → New meadow** for open land or **New village** for a connected manor. The game runs locally in a WebGL 2 browser. It needs no account, server-side data, keys or external asset requests.
 
-![Briar Glen construction view](docs/lighting/after/midday.jpg)
+![Briar Glen construction view](docs/environment/after/midday.jpg)
 
 ## Run locally
 
@@ -48,7 +48,13 @@ Worlds autosave in IndexedDB. The current selection of world, audio, graphics an
 
 Choose **Daylight** to see Morning (07:00), Midday (12:00), Afternoon (15:00), Golden hour (17:00), Sunset (18:00), Blue hour (19:00) and Night (23:00). A full automatic cycle takes about six minutes of active rendering at normal speed. Your world retains the time and cycle setting. [Compare all seven views and download the original save](docs/lighting.md).
 
-Warm sunlight, blue sky fill and reflected ground light change together. Masonry, beams and tiles respond differently to direct light. Light passes through leaf edges and grass tips, and ripples bend reflections of the tree line and windows.
+Warm sunlight, blue sky fill and reflected ground light change together. Masonry, beams and tiles respond differently to direct light. Light passes through leaf edges and grass tips, and ripples bend reflections of the tree line and windows. A shared breeze moves the grass, branches, smoke, water and flags.
+
+## Wildlife
+
+Zoom in beside the pasture to follow the flock. Sheep graze, walk, look around and settle down to sleep. Leave a stretch of open water for mallards, plant flowers for butterflies and keep some undisturbed cover on the outskirts for a rabbit. Swallows look for clear landing spots on fence posts and stone walls. The landscape determines which animals appear. Their poses and locations reset when you reload a world.
+
+![Mallards on the pond](docs/environment/detail/duck.jpg)
 
 ## Focus
 
@@ -56,12 +62,12 @@ Warm sunlight, blue sky fill and reflected ground light change together. Masonry
 
 - Session settings change durations, interval count, automatic starts, completion chime and low power. Changing the current phase duration resets that phase.
 - Pause, resume, reset or skip. Skipping work gives no completion credit. Automatic progression is off by default.
-- Camera settings remember a stationary preference, resume movement, change speed or choose the next view. The eye hides the timer. The hourglass restores it.
+- The camera pauses between views of the settlement, cottage, lane, pond, trees and flock. Use **Camera → Stationary** to hold a view or **Next view** to reframe. The eye hides the timer. The hourglass restores it.
 - **Build** restores the editor camera. A running timer continues until paused or reset. After sleep or reload the clock catches up from the saved deadline. Browsers may defer the chime until the page is active and audio has permission.
 
 On Balanced and High, Focus gently increases exposure, softens objects outside the focal plane and adds a small glow to bright windows. **Session → Low power** uses a lower pixel ratio, skips the lens and pond camera, and caps rendering near 30 FPS on a 60 Hz display.
 
-![Focus mode](docs/lighting/moon.jpg)
+![Low-angle Focus view at golden hour](docs/environment/after/focus.jpg)
 
 ## Architecture
 
@@ -73,10 +79,13 @@ The TypeScript app uses Vite, Three.js and a small DOM interface. It has no comp
 | editor, grips, ui, icons | Pointer capture, terrain ray intersection, projected handles, transient world edits, committed edits and accessible HTML controls |
 | field | Spatial bins, sampled Catmull-Rom curves, heights, path coverage, shorelines, building foundations and reserved stair approaches |
 | architecture, roof, join, mesh | Facade bays, masonry courses, beams, overlapping tile courses, curved sections and convex volume cuts assembled into indexed vertex-colour batches |
-| garden, light, reflection | Terrain tiles, plants, boundaries, material shaders and a mirrored pond camera |
+| garden, trees, flower, shape | Terrain tiles, boundaries, seeded branching, leaf sprays, wildflowers and swept cross sections |
+| weather, light, reflection | Shared wind and wakes, material shaders and a mirrored pond camera |
 | daylight, atmosphere | Linear-light interpolation, sky dome, hemisphere fill, sun shadows and four local lights |
 | lens | Combined screen-space contact shading, depth of field, bloom and final tone mapping |
-| scene, assembly, life | Geometry invalidation and disposal, material-specific motion on vertex ranges, instanced particles, grazing sheep, birds, smoke and window glow |
+| scene, assembly, life | Geometry invalidation and disposal, construction motion, instanced particles, wildlife updates, smoke and window glow |
+| sheep, habitat, rig | Flock decisions, planted feet, local clearance queries and a reusable indexed mesh per animal |
+| fauna, wildlife, flight | Swallow, mallard, rabbit and butterfly models, movement, habitat and perching |
 | director, clock, sound | Camera path scoring and holds, timestamp reconciliation and synthesized Web Audio |
 
 The renderer caches objects and land tiles using their inputs. Entrances are generated before foliage and fences. Local edits replace affected batches, while drawn boundaries query nearby bins along their routes. The graphics presets cap pixel ratio. Far land has less geometry, hidden tabs suspend drawing and low power limits focus rendering to approximately 30 FPS on a 60 Hz display.
@@ -91,9 +100,13 @@ npm test
 npm run build
 npm run e2e
 node scripts/benchmark.mjs
+node scripts/benchmark.mjs --workloads
+node scripts/endurance.mjs
 ```
 
-The browser suite starts a preview of the existing build on port 4318. Hardware-accelerated WebGL 2 is recommended. The benchmark launches a separate local preview and measures the editor, night, moving Focus and Low power with Chromium. See [lighting results, performance and screenshots](docs/lighting.md), [earlier verification](docs/verification.md), [asset origins and licences](docs/assets.md), [research](docs/research.md) and [iteration checklist](docs/iteration.md).
+The browser suite starts a preview of the existing build on port 4318. Hardware-accelerated WebGL 2 is recommended. The benchmark launches a separate local preview and measures the editor, night, Focus and Low power in Chromium. The workloads option adds continuous editing, world switching, a 30-building fixture and stationary Focus. The endurance script runs a real 25-minute Pomodoro. Keep the computer awake.
+
+See the [environmental review, comparisons, recordings and measurements](docs/environment.md), [lighting study](docs/lighting.md), [earlier verification](docs/verification.md), [asset origins and licences](docs/assets.md), [research](docs/research.md) and [iteration checklist](docs/iteration.md).
 
 ## Limits
 
