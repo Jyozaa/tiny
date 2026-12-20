@@ -56,6 +56,8 @@ const item = point.extend({
   roof: colour,
   wall: colour,
   finish: z.enum(['Timber', 'Lime', 'Masonry']),
+  profile: z.enum(['Gable', 'Hip', 'Offset', 'Lean-to']).optional(),
+  passage: z.boolean().optional(),
   flat: z.boolean(),
   chimney: z.boolean(),
   shutters: colour,

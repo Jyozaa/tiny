@@ -70,11 +70,14 @@ export function plan(
   animal?: Point,
   eye = 2.12,
   prior = 2.12,
+  preferred?: string,
 ): View {
   const homes = f.items.filter(building),
     water = f.items.find((a) => a.kind === 'Pond'),
     lane = f.items.find(path)
-  const subject = homes[(index * 7 + Math.floor(index / 5)) % Math.max(homes.length, 1)]
+  const subject =
+    homes.find((a) => a.id === preferred) ??
+    homes[(index * 7 + Math.floor(index / 5)) % Math.max(homes.length, 1)]
   let target: Point = subject ?? water ?? lane ?? { x: 0, z: 0 },
     tilt = 0.36,
     distance = 25
@@ -97,7 +100,9 @@ export function plan(
       tilt = 0.113
       break
     case 2:
-      distance = subject ? clamp((subject.h + subject.pitch + 2) * 2.63, 15, 38) : 18
+      distance = subject
+        ? clamp((subject.h + subject.lift + (subject.flat ? 0 : subject.pitch) + 2.5) * 2.63, 16, 48)
+        : 18
       tilt = 0.055
       break
     case 3:
@@ -163,6 +168,7 @@ export function plan(
   return best
 }
 export class Director {
+  subject?: string
   eyeHeight = 2.12
   private startLift = 0
   private startHeight = 2.12
@@ -181,7 +187,7 @@ export class Director {
   to!: View
   start(v: View, f: Field) {
     this.active = true
-    this.index = -1
+    this.index = this.subject && f.items.some((a) => a.id === this.subject) ? 1 : -1
     this.eyeHeight = 2.12 - 1.45 * smooth((10 - v.distance) / 5)
     this.lift = 0
     this.next(v, f)
@@ -194,7 +200,21 @@ export class Director {
     this.startLift = this.lift
     this.startHeight = this.eyeHeight
     this.endHeight = [2.12, 1.28, 3.12, 1.5, 2.12, animal ? 0.72 : 2.12, 2.6, 2.22][this.index % 8]
-    this.to = plan(f, this.index, v.yaw, v, this.aspect, animal, this.endHeight, this.startHeight)
+    const subject = this.index === 2 ? f.items.find((a) => a.id === this.subject) : undefined
+    if (subject)
+      this.endHeight =
+        f.base(subject).y - f.height(subject) + (subject.h + (subject.flat ? 0 : subject.pitch)) * 0.49
+    this.to = plan(
+      f,
+      this.index,
+      v.yaw,
+      v,
+      this.aspect,
+      animal,
+      this.endHeight,
+      this.startHeight,
+      this.index === 2 ? this.subject : undefined,
+    )
     this.elevations = route(v, this.to, f, this.aspect, this.startHeight, this.endHeight)
     this.elapsed = 0
     this.transit =

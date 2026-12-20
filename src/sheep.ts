@@ -43,13 +43,33 @@ function coat(seed: number, c: Tint) {
         b.index.push(i, m, m + around, i, m + around, i + around)
       }
     }
+  // Small curled locks rooted directly in the coat, leaning down the flank.
+  for (let j = 0; j < 340; j++) {
+    const id = 3 * (around * (3 + Math.floor(r() * (rows - 5))) + Math.floor(r() * around))
+    const root = new V().fromArray(b.xyz, id),
+      normal = new V().fromArray(b.norm, id)
+    if (normal.y < -0.58) continue
+    const size = 0.009 + 0.013 * r()
+    const tip = root
+      .clone()
+      .addScaledVector(normal, size)
+      .add(new V((r() - 0.5) * size, -size, size * 0.6))
+    const side = new V()
+      .crossVectors(normal, new V(0, 1, 0.3))
+      .normalize()
+      .multiplyScalar(size * 0.83)
+    const start = root.clone().addScaledVector(normal, -0.007)
+    const index = b.norm.length
+    b.face(start.clone().add(side), tip, start.sub(side), tone(c, 0.85 + r() * 0.19))
+    for (let n = index; n < b.norm.length; n += 3) normal.toArray(b.norm, n)
+  }
   const mesh = b.mesh(fleece)
   mesh.geometry.computeVertexNormals()
   const n = mesh.geometry.attributes.normal
   for (let i = 0; i < n.count; i++) {
     const v = new V()
       .fromBufferAttribute(n, i)
-      .lerp(new V().fromArray(b.norm, i * 3), 0.28)
+      .lerp(new V().fromArray(b.norm, i * 3), i >= around * (rows + 1) ? 0.93 : 0.38)
       .normalize()
     n.setXYZ(i, v.x, v.y, v.z)
   }
@@ -246,13 +266,13 @@ export class Sheep {
     this.elapsed = 0
     this.state = state
     const [short, long] = {
-      walking: [3, 9],
-      standing: [1, 4],
-      grazing: [5, 14],
+      walking: [4, 11],
+      standing: [3, 8],
+      grazing: [11, 32],
       looking: [2, 5],
       lying: [1.65, 2],
-      resting: [6, 13],
-      sleeping: [9, 22],
+      resting: [13, 32],
+      sleeping: [22, 54],
       rising: [1.3, 1.8],
     }[state]
     this.timer = short + this.r() * (long - short)

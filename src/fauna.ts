@@ -137,6 +137,21 @@ export function mallard(drake: boolean) {
       drake ? '#807a71' : '#77523c',
       16,
     )
+    for (let j = 0; j < 5; j++) {
+      const dx = x * (0.43 + 0.136 * j),
+        y = 0.19 - 0.0026 * j * j
+      sweep(
+        b,
+        [
+          [new V(dx * 0.81, y - 0.027, -0.326 + 0.015 * j), 0.006],
+          [new V(dx, y, -0.21), 0.026, 0.017],
+          [new V(dx, y + 0.008, -0.13), 0.031, 0.022],
+          [new V(dx * 0.92, y - 0.014, 0.047), 0.015],
+        ],
+        drake ? ['#69655f', '#7c7368', '#938980'][j % 3] : ['#765138', '#966846', '#b18459'][j % 3],
+        7,
+      )
+    }
     // Colour the feathers on the wing itself so that the blue patch and
     // cream bars follow its contour from every camera angle.
     for (const row of [2, 3])
@@ -188,6 +203,7 @@ export function mallard(drake: boolean) {
 export function hare() {
   const b = new Batch(),
     ears: T.Mesh[] = [],
+    paws: T.Mesh[] = [],
     fur = '#ad835e'
   sweep(
     b,
@@ -219,8 +235,23 @@ export function hare() {
   eyes(b, 0.092, 0.318, 0.25, 0.022)
   for (const s of [-1, 1]) {
     b.blob(s * 0.107, 0.126, -0.113, 0.076, 0.128, 0.123, '#9f7356')
-    for (const z of [-0.068, 0.169])
-      b.blob(s * (z < 0 ? 0.114 : 0.067), 0.041, z, 0.044, 0.04, 0.09, '#dac19e')
+    for (const z of [-0.068, 0.169]) {
+      const leg = new Batch()
+      sweep(
+        leg,
+        [
+          [new V(), 0.041],
+          [new V(0, -0.05, -0.015), 0.036],
+          [new V(0, -0.094, 0), 0.032],
+        ],
+        fur,
+        8,
+      )
+      leg.blob(0, -0.089, 0.022, 0.044, 0.04, 0.09, '#dac19e')
+      const paw = leg.mesh(fleece)
+      paw.position.set(s * (z < 0 ? 0.114 : 0.067), 0.13, z - 0.022)
+      paws.push(paw)
+    }
     const e = new Batch()
     sweep(
       e,
@@ -247,8 +278,8 @@ export function hare() {
     ears.push(m)
   }
   const g = b.mesh(fleece)
-  g.add(...ears)
-  return { g, ears }
+  g.add(...ears, ...paws)
+  return { g, ears, paws }
 }
 
 export function butterfly(c: Tint) {

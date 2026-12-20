@@ -3,6 +3,7 @@ import { building, inside, boundary, dist, tau, type Point } from './world'
 
 export function freePasture(f: Field, p: Point, size = 0.48) {
   const { x, z } = p
+  if (f.worksite && building(f.worksite) && inside(f.worksite, p, size + 1.04)) return false
   if (Math.hypot(x, z) > 22 || f.onSteps(p, size)) return false
   const ground = f.at(x, z)
   if (ground.water >= ground.y || ground.road > 0.27) return false
@@ -57,7 +58,10 @@ export function openWater(f: Field, p: Point) {
 export function skyline(f: Field, p: Point, perch = false) {
   let h = f.height(p)
   for (const { a, p: line } of f.bins.get(cell(p.x, p.z)) ?? []) {
-    if (building(a) && inside(a, p, a.eaves + 0.75)) h = Math.max(h, f.base(a).y + a.h + a.pitch + 2)
+    if (building(a) && inside(a, p, a.eaves + 0.75)) {
+      const onRidge = perch && a.kind === 'Cottage' && !a.flat && a.profile !== 'Lean-to'
+      h = Math.max(h, f.base(a).y + a.h + a.pitch + (onRidge ? 0 : 2))
+    }
     if ((a.kind === 'Tree' || a.kind === 'Blossom') && dist(a, p) < a.w * 0.87 + 0.69)
       h = Math.max(h, f.height(a) + a.w * 1.83)
     if ((a.kind === 'Rose' || a.kind === 'Rock') && dist(a, p) < a.w * 0.64 + 0.55)

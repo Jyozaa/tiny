@@ -1,9 +1,13 @@
+import { footprint, wing, style } from './design'
+import { spatialDrag, constrain } from './spatial'
+import type { Region } from './grips'
 import * as T from 'three'
 import { projectGrips, reshape, facadeSlot, type Grip } from './grips'
 import { Stage } from './scene'
 import {
   History,
   brush,
+  boundary,
   building,
   clamp,
   dist,
@@ -31,6 +35,8 @@ type Drag = {
   initial: World['camera']
   item?: Item
   moved: boolean
+  region?: Region
+  plane?: number
   field: Stage['field']
   node: number
 }
@@ -68,7 +74,18 @@ export class Editor {
   repeat = false
   draft?: Item
   pending?: Item
-  grip?: { key: Grip; x: number; y: number; item: Item; scale: number }
+  region: Region = 'Shape'
+  host?: Item
+  private hit?: T.Intersection
+  private soundStep = ''
+  grip?: {
+    solve?: (dx: number, dy: number) => Item
+    key: Grip
+    x: number
+    y: number
+    item: Item
+    scale: number
+  }
   placement?: Item
   controls() {
     if (!this.panel && !this.options.focus && this.item)
@@ -80,6 +97,16 @@ export class Editor {
     this.stage.canvas.setPointerCapture(e.pointerId)
     this.grip = {
       key,
+      solve: building(this.item)
+        ? spatialDrag(
+            this.item,
+            key,
+            this.stage.field.base(this.item).y,
+            this.stage.camera,
+            innerWidth,
+            innerHeight,
+          )
+        : undefined,
       x: e.clientX,
       y: e.clientY,
       item: this.item,
@@ -87,6 +114,16 @@ export class Editor {
         ((this.stage.view.distance * 0.52) / innerHeight) * clamp(1.14 / this.stage.camera.aspect, 1, 1.64),
     }
     document.body.dataset.grabbing = key
+  }
+  adjust(key: Grip, step: number) {
+    const a = this.item
+    if (!a) return
+    if (building(a))
+      this.replace(
+        constrain(a, key, step * (key === 'angle' ? 5 : key === 'curve' || key === 'eaves' ? 0.025 : 0.1)),
+      )
+    else this.replace(reshape(a, key, step * 5, -step * 5, 0.02))
+    document.querySelector<HTMLElement>('[data-grip="' + key + '"]')?.focus()
   }
   restore() {
     this.pending = undefined
@@ -101,7 +138,20 @@ export class Editor {
     const a = this.pending
     if (!a) return
     this.pending = undefined
-    if (this.grip || this.drag?.moved) this.audio.play(this.grip?.key === 'pitch' ? 'Stone' : a.kind, true)
+    if (this.grip || this.drag?.moved) {
+      const code = building(a)
+        ? [a.w, a.h, a.d, a.x, a.z, a.lift, a.pitch, a.angle / 18, a.curve * 5, a.eaves * 2]
+            .map((n) => Math.round(n * 3))
+            .join(',')
+        : String(a.points.length >> 2)
+      if (this.soundStep !== code) {
+        this.soundStep = code
+        this.audio.play(
+          this.region === 'Roof' && this.grip ? 'Tile' : this.grip?.key === 'lift' ? 'Wall' : a.kind,
+          true,
+        )
+      }
+    }
     this.draft = a
     const exists = this.world.items.some((v) => v.id === a.id)
     this.stage.sync(
@@ -237,6 +287,8 @@ export class Editor {
     this.cancel()
     this.save()
     this.world = w
+    this.host = undefined
+    this.stage.director.subject = undefined
     this.history = new History()
     const s = this.stage
     s.world = w
@@ -262,12 +314,22 @@ export class Editor {
     this.panel = ''
     this.detail = false
     this.repeat = false
+    this.host = undefined
+    this.region = 'Shape'
     this.active = k
     this.selected = undefined
     this.mark()
     this.redraw()
   }
-  select(a?: Item) {
+  extend() {
+    const host = this.item
+    if (!host || host.kind !== 'Cottage') return
+    this.tool('Cottage')
+    this.host = host
+    this.redraw()
+  }
+  select(a?: Item, region: Region = 'Shape') {
+    this.region = region
     this.active = undefined
     this.detail = false
     this.selected = a?.id
@@ -294,14 +356,21 @@ export class Editor {
       this.mark()
       return
     }
+    const previewed = this.draft?.id === chosen?.id && !!chosen && building(chosen)
     this.pending = this.draft = undefined
     this.placement = undefined
+    const changed = items.find((v) => building(v) && !this.world.items.includes(v))
+    if (changed) this.stage.director.subject = changed.id
     this.world.items = items
     this.selected = chosen?.id
     this.panel = ''
     this.refresh()
-    if (animate && chosen) this.stage.animate(chosen)
-    if (!animate || chosen) this.audio.play(chosen?.kind)
+    if (animate && chosen) {
+      if (previewed && !this.stage.reduced) this.stage.life.burst(chosen)
+      else this.stage.animate(chosen)
+    }
+    if (!animate || chosen)
+      this.audio.play(chosen && building(chosen) && this.region === 'Roof' ? 'Tile' : chosen?.kind)
   }
   replace(a: Item) {
     this.commit(
@@ -331,8 +400,11 @@ export class Editor {
     this.cancel()
     this.selected = undefined
     this.panel = ''
-    this.world.items = this.history.step(this.world.items, redo)
+    const prior = this.world.items
+    this.world.items = this.history.step(prior, redo)
     this.refresh()
+    for (const a of this.world.items)
+      if ((building(a) || boundary(a)) && !prior.some((v) => v.id === a.id)) this.stage.animate(a)
   }
   zoom(v: number) {
     const c = this.world.camera
@@ -365,7 +437,7 @@ export class Editor {
     const objs = this.world.items
       .map((a) => this.stage.object(a))
       .filter((a): a is T.Object3D => !!a && a.visible)
-    const hit = this.ray.intersectObjects(objs, true)[0]
+    const hit = (this.hit = this.ray.intersectObjects(objs, true)[0])
     if (hit) {
       let o = hit.object
       while (!o.userData.id && o.parent) o = o.parent
@@ -408,6 +480,7 @@ export class Editor {
     )
   }
   mark() {
+    this.stage.canvas.style.cursor = ''
     this.clear(this.marker)
     if (this.item && !building(this.item)) this.outline(this.marker, this.item)
   }
@@ -429,7 +502,14 @@ export class Editor {
     a.w = this.widths[k] ?? a.w
     a.level = clamp(this.stage.field.height(p), -5, 9)
     if (brush(a)) a.points = [p]
-    return a
+    if (!building(a)) return a
+    if (this.host) return wing(this.host, a, p)
+    return style(a)
+  }
+  private regionAt(a?: Item): Region {
+    if (!a || !building(a) || !this.hit) return 'Shape'
+    const height = this.hit.point.y - this.stage.field.base(a).y
+    return height > a.h + 0.035 ? 'Roof' : height < 0.39 ? 'Base' : 'Shape'
   }
   down(e: PointerEvent) {
     if (this.options.focus) return
@@ -471,12 +551,38 @@ export class Editor {
         if (item) mode = 'move'
       }
     }
-    this.drag = { mode, sx, sy, start, initial, item, moved: false, node, field: this.stage.field }
+    const region = mode === 'move' ? this.regionAt(item) : 'Shape'
+    const plane = mode === 'move' && item && building(item) ? this.hit?.point.y : undefined
+    if (plane !== undefined && this.hit) {
+      start.x = this.hit.point.x
+      start.z = this.hit.point.z
+    }
+    this.drag = {
+      mode,
+      region,
+      plane,
+      sx,
+      sy,
+      start,
+      initial,
+      item,
+      moved: false,
+      node,
+      field: this.stage.field,
+    }
     if (item && mode === 'draw') this.show(item)
   }
   movedItem(d: Drag, p: Point): Item {
     const a = d.item!
-    if (d.mode === 'place') return { ...a, ...p }
+    if (d.plane !== undefined) {
+      const q = this.ray.ray.intersectPlane(new T.Plane(new V(0, 1, 0), -d.plane), new V())
+      if (q) p = { x: clamp(q.x, -24, 24), z: clamp(q.z, -24, 24) }
+    }
+    if (d.mode === 'place') {
+      if (this.host) return wing(this.host, a, p)
+      if (building(a)) return d.moved ? footprint(a, d.start, p) : a
+      return { ...a, ...p }
+    }
     const x = p.x - d.start.x,
       z = p.z - d.start.z
     if (d.node >= 0) {
@@ -498,7 +604,10 @@ export class Editor {
     if (this.options.focus) return
     if (this.grip) {
       const g = this.grip
-      this.show(reshape(g.item, g.key, e.clientX - g.x, e.clientY - g.y, g.scale))
+      this.show(
+        g.solve?.(e.clientX - g.x, e.clientY - g.y) ??
+          reshape(g.item, g.key, e.clientX - g.x, e.clientY - g.y, g.scale),
+      )
       return
     }
     if (this.touch.has(e.pointerId)) this.touch.set(e.pointerId, { x: e.clientX, z: e.clientY })
@@ -515,6 +624,15 @@ export class Editor {
     const d = this.drag
     if (!d) {
       if (this.active && !this.panel) this.show(this.fresh(this.point(e)))
+      else if (!this.panel && this.item && building(this.item)) {
+        this.rayAt(e)
+        const hit = this.ray.intersectObject(this.stage.object(this.item)!, true)[0]
+        this.stage.canvas.style.cursor = hit ? 'grab' : ''
+        this.hit = hit
+        document
+          .querySelectorAll<HTMLElement>('.zones button')
+          .forEach((n) => n.classList.toggle('hover', !!hit && n.dataset.do === this.regionAt(this.item)))
+      }
       return
     }
     const dx = e.clientX - d.sx,
@@ -547,7 +665,10 @@ export class Editor {
       const g = this.grip
       this.grip = undefined
       delete document.body.dataset.grabbing
-      this.replace(reshape(g.item, g.key, e.clientX - g.x, e.clientY - g.y, g.scale))
+      this.replace(
+        g.solve?.(e.clientX - g.x, e.clientY - g.y) ??
+          reshape(g.item, g.key, e.clientX - g.x, e.clientY - g.y, g.scale),
+      )
       return
     }
     this.touch.delete(e.pointerId)
@@ -566,7 +687,7 @@ export class Editor {
     }
     if (d.mode === 'pan') return
     if (d.mode === 'move') {
-      if (!d.moved) this.select(d.item)
+      if (!d.moved) this.select(d.item, d.region)
       else this.replace(this.movedItem(d, p))
       return
     }
@@ -605,7 +726,11 @@ export class Editor {
       return
     }
     const keep = this.repeat || e.shiftKey || sculpt(a) || a.kind === 'Flowers'
-    if (!keep) this.active = undefined
+    if (!keep) {
+      this.active = undefined
+      this.host = undefined
+    }
+    this.region = 'Shape'
     this.commit([...this.world.items, a], keep ? undefined : a, true)
     if (keep) {
       this.audio.play(a.kind)

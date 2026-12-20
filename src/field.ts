@@ -36,6 +36,7 @@ function distance(x: number, z: number, p: Point[]) {
 }
 export const cell = (x: number, z: number) => Math.floor(x / 4) * 1000 + Math.floor(z / 4)
 export class Field {
+  worksite?: Item
   private steps = new Map<number, Point[]>()
   reserve(centers: Point[]) {
     for (const p of centers) {
@@ -172,6 +173,13 @@ export class Field {
       erase,
     }
   }
+  wallAt(p: Point, y: number) {
+    for (const { a, p: points } of this.bins.get(cell(p.x, p.z)) ?? []) {
+      if (a.kind !== 'Wall' || distance(p.x, p.z, points) > 0.44 + a.thickness * 0.24) continue
+      if (this.height(p) + a.h > y) return true
+    }
+    return false
+  }
   height(p: Point) {
     return this.at(p.x, p.z).y
   }
@@ -197,7 +205,7 @@ export class Field {
   visible(a: Item) {
     if (brush(a) || building(a)) return true
     const f = this.at(a.x, a.z)
-    const pad = (a.kind === 'Tree' || a.kind === 'Blossom' ? 0.25 : 0.14) * a.w
+    const pad = (a.kind === 'Tree' ? 0.39 : a.kind === 'Blossom' ? 0.25 : 0.14) * a.w
     return (
       f.water <= f.y &&
       f.road < 0.1 &&

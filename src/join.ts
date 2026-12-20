@@ -1,10 +1,11 @@
+import { ridge } from './roof'
 import { angle, type Item } from './world'
 import type { Batch } from './mesh'
 
 // Planes in the target building's local space. Positive distances lie outside.
 // A small inset leaves the wall finish over the cut, even at curved junctions.
 type Plane = [number, number, number, number]
-export function hull(a: Item, y: number, other: Item, base: number) {
+export function hull(a: Item, y: number, other: Item, base: number, canopy = false) {
   const planes: Plane[] = []
   const c = Math.cos(angle(a)),
     s = Math.sin(angle(a)),
@@ -20,19 +21,40 @@ export function hull(a: Item, y: number, other: Item, base: number) {
   for (let j = 0; j < n; j++) {
     const t = (j * Math.PI * 2) / n
     const radius = Math.hypot(Math.sin(t) * other.w, Math.cos(t) * other.d) * 0.5
-    side(t, radius * (tower ? 0.98 : 1) - 0.012)
+    side(t, (radius + (canopy ? other.eaves : 0)) * (tower ? 0.98 : 1) - 0.012)
   }
   // Keep adjoining walls intact beneath an elevated arcade.
   if (!tower && other.lift >= 1.8) planes.push([0, -1, 0, base - y - 0.05])
-  if (other.flat || tower) planes.push([0, 1, 0, y - base - other.h + 0.025])
+  if (canopy) planes.push([0, -1, 0, base + other.h - y - 0.045])
+  if (tower && canopy && !other.flat) {
+    // Conservative taper inside the tiled cone.
+    const p = other.pitch
+    for (let j = 0; j < 12; j++) {
+      const t = (j * Math.PI) / 6
+      const run =
+        (Math.hypot(Math.sin(t) * other.w, Math.cos(t) * other.d) * 0.5 + other.eaves) *
+        (0.935 - Math.max(0, other.curve) * 0.52)
+      side(t, ((other.h + p) * run) / p, run / p)
+    }
+  } else if (other.flat || tower) planes.push([0, 1, 0, y - base - other.h + 0.025])
   else {
-    const slope = other.pitch / (other.w * 0.5)
-    for (const sign of [-1, 1])
-      side(
-        (sign * Math.PI) / 2,
-        (other.h + other.pitch - 0.035 - Math.max(0, other.curve) * other.pitch * 0.25) / slope,
-        1 / slope,
-      )
+    const half = other.w / 2 + other.eaves,
+      peak = ridge(other)
+    const slope = (t: number, run: number, offset: number) => {
+      if (run < 0.001) return
+      const k = run / other.pitch
+      // Positive bow dips below its chord. Only remove fully buried material.
+      const drop = Math.max(0, other.curve) * other.pitch * 0.25
+      side(t, offset + (other.h + other.pitch - drop - 0.037) * k, k)
+    }
+    for (const sign of [-1, 1]) {
+      slope((sign * Math.PI) / 2, half - sign * peak, sign * peak)
+      if (other.profile === 'Hip') {
+        const end = other.d * 0.5 + other.eaves,
+          run = Math.min(half, end * 0.84)
+        slope(sign < 0 ? Math.PI : 0, run, end - run)
+      }
+    }
   }
   return planes
 }
@@ -50,7 +72,7 @@ export function trim(batch: Batch, planes: Plane[]) {
   }
   function cut(i: number, j: number, t: number) {
     const k = xyz.length / 3
-    batch.cuts.push(k, i)
+    batch.cuts.push(k, i, j, t)
     for (const attr of [xyz, norm, rgb])
       for (let d = 0; d < 3; d++) attr.push(attr[i * 3 + d] * (1 - t) + attr[j * 3 + d] * t)
     return k

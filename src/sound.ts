@@ -3,11 +3,12 @@ import { dist, type Point } from './world'
 import type { Stage } from './scene'
 import type { Settings } from './storage'
 import type { Kind } from './world'
-type Material = 'soil' | 'stone' | 'wood' | 'leaf' | 'water' | 'gravel'
+type Material = 'soil' | 'stone' | 'wood' | 'leaf' | 'water' | 'gravel' | 'tile'
 // Modes measured in Hz and decay in seconds. A short random excitation
 // followed by smaller impacts forms each sample, generated once per variant.
 function strike(ctx: AudioContext, material: Material) {
   const modes = {
+    tile: [394, 899, 1682, 2250],
     soil: [88, 145, 242],
     stone: [184, 472, 839, 1570],
     wood: [196, 478, 760, 1125],
@@ -234,7 +235,7 @@ export class Sound {
     node.connect(gain).connect(pan).connect(this.bus)
     node.start(c.currentTime + delay)
   }
-  play(kind?: Kind, drag = false) {
+  play(kind?: Kind | 'Tile', drag = false) {
     if (!this.ctx || this.options.mute || !this.options.build) return
     if (drag && this.ctx.currentTime - this.last < 0.209) return
     this.last = this.ctx.currentTime
@@ -244,17 +245,19 @@ export class Sound {
       return
     }
     const type: Material =
-      kind === 'Pond'
-        ? 'water'
-        : ['Tree', 'Blossom', 'Rose', 'Flowers', 'Erase'].includes(kind)
-          ? 'leaf'
-          : kind === 'Fence' || kind === 'Cottage'
-            ? 'wood'
-            : kind === 'Stone'
-              ? 'gravel'
-              : ['Wall', 'Rock', 'Tower'].includes(kind)
-                ? 'stone'
-                : 'soil'
+      kind === 'Tile'
+        ? 'tile'
+        : kind === 'Pond'
+          ? 'water'
+          : ['Tree', 'Blossom', 'Rose', 'Flowers', 'Erase'].includes(kind)
+            ? 'leaf'
+            : kind === 'Fence' || kind === 'Cottage'
+              ? 'wood'
+              : kind === 'Stone'
+                ? 'gravel'
+                : ['Wall', 'Rock', 'Tower'].includes(kind)
+                  ? 'stone'
+                  : 'soil'
     this.sample(type, gain)
     if (!drag && type === 'stone') this.sample('gravel', gain * 0.68, 0.064)
     if (!drag && kind === 'Cottage') this.sample('gravel', gain * 0.23, 0.151)

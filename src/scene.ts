@@ -11,7 +11,42 @@ import { boundary, brush, building, clamp, radius, type Item, type World } from 
 import { Lighting, time, range } from './light'
 import { V, dispose } from './mesh'
 type Entry = { key: string; obj: T.Object3D }
+// CPU arrays only. Three uploads them again when a revisited batch becomes
+// visible. Release GPU buffers on every removal, including cache admission.
+class BatchCache {
+  constructor(private limit: number) {}
+  private tiles = new Map<string, { obj: T.Object3D; size: number }>()
+  bytes = 0
+  take(key: string) {
+    const item = this.tiles.get(key)
+    if (!item) return
+    this.tiles.delete(key)
+    this.bytes -= item.size
+    return item.obj
+  }
+  store(key: string, obj: T.Object3D) {
+    let size = 0
+    obj.traverse((m) => {
+      if (m instanceof T.Mesh) {
+        const g: T.BufferGeometry = m.geometry
+        size += g.index?.array.byteLength ?? 0
+        size += g.userData.cuts?.byteLength ?? 0
+        for (const a of Object.values(g.attributes)) size += a.array.byteLength
+      }
+    })
+    this.take(key)
+    this.tiles.set(key, { obj, size })
+    this.bytes += size
+    while (this.bytes > this.limit * 1024 * 1024 || this.tiles.size > 180)
+      this.take(this.tiles.keys().next().value!)
+  }
+}
 export class Stage {
+  private cache = new BatchCache(48)
+  private settled = new BatchCache(48)
+  private lastWorld?: World
+  private committed = new Map<string, Item>()
+
   scene = new T.Scene()
   camera = new T.PerspectiveCamera(29, 1, 0.08, 170)
   lens = new Lens()
@@ -33,7 +68,7 @@ export class Stage {
     if (this.reduced) return
     this.life.burst(a)
     const obj = this.object(a)
-    if (obj) this.assembly.bind(obj)
+    if (obj && !this.assembly.tracks.has(obj)) this.assembly.bind(obj)
   }
   anim = (dt: number) => {
     void dt
@@ -68,16 +103,45 @@ export class Stage {
   after?: () => void
   sync(items = this.world.items, live?: Item) {
     const begin = performance.now()
+    const same = this.lastWorld === this.world && !!this.world
+    if (!same) for (const id of this.assembly.retiring.keys()) this.assembly.release(id)
+    const previous = this.committed
+    this.lastWorld = this.world
+    if (!live) this.committed = new Map(items.map((a) => [a.id, a]))
     const f = (this.field = new Field(items)),
       seen = new Set<string>()
+    f.worksite = live
     const put = (id: string, key: string, build: () => T.Object3D) => {
       seen.add(id)
       const old = this.objects.get(id)
       if (old?.key === key) return
-      const obj = build()
+      const tile = id.startsWith('tile:')
+      const obj =
+        (tile
+          ? this.cache?.take(id + ';' + key)
+          : !same
+            ? this.settled?.take(id + ';' + key)
+            : undefined) ?? build()
+      this.assembly.release(id)
       if (old) {
-        if (!this.reduced && !id.startsWith('tile:')) this.assembly.bind(obj, old.obj)
-        dispose(old.obj)
+        const outgoing = new Set<string>()
+        if (!this.reduced && !tile && same) {
+          this.assembly.bind(obj, old.obj)
+          const a = previous?.get(id),
+            b = this.committed?.get(id)
+          if (!live && a && b && a !== b && building(a)) {
+            if (a.chimney && !b.chimney) outgoing.add('chimney')
+            for (const [index, type] of Object.entries(b.bays)) {
+              if (type === 'Blank' && a.bays[+index] !== 'Blank') {
+                for (const prior of ['Window', 'Door', 'Lantern']) outgoing.add('bay' + index + prior)
+                outgoing.add('stair' + index)
+              }
+            }
+          }
+        } else this.assembly.tracks.delete(old.obj)
+        if (outgoing.size) this.assembly.remove(id, old.obj, outgoing)
+        else dispose(old.obj)
+        if (tile && !old.key.startsWith('live;')) this.cache?.store(id + ';' + old.key, old.obj)
       }
       obj.userData.id = id
       this.objects.set(id, { obj, key })
@@ -112,7 +176,9 @@ export class Stage {
                 .map((a) =>
                   brush(a)
                     ? f.keys.get(a)
-                    : [a.kind, a.x, a.z, a.w, a.d, a.angle, a.lift, JSON.stringify(a.bays)].join(':'),
+                    : [a.kind, a.x, a.z, a.w, a.d, a.angle, a.lift, a.passage, JSON.stringify(a.bays)].join(
+                        ':',
+                      ),
                 )
                 .join()
               const id = 'tile:' + u + ',' + v
@@ -124,19 +190,28 @@ export class Stage {
       if (building(a) || (brush(a) && !boundary(a)) || !f.visible(a)) continue
       const key =
         f.keys.get(a) +
+        ';' +
         (boundary(a)
           ? [...new Set(a.points.flatMap((p) => f.near(p.x, p.z, 2)))]
-          : f.near(a.x, a.z, radius(a))
-        )
-          .filter((v) => brush(v) || building(v))
-          .map((v) => f.keys.get(v))
-          .join()
+              .filter((v) => brush(v) || building(v))
+              .map((v) => f.keys.get(v))
+              .join()
+          : f.height(a))
       put(a.id, key, () => (boundary(a) ? fence(a, f) : vegetation(a, f)))
     }
-    for (const [id, { obj }] of this.objects)
+    for (const [id, { obj, key }] of this.objects)
       if (!seen.has(id) && !(live && id.startsWith('tile:'))) {
-        this.assembly.tracks.delete(obj)
-        dispose(obj)
+        const moving = this.assembly.tracks.delete(obj)
+        const removed = previous?.get(id)
+        if (same && !this.reduced && !live && removed && (building(removed) || boundary(removed)))
+          this.assembly.remove(id, obj)
+        else {
+          dispose(obj)
+          // Reuse only settled world objects. A draft must never become
+          // the backing array of a future edit or a history restoration.
+          if (!same && !live && !moving && removed && building(removed))
+            this.settled?.store(id + ';' + key, obj)
+        }
         this.objects.delete(id)
       }
     if (this.reduced && this.life) this.life.step(0)

@@ -1,3 +1,4 @@
+import { vault } from './arch'
 import { blossom } from './flower'
 import * as T from 'three'
 import { Batch, V, tone, color } from './mesh'
@@ -268,14 +269,80 @@ export function fence(a: Item, f: Field) {
     pts = samples(a, wall ? 0.64 : 1.22)
   const perches: T.Vector3[] = []
   let prev: T.Vector3 | undefined
-  for (const [index, p] of pts.entries()) {
+  // Detect the complete path crossing before laying the wall, including
+  // its far abutment. A low wall keeps a simple open gap.
+  const roads = pts.map((p) => f.at(p.x, p.z).road > 0.42)
+  const abutments = new Set<number>()
+  if (wall && a.h >= 2.15)
+    for (let i = 1; i < pts.length - 1; i++) {
+      if (!roads[i] || roads[i - 1]) continue
+      const start = i - 1
+      while (roads[i]) i++
+      if (i >= pts.length) break
+      const left = pts[start],
+        right = pts[i],
+        span = Math.hypot(left.x - right.x, left.z - right.z)
+      if (span < 1.04 || span > 6 || Math.abs(f.height(left) - f.height(right)) > 0.78) continue
+      const mid = { x: (left.x + right.x) / 2, z: (left.z + right.z) / 2 }
+      if (
+        f
+          .near(mid.x, mid.z, span)
+          .some((o) => ['Cottage', 'Tower'].includes(o.kind) && inside(o, mid, span / 2))
+      )
+        continue
+      const top = Math.max(f.height(left), f.height(right)) + a.h
+      b.place(mid.x, top, mid.z, -Math.atan2(right.z - left.z, right.x - left.x))
+      const rise = Math.min(0.85, span * 0.37, a.h - 0.19 - 1.38)
+      vault(b, 0, -0.2, span / 2 - 0.22, rise, 0.48 * a.thickness, '#c8b79a', 'portal' + i)
+      b.box(0, -0.069, 0, span, 0.174, 0.51 * a.thickness, '#b7aa94')
+      for (const sign of [-1, 1]) {
+        const n = Math.ceil((a.h + 0.9) / 0.29)
+        for (let j = 0; j < n; j++)
+          b.box(
+            (sign * span) / 2,
+            -0.14 - 0.29 * j,
+            0,
+            0.464,
+            0.283,
+            0.67 * a.thickness,
+            tone('#ccbda6', 0.85 + 0.1 * Math.cos(5 * j)),
+          )
+      }
+      abutments.add(start)
+      abutments.add(i)
+      b.place()
+    }
+  // End the last span just inside the masonry. Dropping both ends of
+  // a crossing span left a gap as wide as one sample at round towers.
+  const buried = (p: { x: number; z: number }) =>
+    f
+      .near(p.x, p.z, 0.25)
+      .some((o) => (o.kind === 'Cottage' || o.kind === 'Tower') && inside(o, p, wall ? -0.12 : 0.18))
+  const hidden = pts.map(buried)
+  const joint = (insidePoint: (typeof pts)[number], outsidePoint: (typeof pts)[number]) => {
+    let lo = insidePoint,
+      hi = outsidePoint
+    for (let i = 0; i < 7; i++) {
+      const mid = { x: (lo.x + hi.x) * 0.5, z: (lo.z + hi.z) * 0.5 }
+      if (buried(mid)) lo = mid
+      else hi = mid
+    }
+    return lo
+  }
+  for (const [index, point] of pts.entries()) {
+    let p = point
+    if (hidden[index]) {
+      if (wall && hidden[index - 1] === false) p = joint(point, pts[index - 1])
+      else if (wall && hidden[index + 1] === false) {
+        prev = undefined
+        p = joint(point, pts[index + 1])
+      } else {
+        prev = undefined
+        continue
+      }
+    }
     const sample = f.at(p.x, p.z)
-    if (
-      f.onSteps(p, 0.36) ||
-      sample.road > 0.55 ||
-      sample.water > sample.y ||
-      f.near(p.x, p.z, 0.25).some((v) => (v.kind === 'Tower' || v.kind === 'Cottage') && inside(v, p, 0.28))
-    ) {
+    if (f.onSteps(p, 0.36) || roads[index] || sample.water > sample.y) {
       prev = undefined
       continue
     }
@@ -295,24 +362,60 @@ export function fence(a: Item, f: Field) {
       )
       b.box(v.x, v.y + a.h * 1.047, v.z, 0.16 * a.thickness, 0.062, 0.16 * a.thickness, '#c59255')
     }
+    if (abutments.has(index)) b.box(v.x, v.y + a.h - 0.035, v.z, 0.55, 0.12, 0.73 * a.thickness, '#cdbfa5')
     if (prev) {
       if (wall) {
         const d = v.clone().sub(prev),
           mid = v.clone().lerp(prev, 0.5)
         const n = Math.ceil(a.h / 0.29)
+        // A stepped toe retains ground on the low side of a bank.
+        const low = Math.min(
+          f.height({ x: mid.x + 0.32, z: mid.z }),
+          f.height({ x: mid.x - 0.32, z: mid.z }),
+          f.height({ x: mid.x, z: mid.z + 0.32 }),
+          f.height({ x: mid.x, z: mid.z - 0.32 }),
+        )
+        if (low < mid.y - 0.09)
+          b.box(
+            mid.x,
+            (low + mid.y) * 0.5 - 0.03,
+            mid.z,
+            d.length() + 0.08,
+            mid.y - low + 0.28,
+            0.58 * a.thickness,
+            '#9f937f',
+            0,
+            0,
+            -Math.atan2(d.z, d.x),
+          )
         perches.push(new V(mid.x, mid.y + a.h * (1 - 0.17 / n) + 0.158, mid.z))
+        const turn = -Math.atan2(d.z, d.x),
+          slope = Math.atan2(d.y, Math.hypot(d.x, d.z))
+        b.box(
+          mid.x,
+          mid.y + a.h * 0.49 - 0.06,
+          mid.z,
+          d.length() + 0.04,
+          a.h - 0.01,
+          0.35 * a.thickness,
+          '#928576',
+          slope,
+          0,
+          turn,
+        )
+        const variation = random(a.seed + index * 801)
         for (let j = 0; j < n; j++)
           b.box(
             mid.x,
             mid.y + ((j + 0.33) * a.h) / n,
             mid.z,
-            d.length() + 0.06,
-            a.h / n + 0.05,
-            (j === n - 1 ? 0.52 : 0.43) * a.thickness,
-            tone('#b3a58d', 0.87 + (j % 3) * 0.1),
-            Math.atan2(d.y, Math.hypot(d.x, d.z)),
+            d.length() + 0.013,
+            a.h / n - 0.009,
+            (j === n - 1 ? 0.57 : 0.44 + variation() * 0.04) * a.thickness,
+            tone('#b3a58d', 0.84 + variation() * 0.27),
+            slope,
             0,
-            -Math.atan2(d.z, d.x),
+            turn,
           )
       } else
         for (const t of [0.34, 0.8]) {
@@ -326,7 +429,7 @@ export function fence(a: Item, f: Field) {
           )
         }
     }
-    prev = v
+    prev = hidden[index] && hidden[index - 1] === false ? undefined : v
   }
   const mesh = b.mesh(solid)
   mesh.userData.perches = perches

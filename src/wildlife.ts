@@ -133,6 +133,7 @@ export class Wildlife {
       }
       p.y = f.at(p.x, p.z).water + 0.011 * Math.sin(t * 2.9 + i)
       g.rotation.z = 0.034 * Math.sin(t * 3.7 + 2 * i)
+      head.position.y = 0.208 + 0.016 * Math.sin(t * 4.8 + i) * duck.speed * 3
       head.rotation.y = 0.52 * Math.sin(t * 1.08 + 2 * i)
       head.rotation.x = 0.16 * Math.cos(t * 1.43 + i) + 0.52 * Math.max(0, Math.sin(t * 0.57 + i * 2)) ** 9
       wake.set(p.x, p.z, g.rotation.y, 0.19 + duck.speed * 2.8)
@@ -140,9 +141,11 @@ export class Wildlife {
     this.flies.forEach(({ g, wings, anchor }, i) => {
       if (!g.visible) return
       const u = t * (1.07 + 0.145 * i) + i * 3.1,
-        move = smooth(0.6 + Math.sin(u * 0.76))
-      const x = anchor.x + 0.38 * Math.sin(u * 1.63) * move,
-        z = anchor.z + 0.35 * Math.cos(u * 1.27) * move
+        move = smooth(
+          0.52 + Math.sin(u * 0.76 + 0.71 * Math.sin(t * 0.23 + i)) + 0.36 * Math.cos(t * 0.44 + i),
+        )
+      const x = anchor.x + 0.38 * Math.sin(u * 1.63 + 0.83 * Math.cos(t * 0.93)) * move,
+        z = anchor.z + 0.35 * Math.cos(u * 1.27 + 0.59 * Math.sin(t * 0.74)) * move
       const sample = f.at(x, z)
       g.position.set(x, sample.y + 0.29 + move * (0.39 + 0.26 * Math.sin(u * 2.9)), z)
       g.rotation.set(-0.23, u + 0.46 * Math.sin(u * 2.1), 0.23 * Math.sin(u * 3))
@@ -153,7 +156,7 @@ export class Wildlife {
         (w, k) => (w.rotation.z = (k ? 1 : -1) * (0.74 + (0.18 + 0.52 * move) * Math.sin(33 * u))),
       )
     })
-    const { g, ears } = this.rabbit
+    const { g, ears, paws } = this.rabbit
     if (!g.visible) return
     this.rest -= dt
     if (this.rest <= 0) {
@@ -187,6 +190,9 @@ export class Wildlife {
     const angle = Math.atan2(this.end.x - this.start.x, this.end.z - this.start.z) - g.rotation.y
     g.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-dt * 15))
     g.rotation.x = -jump * Math.cos(this.hop * Math.PI) + 0.025 * Math.sin(t * 3)
+    paws.forEach(
+      (paw, i) => (paw.rotation.x = jump * (i % 2 ? -0.48 - 0.56 * this.hop : 1.48 - 1.83 * this.hop)),
+    )
     ears.forEach((e, i) => {
       e.rotation.z = (i ? 1 : -1) * (-0.25 - 0.39 * Math.max(0, Math.sin(t * 2.1 + i)) ** 18)
       e.rotation.x = -jump * 0.67

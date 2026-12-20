@@ -1,3 +1,4 @@
+import { bays, floors, address } from './design'
 import { periods } from './daylight'
 import { gripHTML, type Grip } from './grips'
 import { Editor } from './editor'
@@ -26,9 +27,19 @@ const range = (k: string, label: string, v: number, min = 0, max = 1, step = 0.0
   `<label>${label}<input type="range" aria-label="${label}" data-prop="${k}" value="${v}" min="${min}" max="${max}" step="${step}"></label>`
 const select = (k: string, label: string, v: string, choices: string[]) =>
   `<label>${label}<select aria-label="${label}" data-prop="${k}">${choices.map((c) => `<option ${v === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>`
-function inspector(a: Item, detail: boolean) {
+function inspector(a: Item, detail: boolean, e: Editor) {
   let html = `<header><h2>${a.kind}</h2>${btn('details', 'Details', 'settings', `aria-pressed="${detail}"`)}${btn('copy', 'Duplicate', 'copy')}${btn('delete', 'Delete', 'delete')}${btn('close', 'Deselect', 'close')}</header>`
-  if (!detail && (building(a) || boundary(a))) return html
+  if (!detail && (building(a) || boundary(a))) {
+    if (building(a))
+      html +=
+        '<div class="zones">' +
+        ['Shape', 'Roof', 'Base']
+          .map((r) => btn(r, r + ' controls', undefined, `aria-pressed="${e.region === r}"`, r))
+          .join('') +
+        (a.kind === 'Cottage' ? btn('extend', 'Extend', undefined, '', '+ Wing') : '') +
+        '</div>'
+    return html
+  }
   if (building(a)) {
     const tower = a.kind === 'Tower'
     html +=
@@ -39,8 +50,8 @@ function inspector(a: Item, detail: boolean) {
       range('lift', 'Elevation', a.lift, 0, 4)
     html +=
       select('finish', 'Surface', a.finish, ['Timber', 'Lime', 'Masonry']) +
-      select('profile', 'Roof', a.flat ? 'Parapet' : tower ? 'Spire' : 'Gable', [
-        tower ? 'Spire' : 'Gable',
+      select('profile', 'Roof', a.flat ? 'Parapet' : tower ? 'Spire' : (a.profile ?? 'Gable'), [
+        ...(tower ? ['Spire'] : ['Gable', 'Hip', 'Offset', 'Lean-to']),
         'Parapet',
       ])
     if (!a.flat)
@@ -48,16 +59,15 @@ function inspector(a: Item, detail: boolean) {
         range('pitch', 'Roof rise', a.pitch, 0.45, 5) +
         range('eaves', 'Overhang', a.eaves, 0.08, 0.8) +
         range('curve', 'Bow', a.curve, -0.32, 0.5, 0.01)
-    if (!tower) html += toggle('chimney', 'Chimney', a.chimney)
+    if (!tower) html += toggle('chimney', 'Chimney', a.chimney) + toggle('passage', 'Archway', !!a.passage)
     html += `<label>Colours <span class="swatches">${(['wall', 'roof', 'shutters'] as const).map((k) => `<input type="color" title="${k}" aria-label="${k}" data-prop="${k}" value="${a[k]}">`).join('')}</span></label>`
     html += '<details><summary>Openings</summary>'
-    const levels = Math.max(1, Math.floor(a.h / 1.8))
+    const levels = floors(a)
     for (let i = 0; i < 4; i++) {
-      let n = tower ? 1 : Math.max(1, Math.floor((i % 2 ? a.d : a.w) / 1.35))
-      if (!i && n === 2 && a.w >= 3.51) n = 3
+      const n = bays(a, i)
       for (let j = 0; j < levels; j++)
         for (let k = 0; k < n; k++) {
-          const id = tower ? i * 10 + j : i * 100 + k * 10 + j
+          const id = address(a, i, k, j)
           html += select(
             'bay' + id,
             ['Front', 'Right', 'Back', 'Left'][i] + ' ' + (j + 1) + '.' + (k + 1),
@@ -107,7 +117,7 @@ function panel(e: Editor) {
       range('build', 'Construction', o.build) +
       range('timer', 'Timer', o.timer)
   if (p === 'Controls')
-    html = `<dl><dt>Orbit</dt><dd>Drag open land or right drag</dd><dt>Pan</dt><dd>Shift + drag, middle drag or two fingers</dd><dt>Zoom</dt><dd>Scroll or pinch</dd><dt>Move</dt><dd>Drag an object or path point</dd><dt>Build</dt><dd>Choose a tool, click to place or drag to paint</dd><dt>Shape</dt><dd>Drag the handles. Double-click a wall or roof to change its details.</dd><dt>Cancel</dt><dd>Esc or right click</dd><dt>Rotate</dt><dd>R or select and slide</dd><dt>History</dt><dd>⌘ / Ctrl + Z, Shift to redo</dd></dl>
+    html = `<dl><dt>Orbit</dt><dd>Drag open land or right drag</dd><dt>Pan</dt><dd>Shift + drag, middle drag or two fingers</dd><dt>Zoom</dt><dd>Scroll or pinch</dd><dt>Move</dt><dd>Drag an object or path point</dd><dt>Build</dt><dd>Click to place or drag out a footprint. Use + Wing to extend a cottage.</dd><dt>Shape</dt><dd>Select a wall, roof or base. Drag handles or use arrow keys. Double-click a bay or roof for details.</dd><dt>Cancel</dt><dd>Esc or right click</dd><dt>Rotate</dt><dd>R or select and slide</dd><dt>History</dt><dd>⌘ / Ctrl + Z, Shift to redo</dd></dl>
  <div class="row">${btn('out', 'Zoom out', 'minus')}${btn('home', 'Reset view')}${btn('in', 'Zoom in', 'plus')}</div>`
   if (p === 'Session')
     html =
@@ -135,7 +145,7 @@ function tools(e: Editor) {
  <div class="bottom left surface history">${btn('undo', 'Undo', 'undo', h.past.length ? '' : 'disabled')}${btn('redo', 'Redo', 'redo', h.future.length ? '' : 'disabled')}</div>
  <div class="bottom right surface">${btn('Controls', 'Controls', 'help')}</div>
  <div class="dock surface">${btn('close', 'Select', 'pointer', `aria-pressed="${!a}"`)}<i></i>${groups.map((ks, i) => btn('tool' + ks[0], ks[0], undefined, `aria-pressed="${!!a && ks.includes(a)}"`, `<span class="art" style="background-position:${((i % 4) * 100) / 3}% ${i < 4 ? 0 : 100}%"></span>`)).join('')}</div>
- ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${!e.detail ? gripHTML(e.item) : ''}<aside class="surface inspect ${!e.detail && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail)}</aside>` : ''}`
+ ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${!e.detail ? gripHTML(e.item, e.region) : ''}<aside class="surface inspect ${!e.detail && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail, e)}</aside>` : ''}`
 }
 function focus(e: Editor) {
   const c = e.options.clock
@@ -167,6 +177,13 @@ export function ui(e: Editor) {
       b.scrollTop = scroll
     }
   }
+  main.onkeydown = (ev) => {
+    const key = (ev.target as HTMLElement).dataset.grip
+    if (key && ev.key.startsWith('Arrow')) {
+      ev.preventDefault()
+      e.adjust(key as Grip, ev.key === 'ArrowUp' || ev.key === 'ArrowRight' ? 1 : -1)
+    }
+  }
   main.onpointerdown = (ev) => {
     const node = (ev.target as HTMLElement).closest<HTMLElement>('[data-grip]')
     if (node) e.handle(ev, node.dataset.grip as Grip)
@@ -181,6 +198,16 @@ export function ui(e: Editor) {
     if (t) t.textContent = display(o.clock)
   }
   const actions: Record<string, () => void> = {
+    Shape: () => {
+      e.region = 'Shape'
+    },
+    Roof: () => {
+      e.region = 'Roof'
+    },
+    Base: () => {
+      e.region = 'Base'
+    },
+    extend: () => e.extend(),
     focus: () => e.focus(),
     repeat: () => {
       e.repeat = !e.repeat
@@ -292,6 +319,7 @@ export function ui(e: Editor) {
     ) {
       const a = { ...e.item, [k]: +input.value }
       if (a.kind === 'Tower') a.d = a.w
+      if (k === 'lift' && a.lift < 1.8) a.passage = false
       e.show(a)
     }
   }
@@ -330,7 +358,14 @@ export function ui(e: Editor) {
         if (v === 'Auto') delete bays[k.slice(3)]
         else bays[k.slice(3)] = v as 'Window'
         e.edit({ bays })
-      } else if (k === 'profile') e.edit({ flat: v === 'Parapet', h: Math.max(1.9, e.item.h) })
+      } else if (k === 'passage') e.edit({ passage: c, lift: c ? Math.max(2.55, e.item.lift) : 0 })
+      else if (k === 'lift') e.edit({ lift: n, passage: !!e.item.passage && n >= 1.8 })
+      else if (k === 'profile')
+        e.edit({
+          profile: v === 'Parapet' || v === 'Spire' ? e.item.profile : (v as Item['profile']),
+          flat: v === 'Parapet',
+          h: Math.max(1.9, e.item.h),
+        })
       else if (k === 'w' && e.item.kind === 'Tower') e.edit({ w: n, d: n })
       else e.edit({ [k]: input.type === 'range' ? n : input.type === 'checkbox' ? c : v })
     }

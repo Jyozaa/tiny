@@ -5,26 +5,57 @@ import { random, type Item } from './world'
 export function profile(a: Item, t: number) {
   return a.h + a.pitch * (1 - t - a.curve * t * (1 - t))
 }
+export function ridge(a: Item) {
+  return (a.w * 0.5 + a.eaves) * (a.profile === 'Lean-to' ? -1 : a.profile === 'Offset' ? -0.31 : 0)
+}
+export function topAt(a: Item, x: number, z: number) {
+  if (a.flat) return a.h
+  const rx = a.w * 0.5 + a.eaves,
+    rz = a.d * 0.5 + a.eaves,
+    peak = ridge(a)
+  const side = (x - peak) / Math.max(0.00001, x < peak ? rx + peak : rx - peak)
+  const hip = Math.min(rx, rz * 0.84)
+  return profile(
+    a,
+    a.kind === 'Tower'
+      ? Math.hypot(x / rx, z / rz)
+      : Math.max(Math.abs(side), a.profile === 'Hip' ? 1 - (rz - Math.abs(z)) / hip : 0),
+  )
+}
+
 export function pitched(a: Item, b: Batch) {
   const run = a.w / 2 + a.eaves,
     length = a.d + 2 * a.eaves
-  const rows = Math.max(4, Math.round(Math.hypot(run, a.pitch) / 0.32))
+  const peak = ridge(a)
+  if (a.profile === 'Hip') return hipRoof(a, b)
   const cols = Math.max(3, Math.round(length / 0.38)),
     step = length / cols
   for (const sign of [-1, 1]) {
+    const reach = run - sign * peak
+    if (reach < 0.001) continue
+    const rows = Math.max(4, Math.round(Math.hypot(reach, a.pitch) / 0.32))
     for (let i = 0; i < rows; i++) {
       const t = i / rows,
         u = (i + 1) / rows
-      const point = (s: number, z: number, dy = 0) => new V(sign * s * run, profile(a, s) + dy, z)
+      const point = (s: number, z: number, dy = 0) => new V(peak + sign * s * reach, profile(a, s) + dy, z)
       const y0 = profile(a, t),
         y1 = profile(a, u),
-        rot = sign * Math.atan2(y1 - y0, run / rows)
-      const len = Math.hypot(y0 - y1, run / rows)
+        rot = sign * Math.atan2(y1 - y0, reach / rows)
+      const len = Math.hypot(y0 - y1, reach / rows)
       b.part('bed' + sign + ':' + i, 'timber', 0.08)
-      b.box(sign * run * (u + t) * 0.5, (y0 + y1) * 0.5, 0, len + 0.026, 0.123, length, '#62483b', rot)
+      b.box(
+        peak + sign * reach * (u + t) * 0.5,
+        (y0 + y1) * 0.5,
+        0,
+        len + 0.026,
+        0.123,
+        length,
+        '#62483b',
+        rot,
+      )
       for (const edge of [-1, 1])
         b.box(
-          sign * run * (u + t) * 0.5,
+          peak + sign * reach * (u + t) * 0.5,
           (y0 + y1) * 0.5 + 0.04,
           edge * length * 0.5,
           len + 0.047,
@@ -88,12 +119,72 @@ export function pitched(a: Item, b: Batch) {
     const z = i * step - length / 2
     b.part('cap' + i, 'tile', 0.28 + i * 0.006)
     b.beam(
-      new V(0, a.h + a.pitch + 0.092, z - 0.018),
-      new V(0, a.h + a.pitch + 0.092, z + step + 0.018),
+      new V(peak, a.h + a.pitch + 0.092, z - 0.018),
+      new V(peak, a.h + a.pitch + 0.092, z + step + 0.018),
       0.327,
       0.327,
       tone(a.roof, 1.12 + 0.087 * Math.sin(i * 73)),
       10,
     )
   }
+}
+
+// Four slopes share the same parameter along their hips. Join course beds
+// continuously, then lay staggered tapered slates and cap each arris.
+function hipRoof(a: Item, b: Batch) {
+  const x = a.w / 2 + a.eaves,
+    z = a.d / 2 + a.eaves,
+    hip = Math.min(x, z * 0.84),
+    ridge = z - hip
+  const corners = [
+    [-x, z],
+    [x, z],
+    [x, -z],
+    [-x, -z],
+  ]
+  const rows = Math.ceil(Math.hypot(Math.max(x, hip), a.pitch) / 0.31)
+  for (let side = 0; side < 4; side++) {
+    const [x0, z0] = corners[side],
+      [x1, z1] = corners[(side + 1) % 4]
+    const point = (t: number, u: number, h = 0) => {
+      const X = x0 + (x1 - x0) * u,
+        Z = z0 + (z1 - z0) * u
+      return new V(t * X, profile(a, t) + h, Z * (t + ((1 - t) * ridge) / z))
+    }
+    const rng = random(a.seed + side * 757)
+    for (let j = 0; j < rows; j++) {
+      const t = j / rows,
+        v = (j + 1) / rows
+      b.part('hipBed' + side + ':' + j, 'timber', 0.07)
+      const tip = j === 0 && side % 2 === 0
+      if (tip) b.face(point(t, 0), point(v, 1), point(v, 0), '#543628')
+      else b.face(point(t, 0), point(t, 1), point(v, 1), '#543628', point(v, 0))
+      const n = Math.max(1, Math.round(point(v, 0).distanceTo(point(v, 1)) / 0.4))
+      for (let k = 0; k < n; k++) {
+        const u = (k + 0.007) / n,
+          r = (k + 0.993) / n,
+          h = 0.092 + 0.023 * rng()
+        const col = tone(a.roof, 0.8 + 0.35 * rng())
+        b.part('hipTile' + side + ':' + j + ':' + k, 'tile', 0.1 + 0.14 * (1 - v))
+        const c = point(v, r, h),
+          d = point(v, u, h)
+        if (tip) b.face(point(t, u, 0.068), c, d, col)
+        else b.face(point(t, u, 0.068), point(t, r, 0.068), c, col, d)
+        b.face(c, d, point(v, u, -0.026), tone(col, 0.53), point(v, r, -0.026))
+      }
+      b.part('hipCap' + side + ':' + j, 'tile', 0.18)
+      b.beam(point(t, 0, 0.09), point(v, 0, 0.09), 0.202, 0.201, tone(a.roof, 1.08), 8)
+    }
+    b.part('eave' + side, 'timber', 0.07)
+    b.beam(point(1, 0, -0.05), point(1, 1, -0.05), 0.17, 0.15, '#795038')
+  }
+  b.part('ridge', 'tile', 0.24)
+  b.beam(
+    new V(0, a.h + a.pitch + 0.08, -ridge),
+    new V(0, a.h + a.pitch + 0.08, ridge),
+    0.29,
+    0.29,
+    tone(a.roof, 1.18),
+    10,
+  )
 }

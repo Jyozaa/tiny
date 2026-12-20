@@ -511,3 +511,32 @@ body[data-grabbing] .grip {
     bottom: calc(var(--tool) * 1.26 + 68px);
   }
 }
+.zones {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 3px 0 4px;
+}
+.zones button {
+  min-height: 29px;
+  padding: 4px 10px;
+  font-size: 13px;
+  flex: 1;
+  white-space: nowrap;
+}
+.zones .hover {
+  box-shadow: inset 0 0 0 2px #87a28b;
+}
+.zones button:last-child[data-do='extend'] {
+  border-left: 1px solid #e2d8bd;
+  border-radius: 0 12px 12px 0;
+}
+@media (max-width: 600px) {
+  .grip {
+    width: 36px;
+    height: 36px;
+  }
+  .zones button {
+    padding: 4px 7px;
+  }
+}
