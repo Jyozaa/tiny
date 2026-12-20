@@ -2,7 +2,7 @@
 
 A free-form medieval diorama editor with a cinematic Pomodoro mode. Start at a pond-side cottage with room to build. Choose **Worlds → New meadow** for open land or **New village** for a connected manor. The game runs locally in a WebGL 2 browser. It needs no account, server-side data, keys or external asset requests.
 
-![Briar Glen construction view](docs/environment/after/midday.jpg)
+![Briar Glen construction view](docs/construction/after/meadow.jpg)
 
 ## Run locally
 
@@ -29,8 +29,10 @@ The self-contained production site is generated in `dist/`. Serve its contents a
 | Action | Controls |
 | --- | --- |
 | Inspect or move | Choose the pointer. Click a structure or landscape object to inspect it. Drag it across the land. |
-| Place | Choose the cottage or tower, move the building into place, then click or tap. Turn on **Repeat** to keep placing. Overlap wings to connect them. |
-| Shape a building | Drag the handles around a selected structure. The sides control width and height. The lower handles control depth, elevation and rotation. Drag above the roof to change rise, bow and overhang. A tower uses diameter. Double-click the roof to toggle a parapet. Use **Details** for finishes and colours. R rotates by 15 degrees. |
+| Place | Choose a cottage or tower. Click for a preset or drag between opposite corners to draw a live footprint. Use **Repeat** for a row of buildings. Select a cottage and choose **+ Wing** to attach a lower roof on the side facing the pointer. |
+| Shape a building | Click a wall, roof or foundation, or choose **Shape**, **Roof** or **Base**. Drag a handle or focus it with Tab and use the arrows. Shape moves individual sides, height and rotation. Towers use diameter. Roof controls rise, bow and overhang. Base controls elevation and rotation. R turns by 15 degrees. |
+| Change the roof | Double-click the roof to toggle a parapet. **Details → Roof** offers gable, hip, offset and lean-to profiles for cottages. Details also controls surface and colours. |
+| Make a passage | Choose **Details → Archway** on a cottage to lift it onto an open vault. For a boundary gate, draw a path across a stone wall at least 2.15 units high. Low walls leave an open gap. |
 | Dress the facade | Double-click a bay to cycle its details or use **Details → Openings**. Each label identifies the side, storey and bay from the ground up. Choose a window, door at ground level, lantern, blank or automatic treatment. Obscured bays are suppressed. |
 | Landscape | Drag with the hill tool to raise, lower or level. Use the water tool to carve a pond. Repeat strokes to build up a hill. |
 | Plant | The tree tool offers green and flowering trees, rose bushes, wildflowers, rocks and a clearing brush. Drag to paint or erase vegetation. |
@@ -42,7 +44,7 @@ The self-contained production site is generated in `dist/`. Serve its contents a
 | Change light and sound | The sun button opens seven presets, a continuous Time slider and the Day cycle switch. Choosing a preset or dragging Time stops the cycle. Speaker controls master, ambience, construction, timer and mute. Audio starts with a pointer gesture. |
 | Manage worlds | Click the world name to rename, create, switch, delete, export or import JSON. This menu also has graphics quality and camera reset. The last world cannot be deleted. |
 
-Worlds autosave in IndexedDB. The current selection of world, audio, graphics and timer preferences use local storage. Export a JSON backup before clearing browser data, changing origins or moving devices. Import validates version 1 and creates a new world. Older files receive a default roof bow of 0.14 and boundary thickness of 1. Incognito mode and storage restrictions can affect retention.
+Worlds autosave in IndexedDB. The current selection of world, audio, graphics and timer preferences use local storage. Export a JSON backup before clearing browser data, changing origins or moving devices. Import validates version 1 and creates a new world. The new roof profile and passage fields are optional. Older elevated cottages keep their stairs. Older files receive a default roof bow of 0.14 and boundary thickness of 1. Incognito mode and storage restrictions can affect retention.
 
 ## Light and atmosphere
 
@@ -52,13 +54,13 @@ Warm sunlight, blue sky fill and reflected ground light change together. Masonry
 
 ## Wildlife
 
-Zoom in beside the pasture to follow the flock. Sheep graze, walk, look around and settle down to sleep. Leave a stretch of open water for mallards, plant flowers for butterflies and keep some undisturbed cover on the outskirts for a rabbit. Swallows look for clear landing spots on fence posts and stone walls. The landscape determines which animals appear. Their poses and locations reset when you reload a world.
+Zoom in beside the pasture to follow the flock. Sheep graze, walk, look around and settle down to sleep. Leave a stretch of open water for mallards, plant flowers for butterflies and keep some undisturbed cover on the outskirts for a rabbit. Swallows look for clear landing spots on fence posts, stone walls and roof ridges. The landscape determines which animals appear. Their poses and locations reset when you reload a world.
 
 ![Mallards on the pond](docs/environment/detail/duck.jpg)
 
 ## Focus
 
-**Focus** hides the tools and starts the camera. Press play to start the timer. Default intervals are 25 minutes of work, 5 minutes of rest and a 15-minute break every four completed focus intervals.
+**Focus** hides the tools and starts the camera. The first moving view favours the last structure you edited. Press play to start the timer. Default intervals are 25 minutes of work, 5 minutes of rest and a 15-minute break every four completed focus intervals.
 
 - Session settings change durations, interval count, automatic starts, completion chime and low power. Changing the current phase duration resets that phase.
 - Pause, resume, reset or skip. Skipping work gives no completion credit. Automatic progression is off by default.
@@ -76,10 +78,10 @@ The TypeScript app uses Vite, Three.js and a small DOM interface. It has no comp
 | Module in `src/` | Responsibility |
 | --- | --- |
 | world, storage | Zod schema, stable identities, seeded details, starting scenes, immutable item history and IndexedDB |
-| editor, grips, ui, icons | Pointer capture, terrain ray intersection, projected handles, transient world edits, committed edits and accessible HTML controls |
+| editor, grips, spatial, ui, icons | Pointer capture, terrain ray intersection, projected handles, transient world edits, committed edits and accessible HTML controls |
 | field | Spatial bins, sampled Catmull-Rom curves, heights, path coverage, shorelines, building foundations and reserved stair approaches |
-| architecture, roof, join, mesh | Facade bays, masonry courses, beams, overlapping tile courses, curved sections and convex volume cuts assembled into indexed vertex-colour batches |
-| garden, trees, flower, shape | Terrain tiles, boundaries, seeded branching, leaf sprays, wildflowers and swept cross sections |
+| design, architecture, arch, roof, join, mesh | Footprints, wings, facade bays, vaults, masonry courses, beams, overlapping tile courses, curved sections and convex volume cuts assembled into indexed vertex-colour batches |
+| garden, trees, flower, shape | Terrain tiles, boundaries, rounded crowns, seeded branching, wildflowers and swept cross sections |
 | weather, light, reflection | Shared wind and wakes, material shaders and a mirrored pond camera |
 | daylight, atmosphere | Linear-light interpolation, sky dome, hemisphere fill, sun shadows and four local lights |
 | lens | Combined screen-space contact shading, depth of field, bloom and final tone mapping |
@@ -88,7 +90,7 @@ The TypeScript app uses Vite, Three.js and a small DOM interface. It has no comp
 | fauna, wildlife, flight | Swallow, mallard, rabbit and butterfly models, movement, habitat and perching |
 | director, clock, sound | Camera path scoring and holds, timestamp reconciliation and synthesized Web Audio |
 
-The renderer caches objects and land tiles using their inputs. Entrances are generated before foliage and fences. Local edits replace affected batches, while drawn boundaries query nearby bins along their routes. The graphics presets cap pixel ratio. Far land has less geometry, hidden tabs suspend drawing and low power limits focus rendering to approximately 30 FPS on a 60 Hz display.
+The renderer caches objects and land tiles using their inputs. On removal it releases GPU buffers. Two bounded caches keep CPU arrays for recently used terrain and settled buildings. Cut vertices follow their original edges during assembly and disassembly. Entrances are generated before foliage and fences. Local edits replace affected batches, while drawn boundaries query nearby bins along their routes. The graphics presets cap pixel ratio. Far land has less geometry, hidden tabs suspend drawing and low power limits focus rendering to approximately 30 FPS on a 60 Hz display.
 
 ## Verification
 
@@ -101,12 +103,14 @@ npm run build
 npm run e2e
 node scripts/benchmark.mjs
 node scripts/benchmark.mjs --workloads
+node scripts/benchmark.mjs --scenes
+node scripts/resources.mjs
 node scripts/endurance.mjs
 ```
 
 The browser suite starts a preview of the existing build on port 4318. Hardware-accelerated WebGL 2 is recommended. The benchmark launches a separate local preview and measures the editor, night, Focus and Low power in Chromium. The workloads option adds continuous editing, world switching, a 30-building fixture and stationary Focus. The endurance script runs a real 25-minute Pomodoro. Keep the computer awake.
 
-See the [environmental review, comparisons, recordings and measurements](docs/environment.md), [lighting study](docs/lighting.md), [earlier verification](docs/verification.md), [asset origins and licences](docs/assets.md), [research](docs/research.md) and [iteration checklist](docs/iteration.md).
+See the [construction review, seven playable worlds and gameplay recording](docs/architecture.md), [environmental review, comparisons, recordings and measurements](docs/environment.md), [lighting study](docs/lighting.md), [earlier verification](docs/verification.md), [asset origins and licences](docs/assets.md), [research](docs/research.md) and [iteration checklist](docs/iteration.md).
 
 ## Limits
 
