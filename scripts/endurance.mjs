@@ -1,9 +1,10 @@
-/* global WebGL2RenderingContext, window, document, performance, console */
+/* global WebGL2RenderingContext, window, document, performance, console, process, MutationObserver */
 // A real wall-clock session in the production build. No clock acceleration,
 // frame overrides or forced garbage collections. Run after npm run build.
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 
+const total = process.argv.includes('--hour') ? 60 : 25
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu'] })
 try {
@@ -16,9 +17,19 @@ try {
   })
   await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype
-    let screen = true,
+    let draws = 0,
+      tri = 0,
+      screen = true,
       last = 0
-    const stats = (window.stats = { buffers: 0, textures: 0, lost: 0, frames: [] })
+    const stats = (window.stats = {
+      buffers: 0,
+      textures: 0,
+      lost: 0,
+      frames: [],
+      draws: [],
+      tri: [],
+      visibility: [],
+    })
     window.addEventListener('webglcontextlost', () => stats.lost++, true)
     function intercept(name, observe) {
       const fn = gl[name]
@@ -34,10 +45,27 @@ try {
     intercept('bindFramebuffer', (target, buffer) => {
       if (target !== gl.READ_FRAMEBUFFER) screen = !buffer
     })
+    document.addEventListener('visibilitychange', () =>
+      stats.visibility.push([Date.now(), document.visibilityState]),
+    )
+    for (const key of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'])
+      intercept(key, (...args) => {
+        draws++
+        if (args[0] === gl.TRIANGLES)
+          tri +=
+            ((key.includes('Elements') ? args[1] : args[2]) *
+              (key.includes('Instanced') ? args.at(-1) : 1)) /
+            3
+      })
     intercept('clear', (mask) => {
       if (!screen || !(mask & gl.COLOR_BUFFER_BIT)) return
       const now = performance.now()
       if (last) stats.frames.push(now - last)
+      if (last) {
+        stats.draws.push(draws)
+        stats.tri.push(tri)
+      }
+      draws = tri = 0
       last = now
     })
   })
@@ -47,18 +75,40 @@ try {
   await page.getByLabel('Day cycle').check()
   await click('Close')
   await click('Focus')
+  if (total === 60) {
+    await click('Session')
+    await page.getByLabel('Focus (min)').fill('60')
+    await page.keyboard.press('Tab')
+    await click('Close')
+  }
+  await page.evaluate(() => {
+    window.stats.start = 0
+    document.addEventListener('click', () => (window.stats.start = Date.now()), {
+      once: true,
+      capture: true,
+    })
+    new MutationObserver(() => {
+      if (!window.stats.elapsed && document.querySelector('.clock small')?.textContent.includes('Short'))
+        window.stats.elapsed = Date.now() - window.stats.start
+    }).observe(document.body, { childList: true, subtree: true, characterData: true })
+  })
   await click('Start')
   const start = Date.now()
   console.log(new Date(start).toISOString(), await page.locator('time').textContent())
   const all = []
   let firstSample, lastSample
-  for (let minute = 0; minute <= 25; minute++) {
+  for (let minute = 0; minute <= total; minute++) {
     await page.waitForTimeout(Math.max(0, start + minute * 60000 + 1200 - Date.now()))
     const { frames, ...stats } = await page.evaluate(() => {
-      const s = window.stats
+      const s = window.stats,
+        mid = Math.floor(s.frames.length / 2)
       return {
         ...s,
         frames: s.frames.splice(0),
+        monotonic: performance.now(),
+        wall: Date.now(),
+        draws: s.draws.splice(0).sort((a, b) => a - b)[mid],
+        tri: s.tri.splice(0).sort((a, b) => a - b)[mid],
         clock: document.querySelector('.clock small').textContent,
         time: document.querySelector('time').textContent,
       }
@@ -84,7 +134,11 @@ try {
   await page.getByText('Short break', { exact: true }).waitFor({ timeout: 3000 })
   // Browser monotonic time and wall time can diverge if the computer sleeps.
   const wallFps = +((all.length * 1000) / (lastSample - firstSample)).toFixed(2)
-  console.log('Full session', JSON.stringify({ ...report(all), wallFps }))
+  const elapsed = await page.evaluate(() => window.stats.elapsed)
+  console.log(
+    'Full session',
+    JSON.stringify({ ...report(all), wallFps, elapsed, timerDelta: elapsed - total * 60000 }),
+  )
 } finally {
   await browser.close()
   await server.close()
@@ -98,6 +152,8 @@ function report(frames) {
     median: at(0.5),
     p95: at(0.95),
     p99: at(0.99),
+    max: at(0.9999999),
+    over50: frames.filter((x) => x > 50).length,
     over25: frames.filter((x) => x > 25).length,
   }
 }

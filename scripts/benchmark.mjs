@@ -179,7 +179,15 @@ try {
       ]
     }),
   )
-  if (process.argv[2] === '--workloads') await workloads()
+  if (process.argv[2] === '--scenes') {
+    for (const name of ['cottage', 'hillside', 'gatehouse', 'court', 'village', 'towers', 'town']) {
+      await click('Worlds')
+      const [chooser] = await Promise.all([p.waitForEvent('filechooser'), click('Import')])
+      await chooser.setFiles('docs/construction/worlds/' + name + '.json')
+      await p.locator('aside').waitFor({ state: 'hidden' })
+      await sample(name, 2000)
+    }
+  } else if (process.argv[2] === '--workloads') await workloads()
   else {
     await sample('build', 5000)
     await click('Daylight')
