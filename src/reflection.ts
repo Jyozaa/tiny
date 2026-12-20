@@ -10,13 +10,20 @@ export class Reflection {
   target = new T.WebGLRenderTarget(448, 288)
   eye = new T.PerspectiveCamera()
   last = -1
+  location = new V()
+  rotation = new T.Quaternion()
   update(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera, y: number, low: boolean) {
     if (y === -100 || low || camera.position.y <= y + 0.01) {
       level.value = -100
       return
     }
     const now = performance.now()
-    if (y === level.value && now - this.last < 95) return
+    const moving =
+      camera.position.distanceToSquared(this.location) > 0.002 ||
+      1 - Math.abs(camera.quaternion.dot(this.rotation)) > 0.000002
+    if (y === level.value && now - this.last < (moving ? 34 : 112)) return
+    this.location.copy(camera.position)
+    this.rotation.copy(camera.quaternion)
     this.last = now
     const eye = this.eye
     eye.copy(camera)

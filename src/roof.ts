@@ -35,26 +35,33 @@ export function pitched(a: Item, b: Batch) {
         )
       const r = random(a.seed + 137 * i + sign * 7281)
       for (let k = 0; k < cols + (i % 2); k++) {
-        const z0 = Math.max(-length / 2, -length / 2 + step * (k - (i % 2) * 0.5)) + 0.005
-        const z1 = Math.min(length / 2, -length / 2 + step * (k + 1 - (i % 2) * 0.5)) - 0.005
+        // Adjacent shingles share the same perturbed joint.
+        const seam = (j: number) =>
+          j === 0
+            ? -length / 2
+            : j === cols + (i % 2)
+              ? length / 2
+              : -length / 2 + step * (j - (i % 2) * 0.5 + 0.074 * Math.sin(a.seed + i * 13.5 + 4.4 * j))
+        const z0 = seam(k) + 0.004,
+          z1 = seam(k + 1) - 0.004
         const mid = (z0 + z1) * 0.5,
           v = 0.135 + r() * 0.027
         const c = tone(a.roof, 0.82 + r() * 0.34),
-          lip = tone(c, 0.59)
+          lip = tone(c, 0.48 + r() * 0.154)
         b.part('tile' + sign + ':' + i + ':' + k, 'tile', 0.11 + 0.14 * (1 - u) + k * 0.003)
         const A = point(t, z0, 0.086),
           B = point(t, z1, 0.086),
           C = point(u, z1, v),
           D = point(u, z0, v)
-        const E = point(u + 0.112 / rows, mid, v + 0.006)
+        const E = point(u + (0.089 + 0.071 * r()) / rows, mid, v + 0.006)
         const normal = new V(-Math.sin(rot), Math.cos(rot), 0)
         // Consistent winding on both slopes prevents inverted lighting on double-sided tiles.
         if (sign > 0) {
           b.face(A, B, C, c, D)
-          b.face(D, C, E, c)
+          b.face(D, C, E, tone(c, 1.064))
         } else {
           b.face(B, A, D, c, C)
-          b.face(C, D, E, c)
+          b.face(C, D, E, tone(c, 1.064))
         }
         const lower = (p: Vec) => p.clone().addScaledVector(normal, -0.089)
         b.face(D, E, lower(E), lip, lower(D))

@@ -1,3 +1,4 @@
+import { windField, wakes } from './weather'
 import { mirror, project, level } from './reflection'
 import * as T from 'three'
 import { air, atmosphere } from './atmosphere'
@@ -5,6 +6,8 @@ export { Lighting, time, night, range } from './atmosphere'
 
 const common = `
  varying vec3 vPlace;
+ varying vec3 vSurface;
+ ${windField}
  varying float treeVisibility;
 `
 // Reuse Three's PCF result for transmission and glints. Only the sun is
@@ -39,20 +42,15 @@ const surfaceColor: Record<string, string> = {
   solid: `
  float timber=step(.5,vFinish)*(1.-step(1.5,vFinish));
  float tile=step(1.5,vFinish);
- float grit=mottling(vPlace*27.);
- float patina=mottling(vPlace*3.6);
- float fibre=mottling(vPlace*vec3(32.,3.5,32.)+patina*1.4);
- diffuseColor.rgb*=.84+.19*patina+.11*grit;
+ float grit=mottling(vSurface*27.);
+ float patina=mottling(vSurface*3.6);
+ float fibre=mottling(vSurface*vec3(32.,3.5,32.)+patina*1.4);
+ diffuseColor.rgb*=.844+.198*patina+.094*grit;
  diffuseColor.rgb*=mix(vec3(1.),vec3(1.03,.96,.91)*(.86+.27*fibre),timber);
  diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.71,.82,.86),vec3(1.12,1.06,.94),patina),tile);
  `,
   canopy: `
- float leaf=mottling(vPlace*8.2)+.58*mottling(vPlace*18.);
- float fleck=smoothstep(.82,1.04,leaf);
- // Break up the outer contour without moving tree anchors or leaf cards.
- float grazing=abs(dot(normalize(vNormal),normalize(vViewPosition)));
- if(leaf<.535-.94*grazing) discard;
- diffuseColor.rgb*=.67+.31*leaf+.34*fleck;
+ diffuseColor.rgb*=.91+.16*vMapUv.y;
  `,
   ground: `
  float meadow=noise(p*1.7);
@@ -62,27 +60,41 @@ const surfaceColor: Record<string, string> = {
 }
 const pond = `
  vec2 w=vPlace.xz;
- float swell=noise(w*vec2(1.1,4.9)+clock*vec2(.18,.32));
+ float gust=breeze(w,clock);
+ float swell=noise(w*vec2(1.1,4.9)+clock*vec2(.18,.32))+ .13*sin(dot(w,vec2(6.,3.))-clock*1.23);
+ float trail=0.;
+ for(int i=0;i<2;i++){
+    vec2 delta=w-wakes[i].xy;
+    float r=length(delta);
+    vec2 axis=vec2(sin(wakes[i].z),cos(wakes[i].z));
+    float aft=-dot(axis,delta);
+    float wing=abs(dot(delta,vec2(-axis.y,axis.x)))-aft*.41;
+    trail+=wakes[i].w*(.53*sin(23.*r-4.*clock)*exp(-2.4*r)+smoothstep(.03,.29,aft)*exp(-abs(wing-.13)*14.-r*.94));
+ }
+
  float ripple=noise(w*vec2(3.,14.)+vec2(-.39,.61)*clock+1.7*swell);
  vec4 screen=poolProjection*vec4(vPlace,1.);
  vec2 uv=screen.xy/max(.01,screen.w)*.5+.5;
- vec3 wave=normalize(vec3(.09*(swell-.5),1.,.16*(ripple-.5)));
+ vec3 wave=normalize(vec3(.072*(swell-.5)+.16*trail,1.,(.07+.08*gust)*(ripple-.5)-.21*trail));
  vec3 reflectedRay=reflect(ray,wave);
  vec3 reflected=skyAt(reflectedRay);
  if(abs(poolLevel-vPlace.y)<.03){
-   uv+=vec2(.007*(swell-.5),.017*(ripple+swell-1.));
+   uv+=wave.xz*.106;
    float edge=max(abs(uv.x-.5),abs(uv.y-.5));
    reflected=mix(texture2D(pool,uv).rgb,reflected,smoothstep(.46,.5,edge));
  }
  float fresnel=.025+.975*pow(1.-clamp(dot(-ray,wave),0.,1.),5.);
- outgoingLight=mix(outgoingLight*.72,reflected,.29+.7*fresnel);
+ outgoingLight=mix(outgoingLight*.76,reflected,.237+.734*fresnel)+max(0.,trail)*.19*skyTint;
  outgoingLight+=radiance*sunlight*(1.6*pow(max(0.,dot(reflectedRay,sunAxis)),180.)
-      +.08*smoothstep(.81,1.,ripple+.12*swell));
+      +.026*smoothstep(.82,1.,ripple+.13*swell));
 `
 const response: Record<string, string> = {
   water: pond,
+  fleece: `
+ float velvet=pow(1.-abs(dot(ray,worldN)),2.);
+ outgoingLight+=diffuseColor.rgb*(.067*skyTint+.046*radiance*sunlight*velvet);`,
   glass: `
- float warmth=.48+.65*mottling(vPlace*.61)+.18*fract(vPlace.y*.52);
+ float warmth=.48+.65*mottling(vSurface*.61)+.18*fract(vPlace.y*.52);
  outgoingLight=mix(outgoingLight+skyTint*.036,vec3(2.71,1.15,.24)*warmth,pow(dark,2.2));
  `,
   solid: `
@@ -96,12 +108,12 @@ const response: Record<string, string> = {
  float wrap=smoothstep(-.64,.65,dot(worldN,sunAxis));
  float transmission=(.08+.39*rim+.55*back)*(.45+.55*wrap);
  outgoingLight*=mix(vec3(.72,.87,1.15),vec3(1.),sunlight*wrap);
- outgoingLight+=diffuseColor.rgb*radiance*vec3(1.34,1.06,.74)
-    *transmission*(.08+.92*sunlight)*(.36+fleck*.37);
+ outgoingLight+=diffuseColor.rgb*radiance*vec3(1.19,1.02,.81)
+    *transmission*(.08+.92*sunlight)*(.37+.34*vMapUv.y);
  `,
   wind: `
  float blade=1.-abs(dot(worldN,sunAxis));
- outgoingLight+=diffuseColor.rgb*radiance*sunlight*(.036+.086*blade)*vec3(1.27,1.,.58);
+ outgoingLight+=diffuseColor.rgb*radiance*sunlight*(.019+.048*blade)*vec3(1.08,1.,.83);
  `,
 }
 // A shallow mist layer gathers beyond the focal plane. World-space distance
@@ -109,9 +121,9 @@ const response: Record<string, string> = {
 const perspective = `
  float depth=max(0.,vViewPosition.z-distanceToTarget+1.5);
  float veil=1.-exp(-haze*(.017*depth+.0013*depth*depth));
- vec3 airLight=mix(skyTint,horizonTint,.66);
+ vec3 airLight=mix(skyTint,horizonTint,.55);
  float forwardScatter=pow(max(0.,dot(ray,sunAxis)),3.);
- airLight+=radiance*(.034+.255*forwardScatter)*haze;
+ airLight+=radiance*(.024+.195*forwardScatter)*haze;
  // When facing low sunlight, lit air is visible even in front of the focal plane.
  float lowSun=(1.-smoothstep(.22,.56,sunAxis.y))*(1.-dark);
  outgoingLight+=radiance*lowSun*forwardScatter*.036*clamp(vViewPosition.z/27.,0.,1.);
@@ -127,18 +139,19 @@ function surface(kind = 'solid') {
   if (kind === 'water') {
     m.transparent = true
     m.opacity = 0.94
-    m.depthWrite = false
+    m.depthWrite = true
   }
   m.name = kind
   m.customProgramCacheKey = () => kind
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, air)
     if (kind === 'water')
-      Object.assign(s.uniforms, { pool: mirror, poolProjection: project, poolLevel: level })
+      Object.assign(s.uniforms, { wakes, pool: mirror, poolProjection: project, poolLevel: level })
 
     s.vertexShader =
       common +
       'uniform float distanceToTarget,clock;' +
+      (kind === 'wind' ? 'attribute float flex;' : '') +
       (kind === 'solid' ? 'attribute float finish; varying float vFinish;' : '') +
       '\n' +
       s.vertexShader.replace(
@@ -147,12 +160,37 @@ function surface(kind = 'solid') {
  #include <begin_vertex>
  ${kind === 'solid' ? 'vFinish=finish;' : ''}
  treeVisibility=smoothstep(.645,.755,length((modelViewMatrix*vec4(0.,0.,0.,1.)).xyz)/distanceToTarget);
+ vSurface=position;
  vPlace=(modelMatrix*vec4(position,1.)).xyz;
  ${
-   kind === 'wind' || kind === 'canopy' || kind === 'flag'
-     ? `float gust=sin(vPlace.x*.92+vPlace.z*.56+clock*1.42)+.42*sin(vPlace.z*1.26+clock*.85);
- transformed.x+=gust*${kind === 'canopy' ? '.013*max(0.,position.y-.54)' : '.016'};
- ${kind === 'flag' ? 'transformed.z+=.081*sin(clock*2.9+vPlace.x*5.);' : ''}`
+   ['wind', 'canopy', 'trunk', 'flag'].includes(kind)
+     ? `
+ float weather=breeze(vPlace.xz,clock);
+ float force=weather*(.56+.44*sin(clock*1.73+vPlace.z*.84));
+ ${
+   kind === 'wind'
+     ? `
+ float farFade=smoothstep(18.,44.,length(cameraPosition-vPlace));
+ transformed.x+=flex*force*.27;
+ transformed.z+=flex*.065*sin(clock*1.79+vPlace.x);
+ transformed.y-=flex*farFade*.66;`
+     : kind === 'flag'
+       ? `
+ transformed.z+=.097*position.x*(sin(clock*2.9+vPlace.x*5.)+weather);
+ `
+       : `
+ transformed.x+=force*.007*max(0.,position.y-.45)*max(0.,position.y-.45);
+ ${
+   kind === 'canopy'
+     ? `
+ float flutter=sin(clock*4.3+position.x*8.+position.z*7.);
+ transformed.x+=uv.y*weather*(.052+.021*flutter);
+ transformed.y+=uv.y*.023*flutter*weather;
+ `
+     : ''
+ }
+ `
+ }`
      : ''
  }`,
       )
@@ -162,7 +200,7 @@ function surface(kind = 'solid') {
       atmosphere +
       volume +
       (kind === 'water'
-        ? 'uniform sampler2D pool;uniform mat4 poolProjection;uniform float poolLevel;'
+        ? 'uniform vec4 wakes[2];uniform sampler2D pool;uniform mat4 poolProjection;uniform float poolLevel;'
         : kind === 'solid'
           ? 'varying float vFinish;'
           : '') +
@@ -173,10 +211,10 @@ function surface(kind = 'solid') {
           `
  #include <color_fragment>
  vec2 p=vPlace.xz+vPlace.y*vec2(.74,.95);
- ${kind === 'canopy' || kind === 'trunk' ? 'if(treeVisibility<hash(gl_FragCoord.xy))discard;' : ''}
+ ${kind === 'canopy' || kind === 'trunk' ? 'if(treeVisibility<1. && treeVisibility<hash(gl_FragCoord.xy))discard;' : ''}
  ${surfaceColor[kind] ?? ''}
  // Reduced chroma sensitivity under moonlight, before warm local lighting.
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.29,.57,.14))),smoothstep(.49,1.,dark)*.84);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.29,.57,.14))),smoothstep(.49,1.,dark)*.62);
  `,
         )
         .replace(
@@ -187,10 +225,10 @@ function surface(kind = 'solid') {
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
- ${kind === 'wind' ? 'normal*=faceDirection;' : ''}
+ ${vegetation ? 'normal*=faceDirection;' : ''}
  ${
    kind === 'solid'
-     ? `float relief=.00072*grit+.0018*patina+.00066*timber*fibre;
+     ? `float relief=.00113*grit+.0026*patina+.00104*timber*fibre;
  vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);
  vec3 tilt=dx*(dFdx(relief)/max(dot(dx,dx),.00001))+dy*(dFdy(relief)/max(dot(dy,dy),.00001));
  normal=normalize(normal+tilt);`
@@ -219,6 +257,7 @@ function surface(kind = 'solid') {
   }
   return m
 }
+export const fleece = surface('fleece')
 export const canopy = surface('canopy'),
   trunkMaterial = surface('trunk')
 export const solid = surface(),

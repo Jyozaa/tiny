@@ -1,55 +1,24 @@
+import { Skin } from './rig'
+import { Wildlife } from './wildlife'
+import { breeze } from './weather'
+import { Sheep } from './sheep'
+import { refuge, freePasture } from './habitat'
 import * as T from 'three'
-import { Batch, V } from './mesh'
+import { V } from './mesh'
 import { random, tau, clamp, brush, building, samples, type Item } from './world'
-import { solid, night } from './light'
+import { night } from './light'
 import type { Stage } from './scene'
 
 const rng = random(307)
-function sheep() {
-  const g = new T.Group(),
-    head = new T.Group(),
-    legs: T.Mesh[] = [],
-    body = new Batch(),
-    face = new Batch()
-  const wool = '#fff2d4',
-    dark = '#644a39'
-  body.blob(0, 0.4, 0, 0.32, 0.29, 0.49, wool)
-  for (let i = 0; i < 23; i++) {
-    const t = i * 2.4,
-      u = Math.sin(i * 17)
-    body.blob(Math.cos(t) * 0.18, 0.44 + u * 0.128, Math.sin(t) * 0.3, 0.17, 0.18, 0.167, wool)
-  }
-  for (const j of [-1, 1]) {
-    for (const k of [-1, 1]) {
-      const leg = new Batch()
-      leg.beam(new V(0, 0, 0), new V(0, -0.298, 0.021), 0.097, 0.095, dark, 7)
-      leg.blob(0, -0.292, 0.031, 0.05, 0.052, 0.061, '#44382f')
-      const mesh = leg.mesh(solid)
-      mesh.position.set(j * 0.151, 0.319, k * 0.246)
-      g.add(mesh)
-      legs.push(mesh)
-    }
-    face.blob(j * 0.175, 0.07, 0.018, 0.104, 0.046, 0.061, dark)
-    face.blob(j * 0.11, 0.013, 0.139, 0.024, 0.03, 0.032, '#241d19')
-  }
-  face.blob(0, 0, 0.024, 0.15, 0.174, 0.19, dark)
-  face.blob(0, 0.126, 0, 0.166, 0.092, 0.151, wool)
-  head.position.set(0, 0.42, 0.42)
-  head.add(face.mesh(solid))
-  g.add(body.mesh(solid), head)
-  const dir = rng() * tau
-  g.rotation.y = dir
-  return { g, head, legs, pace: 0, dir, wait: 1 + rng() * 2, walk: false, age: 0 }
-}
 function smokeMaterial() {
   return new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     vertexShader: `attribute float fade;varying float v;
  void main(){vec4 pos=modelViewMatrix*vec4(position,1.);v=fade;
- gl_PointSize=(1.-fade)*750./max(1.,-pos.z);gl_Position=projectionMatrix*pos;}`,
+ gl_PointSize=(.23+fade*.96)*798./max(1.,-pos.z);gl_Position=projectionMatrix*pos;}`,
     fragmentShader: `varying float v;void main(){
- float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.965,.89,v*.31*(1.-smoothstep(.06,.5,d)));}`,
+ float d=length(gl_PointCoord-.5);gl_FragColor=vec4(1.,.965,.89,(.097+.035*sin(24.*v))*(1.-v)*(1.-smoothstep(.015,.5,d)));}`,
   })
 }
 export class Life {
@@ -78,31 +47,21 @@ export class Life {
     }
     this.dust.instanceColor!.needsUpdate = true
   }
-  flock = Array.from({ length: 6 }, sheep)
+  flock: Sheep[] = []
+  private world = ''
   glow = new T.BufferGeometry()
   lamps = new T.BufferAttribute(new Float32Array(2048 * 3), 3)
   smoke = new T.BufferGeometry()
-  pos = new T.BufferAttribute(new Float32Array(360 * 3), 3)
-  fade = new T.BufferAttribute(new Float32Array(360), 1)
+  pos = new T.BufferAttribute(new Float32Array(720 * 3), 3)
+  fade = new T.BufferAttribute(new Float32Array(720), 1)
   t = 0
-  birds: T.Group[] = []
+  skins: Skin[] = []
+  wildlife: Wildlife
   constructor(public stage: Stage) {
     this.dust.frustumCulled = false
     this.dust.visible = false
     stage.scene.add(this.dust)
-    const spots = [
-      [-5.35, 4],
-      [-7, 2.6],
-      [-9, 4.8],
-      [7.29, 0.6],
-      [10, -2],
-      [-3, 9],
-    ]
-    this.flock.forEach(({ g }, i) => {
-      const [x, z] = spots[i]
-      g.position.set(x, 0, z)
-      stage.scene.add(g)
-    })
+    this.reset()
     const glints = new T.Points(
       this.glow,
       new T.ShaderMaterial({
@@ -124,23 +83,44 @@ export class Life {
     this.smoke.setAttribute('fade', this.fade)
     puff.frustumCulled = false
     stage.scene.add(puff)
-    for (let i = 0; i < 5; i++) {
-      const bird = new T.Group()
-      for (const j of [-1, 1]) {
-        const b = new Batch()
-        b.face(new V(0, 0, -0.14), new V(0.4 * j, 0.03, 0), new V(0, 0, 0.14), '#493f34')
-        b.face(
-          new V(j * 0.16, 0.01, -0.08),
-          new V(0.462 * j, 0.029, -0.109),
-          new V(0.28 * j, 0.023, 0.05),
-          '#584c40',
-        )
-        if (j === 1) b.blob(0, 0, 0, 0.068, 0.067, 0.188, '#4b453d')
-        bird.add(b.mesh(solid, false))
-      }
-      this.birds.push(bird)
-      stage.scene.add(bird)
+    const w = (this.wildlife = new Wildlife())
+    for (const animal of [...this.flock, ...w.birds, ...w.ducks, ...w.flies, w.rabbit]) {
+      const skin = new Skin(animal.g)
+      this.skins.push(skin)
+      stage.scene.add(skin.mesh)
     }
+  }
+  reset() {
+    const { field, world } = this.stage
+    if (this.wildlife) this.wildlife.field = undefined
+    this.world = world.id
+    const spots = [
+      [-6.42, 3.81],
+      [-7.48, 2.45],
+      [-9.27, 4.7],
+      [7.65, 0.31],
+      [10, -2],
+      [-3, 9],
+    ]
+    const placed: { x: number; z: number }[] = []
+    spots.forEach(([x, z], i) => {
+      const animal = this.flock[i] ?? new Sheep(i, x, z)
+      if (this.flock[i]) {
+        const { rig } = animal
+        Object.assign(animal, new Sheep(i, x, z, rig))
+        animal.g.rotation.y = animal.dir
+      } else {
+        this.flock.push(animal)
+      }
+      const q = refuge(field, { x, z }, placed)
+      animal.g.visible = !!q
+      if (q) {
+        placed.push(q)
+        animal.g.position.set(q.x, 0, q.z)
+        animal.rig.feet.forEach((foot) => foot.plant.set(0, 0, 0))
+        animal.pose(0, field)
+      }
+    })
   }
   step(dt: number) {
     this.t += dt
@@ -158,66 +138,28 @@ export class Life {
     this.dust.visible = active
     if (active) this.dust.instanceMatrix.needsUpdate = true
     const { field, objects } = this.stage
-    for (const a of this.flock) {
-      const v = a.g.position
-      const free = (x: number, z: number) => {
-        const f = field.at(x, z)
-        return !f.blocked && f.y >= f.water && f.road < 0.2 && Math.hypot(x, z) < 18
-      }
-      const escape = !free(v.x, v.z)
-      a.age += dt
-      a.wait -= dt
-      const forward = (t: number, r: number) => free(v.x + Math.sin(t) * r, v.z + Math.cos(t) * r)
-      if (escape && !forward(a.dir, 0.8)) {
-        // Walk toward the closest clear pasture, including after a terrain edit.
-        outer: for (let d = 0.65; d <= 8; d += 0.64)
-          for (let j = 0; j < 16; j++) {
-            const t = a.g.rotation.y + (Math.ceil(j / 2) * (j % 2 ? 1 : -1) * tau) / 16
-            if (forward(t, d)) {
-              a.dir = t
-              break outer
-            }
-          }
-        a.walk = true
-        a.wait = 0.86
-      } else if (a.wait <= 0) {
-        a.walk = !a.walk
-        a.wait = 2 + rng() * 6
-        a.dir += rng() * 2.86 - 1.43
-      }
-      if (!escape && a.walk && !forward(a.dir, 0.79)) {
-        for (const offset of [1, -1, 1.8, -1.8, 2.7, Math.PI]) {
-          if (forward(a.dir + offset, 0.79)) {
-            a.dir += offset
-            break
+    if (this.stage.world.id !== this.world) this.reset()
+    for (const sheep of this.flock) {
+      const p = sheep.g.position
+      if (field !== this.wildlife.field) {
+        sheep.think = 0
+        // Without motion there is no escape gait. Re-seat a stranded animal
+        // only if its actual patch was removed, flooded or covered.
+        if (!sheep.g.visible || (this.stage.reduced && !freePasture(field, p, 0.61 * sheep.scale))) {
+          const clear = refuge(
+            field,
+            p,
+            this.flock.filter((a) => a !== sheep && a.g.visible).map((a) => a.g.position),
+          )
+          sheep.g.visible = !!clear
+          if (clear) {
+            p.x = clear.x
+            p.z = clear.z
+            sheep.rig.feet.forEach((foot) => foot.plant.set(0, 0, 0))
           }
         }
       }
-      const turn = a.dir - a.g.rotation.y
-      a.g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 3))
-      const dir = a.g.rotation.y
-      const moving = escape || (a.walk && forward(dir, 0.56) && Math.cos(turn) > 0.6)
-      const speed = moving ? (escape ? 0.72 : 0.336) : 0
-      a.pace += speed * dt * 16
-      v.x += Math.sin(dir) * dt * speed
-      v.z += Math.cos(dir) * dt * speed
-      v.y = field.height(v)
-      a.legs.forEach((leg, i) => {
-        const phase = a.pace + (i === 1 || i === 2 ? Math.PI : 0)
-        const x = v.x + leg.position.x * Math.cos(dir) + leg.position.z * Math.sin(dir)
-        const z = v.z - leg.position.x * Math.sin(dir) + leg.position.z * Math.cos(dir)
-        leg.position.y =
-          0.316 +
-          clamp(field.at(x, z).y - v.y, -0.14, 0.14) +
-          (moving ? 0.062 * Math.max(0, Math.cos(phase)) : 0)
-        leg.rotation.x = moving ? 0.36 * Math.sin(phase) : 0
-      })
-      a.head.rotation.y = 0.155 * Math.sin(this.t * 1.42 + a.dir)
-      a.head.rotation.x +=
-        ((moving ? 0.105 : 0.51 + 0.36 * Math.sin(a.age * 1.28 + a.dir) + 0.056 * Math.sin(this.t * 6)) -
-          a.head.rotation.x) *
-        (1 - Math.exp(-dt * 4))
-      a.head.position.y = 0.469 - 0.263 * a.head.rotation.x + (moving ? 0.026 * Math.sin(2 * a.pace) : 0)
+      if (sheep.g.visible) sheep.step(dt, field, this.flock, night.value)
     }
     let n = 0,
       count = 0
@@ -239,17 +181,19 @@ export class Life {
           }
         }
       }
-      if (!obj.userData.smoke || n >= 360) continue
+      if (!obj.userData.smoke || n >= 720) continue
       const at = obj.localToWorld(obj.userData.smoke.clone())
-      for (let i = 0; i < 12; i++) {
-        const t = (this.t * 0.179 + i / 12 + at.x * 2 + 130) % 1
+      for (let i = 0; i < 24; i++) {
+        const t = (this.t * 0.179 + i / 24 + at.x * 2 + 130) % 1
         this.pos.setXYZ(
           n,
-          at.x + t * t * 1.04 + 0.082 * Math.sin(t * 10 + this.t),
+          at.x +
+            t * (0.41 + 1.54 * breeze(at.x, at.z, this.t - t * 3)) +
+            t * 0.19 * Math.sin(t * 10 + this.t + at.z),
           at.y + t * 2.23,
-          at.z + 0.14 * Math.cos(t * 6 + at.x),
+          at.z + t * 0.33 * Math.cos(t * 9 + at.x - this.t * 0.68),
         )
-        this.fade.setX(n++, (1 - t) * 0.61)
+        this.fade.setX(n++, t)
       }
     }
     pool.forEach((l, i) => (l.distance = Number.isFinite(distances[i]) ? 2.17 : 0.001))
@@ -257,21 +201,9 @@ export class Life {
     this.glow.setDrawRange(0, count)
     this.pos.needsUpdate = this.fade.needsUpdate = true
     this.smoke.setDrawRange(0, n)
-    this.birds.forEach((g, i) => {
-      const t = this.t * (0.087 + i * 0.0023) + i * 0.11 + 0.21 * Math.sin(this.t * 0.039 + i)
-      const r = 16 + 4 * Math.sin(t * 0.62 + i * 2.8)
-      g.position.set(
-        r * Math.cos(t),
-        11.7 + 1.8 * Math.sin(t * 1.31 + i) + i * 0.35,
-        r * Math.sin(t) + i * 0.56,
-      )
-      g.rotation.y = -t
-      g.children.forEach(
-        (w, k) =>
-          (w.rotation.z =
-            (k ? 1 : -1) *
-            (0.18 + 0.58 * clamp(Math.sin(t * 3.48 + i) + 0.35) * Math.sin(this.t * 10 + i))),
-      )
-    })
+    this.wildlife.step(field, dt, this.t, night.value, () =>
+      Array.from(objects.values()).flatMap((o) => o.obj.userData.perches ?? []),
+    )
+    for (const skin of this.skins) skin.update()
   }
 }

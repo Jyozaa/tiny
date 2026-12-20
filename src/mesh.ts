@@ -104,7 +104,7 @@ export class Batch {
   }
   box(x: number, y: number, z: number, w: number, h: number, d: number, c: Tint, rz = 0, rx = 0, ry = 0) {
     this.add(
-      this.detailed && Math.max(w, h, d) < 2.2 ? dressed : cube,
+      this.detailed && Math.min(w, h, d) > 0.061 && Math.max(w, h, d) < 2.2 ? dressed : cube,
       new V(x, y, z),
       new V(w, h, d),
       c,
@@ -120,7 +120,7 @@ export class Batch {
     if (l < 0.0001) return
     if (round && !rods.has(round)) rods.set(round, new T.CylinderGeometry(0.38, 0.5, 1, round))
     this.add(
-      round ? rods.get(round)! : this.detailed ? dressed : cube,
+      round ? rods.get(round)! : this.detailed && Math.min(w, d) > 0.061 ? dressed : cube,
       a.clone().lerp(b, 0.5),
       new V(w, l, d),
       c,

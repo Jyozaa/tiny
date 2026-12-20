@@ -1,182 +1,40 @@
+import { blossom } from './flower'
 import * as T from 'three'
-import { Batch, V, tone, color, type Tint } from './mesh'
+import { Batch, V, tone, color } from './mesh'
 import { type Item, random, tau, samples, clamp, inside } from './world'
 import { Field, smooth } from './field'
-import { ground, wind, solid, water, canopy, trunkMaterial } from './light'
+import { tree } from './trees'
+import { ground, wind, solid, water } from './light'
 
-// Reuse six warped lobes. Blend surface normals upward to suggest light
-// filtering through the outer leaves, keeping the branch interior darker.
-const crowns = Array.from({ length: 6 }, (_, i) => {
-  const g = new T.SphereGeometry(1, i < 3 ? 14 : 7, i < 3 ? 10 : 5)
-  const a = g.attributes.position,
-    n = g.attributes.normal,
-    v = new V()
-  for (let j = 0; j < a.count; j++) {
-    v.fromBufferAttribute(a, j)
-    const { x, y, z } = v
-    const d =
-      1 +
-      0.079 * Math.sin(7 * x + 3 * y + i) * Math.sin(z * 6 - y * 4) +
-      0.053 * Math.cos(z * 10 + x * 7 + i) * Math.cos(y * 8 + 1.3 * i)
-    a.setXYZ(j, d * x, d * y, d * z)
-    v.y += 0.34
-    v.normalize()
-    n.setXYZ(j, v.x, v.y, v.z)
-  }
-  return g
-})
-const greens = ['#739f58', '#93af54', '#528859', '#a7b85d', '#649357', '#80a660']
-const petals = ['#fff8de', '#fffef0', '#f3ca6b', '#eeada8', '#ccc1e8']
+const greens = ['#86a765', '#95ad67', '#6c965c', '#a2b469', '#789a59', '#8da667']
+const petals = ['#fcf3d9', '#fffbee', '#efd691', '#e8b5ae', '#b7a1dd', '#d5bfef', '#f2c685']
 const stone = ['#a49883', '#928c7d', '#b4ab93', '#837d75']
-export function blossom(b: Batch, x: number, y: number, z: number, s: number, c: Tint) {
-  for (let k = 0; k < 5; k++) {
-    const a = (k * tau) / 5,
-      dx = Math.cos(a) * s,
-      dz = Math.sin(a) * s
-    b.face(
-      new V(x, y, z),
-      new V(x + dx - dz * 0.51, y + 0.42 * s, z + dz + dx * 0.51),
-      new V(x + dx + dz * 0.51, y + 0.52 * s, z + dz - dx * 0.51),
-      c,
-      undefined,
-      new V(0, 1, 0),
-    )
-  }
-  b.face(
-    new V(x - s * 0.48, y + s * 0.25, z - s * 0.28),
-    new V(x, y + s * 0.42, z + s * 0.55),
-    new V(x + s * 0.48, y + s * 0.26, z - s * 0.28),
-    '#ffb51c',
-  )
-}
 export function vegetation(a: Item, f: Field) {
+  if (a.kind !== 'Rock') return tree(a, f)
   const g = new T.Group(),
     b = new Batch(),
-    l = new Batch(),
-    r = random(a.seed)
-  g.position.set(a.x, f.height(a), a.z)
-  const rose = a.kind === 'Rose',
-    pink = a.kind === 'Blossom',
+    r = random(a.seed),
     s = a.w
-  g.userData.tree = a.kind === 'Tree' || pink
-  if (a.kind === 'Rock') {
-    b.part('rock', 'stone')
-    for (let i = 0; i < 4; i++) {
-      const w = i ? s * (0.12 + 0.14 * r()) : s * 0.46
-      b.blob(
-        i ? (r() - 0.5) * s : 0,
-        0,
-        i ? (r() - 0.5) * s : 0,
-        w,
-        w * (0.6 + 0.6 * r()),
-        w * 0.8,
-        stone[i],
-      )
-    }
-    g.add(b.mesh(solid))
-    return g
+  g.position.set(a.x, f.height(a), a.z)
+  b.part('rock', 'stone')
+  for (let i = 0; i < 4; i++) {
+    const w = i ? s * (0.12 + 0.14 * r()) : s * 0.46
+    b.blob(i ? (r() - 0.5) * s : 0, 0, i ? (r() - 0.5) * s : 0, w, w * (0.6 + 0.6 * r()), w * 0.8, stone[i])
   }
-  const far = Math.hypot(a.x, a.z) > 21
-  const trunk = '#75604c',
-    slim = !pink && !rose && a.seed % 4 === 0
-  const leaf = pink ? '#d7a29e' : rose ? '#67824e' : greens[Math.floor(r() * greens.length)]
-  const waist = new V(-0.031 * s, 0.28 * s, 0.023 * s),
-    fork = new V(0.024 * s, 0.51 * s, 0.042 * s)
-  if (!rose) {
-    b.part('roots', 'leaf')
-    for (let i = 0; i < 5; i++)
-      b.beam(
-        new V(0, 0.12 * s, 0),
-        new V(Math.cos(i * 1.26) * s * 0.117, -0.09, Math.sin(i * 1.26) * s * 0.117),
-        0.044 * s,
-        0.054 * s,
-        trunk,
-        6,
-      )
-    b.beam(new V(0, -0.16, 0), waist, 0.094 * s, 0.089 * s, trunk, 10)
-    b.beam(waist.clone().multiplyScalar(0.93), fork, 0.073 * s, 0.072 * s, trunk, 9)
-    b.beam(fork.clone().multiplyScalar(0.95), new V(0.024 * s, 1.02 * s, 0), 0.05 * s, 0.05 * s, trunk, 7)
-  }
-  const count = rose ? 7 : far ? 8 : slim ? 10 : 14
-  for (let i = 0; i < count; i++) {
-    const t = i * 2.4 + r() * 0.36,
-      height = 1 - i / count
-    const d =
-      s * (slim ? 0.143 : rose ? 0.315 : 0.347) * Math.sqrt(1 - height * height) * (0.71 + r() * 0.38)
-    const x = d * Math.cos(t),
-      z = d * Math.sin(t)
-    const y =
-      s * (rose ? 0.153 + 0.152 * height : slim ? 0.5 + height * 0.86 : 0.61 + height * 0.405) +
-      s * (r() - 0.5) * 0.097
-    if (!rose) {
-      b.part('twig' + i, 'leaf', 0.08)
-      const root = waist.clone().lerp(fork, height)
-      const mid = new V(x * 0.69, root.y + (y - root.y) * 0.38, z * 0.71)
-      b.beam(root, mid, 0.045 * s, 0.04 * s, trunk, 7)
-      b.beam(mid, new V(x, y, z), 0.032 * s, 0.031 * s, trunk, 7)
-    }
-    const base = tone(leaf, 0.74 + height * 0.25 + r() * 0.14)
-    const k = s * (slim ? 0.143 : rose ? 0.233 : 0.242) * (0.88 + r() * 0.21)
-    const h = k * (slim ? 1.72 : rose ? 0.91 : 0.82)
-    l.part('crown' + i, 'leaf', 0.06 + height * 0.13)
-    const clump = (u: number, v: number, w: number, size: number, c: Tint) => {
-      l.add(
-        crowns[((i + Math.floor(r() * 3)) % 3) + (far || size < 1 ? 3 : 0)],
-        new V(u, v, w),
-        new V(k * size, h * size, k * size),
-        c,
-      )
-    }
-    clump(x, y, z, 1, base)
-    if (!far && !rose) {
-      const leafRand = random(a.seed + i * 319)
-      for (let n = 0; n < 42; n++) {
-        const t = leafRand() * tau,
-          dy = leafRand() * 1.82 - 0.82,
-          rad = Math.sqrt(1 - dy * dy)
-        const dx = Math.sin(t) * rad,
-          dz = Math.cos(t) * rad
-        const m = k * (0.98 + leafRand() * 0.13)
-        const center = new V(x + m * dx, y + dy * m * 0.82, z + m * dz)
-        const norm = new V(dx, dy + 0.61, dz).normalize()
-        const u = new V(Math.cos(t), 0.36, -Math.sin(t)).multiplyScalar(k * 0.057)
-        const v = new V().crossVectors(norm, u).multiplyScalar(0.7)
-        const c = tone(base, 1.15 + dy * 0.31 + leafRand() * 0.18)
-        l.face(
-          center.clone().sub(u),
-          center.clone().sub(v),
-          center.clone().add(u),
-          c,
-          center.clone().add(v),
-          norm,
-        )
-      }
-    }
-    if (!far)
-      for (let j = 0; j < 9; j++) {
-        const az = j * 2.4 + i,
-          dy = r() * 1.53 - 0.54,
-          rad = Math.sqrt(1 - dy * dy)
-        const dx = rad * Math.sin(az),
-          dz = rad * Math.cos(az)
-        const u = x + dx * k * 0.84,
-          v = y + dy * h * 0.84,
-          w = z + dz * k * 0.84
-        clump(u, v, w, 0.19 + r() * 0.16, tone(base, 0.97 + dy * 0.19 + r() * 0.12))
-        if (rose && dy > 0.06 && j % 2 === 0)
-          blossom(
-            l,
-            x + dx * k * 1.21,
-            y + dy * h * 1.29,
-            z + dz * k * 1.21,
-            0.068 * s,
-            petals[a.seed % petals.length],
-          )
-      }
-  }
-  if (b.xyz.length) g.add(b.mesh(trunkMaterial))
-  g.add(l.mesh(rose ? wind : canopy))
+  g.add(b.mesh(solid))
   return g
+}
+
+function patch(x: number, z: number) {
+  const u = x + 0.33 * Math.sin(z * 2.24 + x * 0.63),
+    v = z + 0.45 * Math.cos(1.67 * x)
+  return (
+    0.49 +
+    0.18 * Math.sin(1.67 * u + 0.83 * v) +
+    0.16 * Math.cos(2.58 * v - 0.72 * u) +
+    0.09 * Math.sin(6 * u + 3 * v) +
+    0.07 * Math.sin(10 * v - 4 * u)
+  )
 }
 export function terrain(f: Field, X: number, Z: number, size = 10, live = false) {
   const g = new T.Group(),
@@ -184,6 +42,7 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
     lake = new Batch(),
     flora = new Batch(),
     rocks = new Batch()
+  const flex: number[] = []
   const far = Math.max(Math.abs(X + size / 2), Math.abs(Z + size / 2)) > 30
   const count = far ? 15 : Math.round(size * (live ? 2.4 : 4.8)),
     step = size / count
@@ -197,10 +56,10 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
       { y, road, stone, shade } = h
     const dx = (grid[i + 1][j].y - grid[i - 1][j].y) / (2 * step)
     const dz = (grid[i][j + 1].y - grid[i][j - 1].y) / (2 * step)
-    const c = color('#a2b956')
+    const c = color('#9eb468')
       .clone()
       .lerp(
-        color('#759e54'),
+        color('#799d5e'),
         clamp(
           0.46 +
             0.25 * Math.sin(x * 1.61 + z) +
@@ -208,6 +67,9 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
             0.15 * Math.sin(0.46 * x),
         ),
       )
+    const bank = patch(x, z)
+    c.lerp(color('#687f47'), smooth(h.fringe * 0.84 + bank * 0.31))
+    c.lerp(color('#b69c6e'), smooth((0.29 - bank) * 3.4) * 0.54 + h.wear * 0.24)
     c.lerp(color('#92866c'), smooth(Math.hypot(dx, dz) - 0.55)).lerp(
       color(stone ? '#b5aa94' : '#d6bc90'),
       road,
@@ -277,10 +139,14 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
     g.add(pond)
   }
   if (!far) {
-    for (let i = 0; i < size * size * (live ? 16 : 40); i++) {
+    for (
+      let i = 0;
+      i < size * size * (live ? 8 : Math.hypot(X + size / 2, Z + size / 2) < 21 ? 29 : 11);
+      i++
+    ) {
       const x = X + r() * size,
         z = Z + r() * size
-      const { y, water, road, stone: stonePath, blocked, flowers, erase } = f.at(x, z)
+      const { y, water, road, stone: stonePath, blocked, flowers, erase, fringe, wear, shade } = f.at(x, z)
       const pick = r(),
         p = r(),
         q = r(),
@@ -297,6 +163,8 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
                 '#839633',
               )
         }
+        while (flex.length < flora.xyz.length / 3)
+          flex.push(Math.max(0, flora.xyz[flex.length * 3 + 1] - y))
         continue
       }
       if (road > 0.2) {
@@ -307,42 +175,87 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
         continue
       }
       if (blocked || erase) continue
-      const patch = Math.sin(x * 1.8 + z * 1.1) + Math.cos(z * 2.2 - x * 0.8)
-      if (pick < Math.max(0, patch - 0.9) ** 2 * 0.27 + (flowers ? 0.48 : 0)) {
-        const h = 0.115 + p * 0.17
+      const tuft = patch(x, z)
+      const bloom = patch(x * 0.69 + 4, z * 0.73 - 1)
+      if (pick < (flowers ? 0.52 : 0.58 * smooth((bloom - 0.704) * 5)) * (1 - wear * 0.64)) {
+        const h = (0.135 + p * 0.215) * (0.78 + tuft * 0.58),
+          u = x + Math.cos(t) * h * 0.24,
+          v = z + Math.sin(t) * h * 0.24
+        const shadeIndex = Math.floor(bloom * 28 + Math.sin(x * 0.4) * 3 + z * 0.51)
+        const c = petals[q > 0.93 ? 6 : Math.abs(shadeIndex) % 6]
         flora.face(
-          new V(x - 0.009, y - 0.03, z),
-          new V(x + 0.009, y - 0.03, z),
-          new V(x, y + h, z),
-          '#587426',
+          new V(x - 0.012, y - 0.025, z),
+          new V(x + 0.012, y - 0.025, z),
+          new V(u + 0.009, y + h, v),
+          '#668541',
+          new V(u - 0.009, y + h, v),
+          new V(0.25, 1, 0).normalize(),
         )
-        blossom(
-          flora,
-          x,
-          y + h,
-          z,
-          0.052 + q * 0.057,
-          petals[Math.abs(Math.floor(x * 0.48) + Math.floor(z * 0.61)) % 5],
-        )
-      } else if (i < size * size * (Math.hypot(X + size / 2, Z + size / 2) < 20 ? 37 : 15)) {
-        const c = color(greens[i % greens.length])
-        const tip = tone(c, 1.29 + q * 0.46 + patch * 0.105)
-        for (let j = 0; j < 3; j++) {
-          const dx = 0.092 * Math.cos(t + j * 2),
-            dz = 0.092 * Math.sin(t + j * 2)
+        blossom(flora, u, y + h, v, 0.044 + q * 0.046, c)
+        if (shadeIndex % 3 === 0) {
           flora.face(
-            new V(x - dz * 0.37, y - 0.035, z + dx * 0.37),
-            new V(x + dz * 0.37, y - 0.035, z - dx * 0.37),
-            new V(x + dx, y + (0.081 + p * 0.113) * (0.9 + patch * 0.18), z + dz),
-            c,
-            undefined,
-            new V(dx * 5, 1, dz * 5).normalize(),
+            new V(u - 0.007, y + h, v),
+            new V(u + 0.007, y + h, v),
+            new V(u + 0.004, y + h + 0.13, v),
+            '#668541',
+            new V(u - 0.004, y + h + 0.13, v),
+            new V(0, 1, 0),
           )
-          tip.toArray(flora.rgb, flora.rgb.length - 3)
+          for (let j = 1; j < 4; j++) blossom(flora, u, y + h + j * 0.043, v, 0.051 - j * 0.008, c)
         }
-      }
+      } else if (pick < 0.12 + tuft * 0.89 + 0.38 * fringe) {
+        const c = tone(greens[Math.floor(q * greens.length)], shade * (0.93 + tuft * 0.15))
+        const h = (0.052 + p * 0.136) * (0.49 + tuft * 0.86 + fringe * 0.87) * (1 - 0.71 * wear)
+        const n = 2 + Math.floor(2.4 * tuft + fringe * 2)
+        for (let j = 0; j < n; j++) {
+          const a = t + j * 2.38,
+            dx = Math.cos(a),
+            dz = Math.sin(a)
+          const rise = h * (0.72 + 0.29 * Math.sin(t + j * 3)),
+            w = 0.014 + 0.013 * q
+          const root = new V(x + dx * 0.022, y - 0.027, z + dz * 0.022)
+          const side = new V(dz * w, 0, -dx * w)
+          const tip = root.clone().add(new V((dx * 0.51 + 0.23) * rise, rise + 0.028, dz * rise * 0.52))
+          const norm = new V(dx * 0.32, 1, dz * 0.32).normalize()
+          const bend = root
+            .clone()
+            .lerp(tip, 0.57)
+            .add(new V(-dx * rise * 0.123, rise * 0.118, -dz * rise * 0.13))
+          const start = flora.xyz.length / 3
+          if (h > 0.144) {
+            const mid = side.clone().multiplyScalar(0.63)
+            flora.face(
+              root.clone().sub(side),
+              root.clone().add(side),
+              bend.clone().add(mid),
+              c,
+              bend.clone().sub(mid),
+              norm,
+            )
+            flora.face(bend.clone().sub(mid), bend.clone().add(mid), tip, c, undefined, norm)
+          } else flora.face(root.clone().sub(side), root.clone().add(side), tip, c, undefined, norm)
+          for (let k = start; k < flora.xyz.length / 3; k++) {
+            const lum = 0.72 + 0.52 * clamp((flora.xyz[k * 3 + 1] - y) / rise)
+            for (let l = 0; l < 3; l++) flora.rgb[k * 3 + l] *= lum
+          }
+        }
+      } else if (fringe > 0.18 && p < 0.19) {
+        const v = new V(x, y + 0.012, z),
+          d = new V(Math.cos(t) * 0.066, 0.006, Math.sin(t) * 0.066),
+          edge = new V(-d.z * 0.4, 0.01, d.x * 0.4)
+        rocks.face(
+          v.clone().sub(d),
+          v.clone().add(edge),
+          v.clone().add(d),
+          q < 0.48 ? '#ae844a' : '#917042',
+          v.clone().sub(edge),
+          new V(0, 1, 0),
+        )
+      } else if (p < 0.021) rocks.blob(x, y, z, 0.07, 0.041, 0.055, stone[i % 4], true)
+      while (flex.length < flora.xyz.length / 3) flex.push(Math.max(0, flora.xyz[flex.length * 3 + 1] - y))
     }
     const grasses = flora.mesh(wind, false)
+    grasses.geometry.setAttribute('flex', new T.Float32BufferAttribute(flex, 1))
     grasses.layers.set(1)
     g.add(grasses)
   }
@@ -353,6 +266,7 @@ export function fence(a: Item, f: Field) {
   const b = new Batch(true),
     wall = a.kind === 'Wall',
     pts = samples(a, wall ? 0.64 : 1.22)
+  const perches: T.Vector3[] = []
   let prev: T.Vector3 | undefined
   for (const [index, p] of pts.entries()) {
     const sample = f.at(p.x, p.z)
@@ -368,6 +282,7 @@ export function fence(a: Item, f: Field) {
     b.part('span' + index, wall ? 'stone' : 'timber', (0.16 * index) / pts.length)
     const v = new V(p.x, sample.y, p.z)
     if (!wall) {
+      perches.push(new V(v.x, v.y + a.h * 1.047 + 0.164, v.z))
       b.box(
         v.x,
         v.y + a.h * 0.46,
@@ -385,6 +300,7 @@ export function fence(a: Item, f: Field) {
         const d = v.clone().sub(prev),
           mid = v.clone().lerp(prev, 0.5)
         const n = Math.ceil(a.h / 0.29)
+        perches.push(new V(mid.x, mid.y + a.h * (1 - 0.17 / n) + 0.158, mid.z))
         for (let j = 0; j < n; j++)
           b.box(
             mid.x,
@@ -412,5 +328,7 @@ export function fence(a: Item, f: Field) {
     }
     prev = v
   }
-  return b.mesh(solid)
+  const mesh = b.mesh(solid)
+  mesh.userData.perches = perches
+  return mesh
 }

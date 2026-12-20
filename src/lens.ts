@@ -22,8 +22,8 @@ void main(){
   vec2 unit=texel*clamp(100./z,2.,9.);
   float contact=occlusion(unit*vec2(1.,0.),z)+occlusion(unit*vec2(0.,1.),z)
     +occlusion(unit*vec2(1.22,1.22),z)+occlusion(unit*vec2(1.22,-1.22),z);
-  float falloff=smoothstep(.105,.42,abs(z/focal-1.));
-  float radius=z>planes.y*.99?0.:falloff*mix(2.1,4.7,cinema);
+  float falloff=smoothstep(.128,z<focal?.51:.43,abs(z/focal-1.));
+  float radius=z>planes.y*.99?0.:falloff*mix(2.05,4.33,cinema);
   vec3 rgb=texture2D(colour,coord).rgb;
   float weight=1.;
   vec2 dir=vec2(.0,1.);
@@ -32,7 +32,7 @@ void main(){
     vec2 tap=texel*dir*sqrt((float(i)+.5)/12.);
     if(radius>.08){
       vec2 uv=coord+tap*radius;
-      float w=smoothstep(-2.,-.35,eyeZ(uv)-z);
+      float w=smoothstep(-1.38,-.2,eyeZ(uv)-z);
       rgb+=texture2D(colour,uv).rgb*w;
       weight+=w;
     }
@@ -43,7 +43,7 @@ void main(){
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
   }
   rgb/=weight;
-  rgb*=1.-.085*contact*(1.-falloff*.8);
+  rgb*=1.-.109*contact*(1.-falloff*.8);
   rgb+=bloom*(lamps*mix(.1,.17,cinema)/12.);
   gl_FragColor=vec4(rgb,1.);
   #include <tonemapping_fragment>

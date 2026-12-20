@@ -46,7 +46,7 @@ function key(
   }
 }
 const keys = [
-  key(0, 146, 42, 0x91b4ff, 1.62, 0x829fff, 0x625ab2, 0.96, 0x3850a2, 0.44, 1, 1),
+  key(0, 146, 42, 0xa6caff, 1.68, 0x8db1ef, 0x6b6592, 0.96, 0x3850a2, 0.44, 1, 1),
   key(4, 113, 27, 0xa5bfff, 0.87, 0x94adff, 0x675682, 0.89, 0x565ea5, 0.56, 0.92, 1),
   key(5.8, 97, 9, 0xffc69e, 1.24, 0xb5bbff, 0xa48098, 1.33, 0xf4b8bf, 1.17, 0.46, 1.04),
   key(7, 78, 23, 0xffd8ac, 3.4, 0xb9d4ff, 0xcbacb6, 1.55, 0xf9d8cd, 0.98, 0.06, 1.07),
@@ -54,9 +54,9 @@ const keys = [
   key(12, -24, 53, 0xffedca, 3.52, 0xaaceff, 0xc3b99f, 1.45, 0xb2dbf0, 0.36, 0, 1),
   key(15, -58, 34, 0xffdfac, 3.94, 0xb1cdff, 0xb7a58d, 1.43, 0xd4e0ea, 0.39, 0, 1.01),
   key(17, -139, 21, 0xffb552, 5.0, 0xb9d4ff, 0xdbab86, 1.42, 0xffbf68, 0.81, 0.1, 1.07),
-  key(18, -148, 10, 0xff905d, 3.58, 0xa6adff, 0xb37486, 1.3, 0xf99d93, 0.88, 0.55, 1.04),
+  key(18, -148, 10, 0xffab72, 3.69, 0xadcbf7, 0xaf9792, 1.35, 0xfab88e, 0.72, 0.55, 1.04),
   key(19, -154, 19, 0x8c99ff, 1.13, 0x9babff, 0x966ea0, 1.33, 0xaf8bdb, 0.68, 0.89, 1.04),
-  key(21, -184, 36, 0x8eafff, 1.71, 0x86a0ff, 0x6357a6, 1.02, 0x4258b1, 0.48, 1, 1),
+  key(21, -184, 36, 0x8eafff, 1.71, 0x8ca9f2, 0x67638d, 1.02, 0x4258b1, 0.48, 1, 1),
 ]
 export type Daylight = ReturnType<typeof key>
 export function mixLight(out: Daylight, a: Daylight, b: Daylight, t: number) {

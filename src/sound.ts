@@ -1,3 +1,6 @@
+import { breeze } from './weather'
+import { dist, type Point } from './world'
+import type { Stage } from './scene'
 import type { Settings } from './storage'
 import type { Kind } from './world'
 type Material = 'soil' | 'stone' | 'wood' | 'leaf' | 'water' | 'gravel'
@@ -47,7 +50,12 @@ function strike(ctx: AudioContext, material: Material) {
 export class Sound {
   ctx?: AudioContext
   bus?: GainNode
-  breeze?: GainNode
+  ambience?: GainNode
+  gusts: { gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode }[] = []
+  bird = 3
+  bleat = 18
+  tick = 0
+  steps: number[] = []
   bank = new Map<Material, AudioBuffer[]>()
   last = -1
   constructor(public options: Settings) {}
@@ -59,44 +67,138 @@ export class Sound {
     const c = (this.ctx = new AudioContext())
     this.bus = c.createGain()
     this.bus.connect(c.destination)
-    const noise = c.createBuffer(1, c.sampleRate * 8, c.sampleRate)
-    const data = noise.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    const breeze = (this.breeze = c.createGain())
-    breeze.connect(this.bus)
-    const wind = c.createBufferSource()
-    wind.buffer = noise
-    wind.loop = true
-    const filter = c.createBiquadFilter()
-    filter.frequency.value = 338
-    const swell = c.createOscillator(),
-      depth = c.createGain()
-    swell.frequency.value = 0.052
-    depth.gain.value = 121
-    swell.connect(depth).connect(filter.frequency)
-    swell.start()
-    wind.connect(filter).connect(breeze)
-    wind.start()
+    this.ambience = c.createGain()
+    this.ambience.connect(this.bus)
+    for (const [i, length] of [7.17, 11.41, 9.34].entries()) {
+      const noise = c.createBuffer(1, Math.round(c.sampleRate * length), c.sampleRate)
+      const data = noise.getChannelData(0)
+      for (let j = 0; j < data.length; j++) data[j] = Math.random() * 2 - 1
+      const wind = c.createBufferSource(),
+        filter = c.createBiquadFilter(),
+        gain = c.createGain(),
+        pan = c.createStereoPanner()
+      wind.loop = true
+      wind.buffer = noise
+      filter.type = i ? 'bandpass' : 'lowpass'
+      filter.frequency.value = [300, 2300, 640][i]
+      filter.Q.value = i ? 0.84 : 0.42
+      gain.gain.value = 0
+      wind.connect(filter).connect(gain).connect(pan).connect(this.ambience)
+      wind.start()
+      this.gusts.push({ gain, filter, pan })
+    }
     this.adjust()
-    setInterval(() => {
-      if (document.hidden || !this.options.nature || Math.random() > 0.56) return
-      const pitch = 1660 + Math.random() * 650,
-        pan = Math.random() * 2 - 1
-      for (let i = 0; i < 1 + Math.random() * 3; i++)
-        this.note(
-          pitch * (0.86 + 0.26 * Math.random()),
-          0.18 + Math.random() * 0.12,
-          this.options.nature * 0.031,
-          i * 0.237,
-          0.82 + Math.random() * 0.58,
-          pan,
-        )
-    }, 7100)
+  }
+  environment(dt: number, s: Stage) {
+    if (!this.ctx || this.options.mute || !this.options.nature) return
+    this.tick += dt
+    if (this.tick < 0.11) return
+    this.bird -= this.tick
+    this.bleat -= this.tick
+    this.tick = 0
+    const now = this.ctx.currentTime,
+      { life, aim, camera } = s,
+      { wildlife, t } = life
+    const wind = breeze(aim.x, aim.z, t),
+      quiet = s.director.active ? 0.56 : 1
+    const right = camera.matrixWorld.elements
+    const spatial = (p: Point) => {
+      const gap = dist(p, aim),
+        depth = dist(p, camera.position)
+      return {
+        pan: Math.tanh(((p.x - aim.x) * right[0] + (p.z - aim.z) * right[2]) * 0.12) * 0.73,
+        level: quiet / (1 + gap * 0.143 + depth * 0.041),
+      }
+    }
+    const closest = wildlife.ponds.reduce<Point | undefined>(
+      (a, v) => (a && dist(a, aim) < dist(v, aim) ? a : v),
+      undefined,
+    )
+    const pond = closest ? spatial(closest) : { level: 0, pan: 0 }
+    for (const [i, { gain, filter, pan }] of this.gusts.entries()) {
+      gain.gain.setTargetAtTime(
+        [
+          quiet * (0.066 + 0.093 * wind),
+          quiet * (0.004 + 0.018 * wind ** 2),
+          pond.level * (0.041 + 0.013 * Math.sin(t * 1.47)),
+        ][i],
+        now,
+        0.31,
+      )
+      filter.frequency.setTargetAtTime(
+        [214 + 274 * wind, 1550 + 1510 * wind, 723 + 176 * Math.sin(t * 2.12)][i],
+        now,
+        0.29,
+      )
+      pan.pan.setTargetAtTime(i === 2 ? pond.pan : 0.24 * Math.sin(0.23 * t + i), now, 0.47)
+    }
+    const nature = this.options.nature
+    if (this.bird <= 0) {
+      const birds = wildlife.birds.filter((a) => a.state === 'perched')
+      const b = birds[Math.floor(Math.random() * birds.length)]
+      if (b && s.light.state.lamps < 0.56) {
+        const { level, pan } = spatial(b.g.position)
+        const pitch = 1860 + Math.random() * 890
+        for (let j = 0; j < 2 + Math.random() * 3; j++) {
+          const rise = j % 2 === 0
+          this.note(
+            pitch * (rise ? 0.84 : 1.19),
+            0.112 + 0.092 * Math.random(),
+            nature * 0.046 * level,
+            j * 0.173,
+            rise ? 1.57 : 0.65,
+            pan,
+          )
+        }
+        this.bird = 13 + Math.random() * 27
+      } else this.bird = 3
+    }
+    for (const [i, a] of life.flock.entries()) {
+      if (!a.g.visible) continue
+      const { level, pan } = spatial(a.g.position)
+      if (this.bleat <= 0 && (a.state === 'standing' || a.state === 'looking')) {
+        this.call(nature * level * 0.12, pan, 180 / a.scale)
+        this.bleat = 45 + Math.random() * 82
+      }
+      const foot = Math.floor(a.pace * 4)
+      if (a.speed > 0.23 && this.steps[i] !== foot && level > 0.225)
+        this.sample('soil', level * nature * 0.136, 0, pan)
+      this.steps[i] = foot
+    }
+  }
+  // A brief voiced reed with pitch tremor, a nasal formant and a breathy tail.
+  private call(volume: number, pan: number, pitch: number) {
+    const c = this.ctx!
+    const signal = c.createBuffer(1, Math.floor(0.81 * c.sampleRate), c.sampleRate)
+    const samples = signal.getChannelData(0)
+    let phase = 0
+    for (let i = 0; i < samples.length; i++) {
+      const u = i / samples.length
+      const vibrato = Math.sin(u * 37 + Math.sin(u * 7))
+      phase += (Math.PI * 2 * pitch * (0.87 + 0.26 * Math.sin(u * 3.6) + 0.028 * vibrato)) / c.sampleRate
+      const voice =
+        0.37 * Math.sin(phase) +
+        0.28 * Math.sin(phase * 2) +
+        0.17 * Math.sin(phase * 3) +
+        0.34 * Math.sin(phase * 4) +
+        0.24 * Math.sin(phase * 5) +
+        0.11 * Math.sin(phase * 7)
+      samples[i] =
+        (voice + 0.029 * (Math.random() - 0.5)) * Math.sin(Math.PI * u) ** 0.73 * (0.83 + 0.16 * vibrato)
+    }
+    const source = c.createBufferSource(),
+      stereo = c.createStereoPanner(),
+      gain = c.createGain()
+    source.buffer = signal
+    gain.gain.value = volume
+    stereo.pan.value = pan
+    source.connect(gain).connect(stereo).connect(this.bus!)
+    source.start()
   }
   adjust() {
     if (!this.ctx) return
     this.bus!.gain.setTargetAtTime(this.options.mute ? 0 : this.options.master, this.ctx.currentTime, 0.04)
-    this.breeze!.gain.setTargetAtTime(this.options.nature * 0.098, this.ctx.currentTime, 0.1)
+    this.ambience!.gain.setTargetAtTime(this.options.nature, this.ctx.currentTime, 0.1)
   }
   note(freq: number, length: number, volume: number, delay = 0, ratio = 1, pan = 0) {
     const c = this.ctx
@@ -116,7 +218,7 @@ export class Sound {
     osc.start(t)
     osc.stop(t + length)
   }
-  sample(type: Material, volume: number, delay = 0) {
+  sample(type: Material, volume: number, delay = 0, stereo?: number) {
     if (!this.ctx || !this.bus || !volume) return
     const c = this.ctx
     const bank = this.bank.get(type) ?? []
@@ -128,7 +230,7 @@ export class Sound {
     node.buffer = bank[Math.floor(Math.random() * bank.length)]
     node.playbackRate.value = 0.88 + 0.24 * Math.random()
     gain.gain.value = volume
-    pan.pan.value = Math.random() * 0.25 - 0.125
+    pan.pan.value = stereo ?? Math.random() * 0.25 - 0.125
     node.connect(gain).connect(pan).connect(this.bus)
     node.start(c.currentTime + delay)
   }

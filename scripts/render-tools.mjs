@@ -15,7 +15,7 @@ try {
     const { architecture } = await import('/src/architecture.ts')
     const { fence, vegetation, terrain } = await import('/src/garden.ts')
     const { range } = await import('/src/light.ts')
-    range.value = 2
+    range.value = 12
     const size = 156,
       out = document.createElement('canvas')
     out.width = size * 4

@@ -127,6 +127,7 @@ export class Editor {
     s.before = () => this.flush()
     s.after = () => this.controls()
     s.anim = (dt) => {
+      this.audio.environment(dt, s)
       if (this.world.auto) this.world.hour = (this.world.hour + dt * 0.066) % 24
     }
     window.addEventListener('pointerdown', () => this.audio.start(), { capture: true })

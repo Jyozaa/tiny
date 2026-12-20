@@ -240,7 +240,7 @@ export function ui(e: Editor) {
     next: () => {
       const d = e.stage.director
       d.next(e.stage.view, e.stage.field)
-      if (d.still) Object.assign(e.stage.view, d.to)
+      if (d.still) d.settle(e.stage.view)
       e.panel = ''
     },
     reset: () => e.timer('reset'),

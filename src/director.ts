@@ -1,5 +1,6 @@
 import { building, clamp, dist, inside, path, type World, type Point } from './world'
 import { Field, smooth } from './field'
+import { skyline } from './habitat'
 type View = World['camera']
 export function offset(v: View, d: number) {
   return { x: v.x + Math.sin(v.yaw) * d, z: v.z + Math.cos(v.yaw) * d }
@@ -8,17 +9,16 @@ export function safe(v: View, f: Field, aspect: number, aim = f.height(v) + 2.12
   const d = v.distance * clamp(1.14 / aspect, 1, 1.64) * Math.cos(v.tilt)
   const p = offset(v, d)
   let rise = Math.max(f.height(p) + 1 - aim, d * Math.tan(v.tilt))
+  if (trees) return Math.max(rise, skyline(f, p) + 0.4 - aim)
   for (const a of f.near(p.x, p.z, 1)) {
-    if (trees && (a.kind === 'Tree' || a.kind === 'Blossom') && dist(a, p) < a.w * 0.59 + 0.5)
-      rise = Math.max(rise, f.height(a) + a.w * 1.72 + 0.3 - aim)
     if (building(a) && inside(a, p, a.eaves + 0.6))
       rise = Math.max(rise, f.base(a).y + a.h + (a.flat ? 0.6 : a.pitch) + 1.28 - aim)
   }
   return rise
 }
-function score(v: View, f: Field, aspect: number) {
+function score(v: View, f: Field, aspect: number, eye = 2.12) {
   const n = v.distance * clamp(1.14 / aspect, 1, 1.64) * Math.cos(v.tilt),
-    start = f.height(v) + 2.12
+    start = f.height(v) + eye
   let cost = 0
   for (let i = 2; i <= 16; i++) {
     const p = offset(v, (n * i) / 16),
@@ -26,6 +26,7 @@ function score(v: View, f: Field, aspect: number) {
     if (f.height(p) > height - 0.55) cost += 50
     for (const a of f.near(p.x, p.z, 0.6)) {
       const tree = a.kind === 'Tree' || a.kind === 'Blossom'
+      if (tree ? dist(a, v) < 0.1 : building(a) && inside(a, v)) continue
       if (!(tree ? dist(a, p) < a.w * 0.47 : building(a) && inside(a, p, a.eaves + 0.45))) continue
       if (
         f.height(a) + (tree ? a.w * 1.5 : f.base(a).y - f.height(a) + a.h + (a.flat ? 0.5 : a.pitch)) >
@@ -46,11 +47,12 @@ export function between(a: View, b: View, t: number) {
   return frame
 }
 const steps = 48
-export function route(a: View, b: View, f: Field, aspect: number) {
+export function route(a: View, b: View, f: Field, aspect: number, start = 2.12, end = 2.12) {
   const clearance = Array.from({ length: steps + 1 }, (_, i) => {
     const v = between(a, b, i / steps)
     return (
-      safe(v, f, aspect, undefined, true) - v.distance * clamp(1.14 / aspect, 1, 1.64) * Math.sin(v.tilt)
+      safe(v, f, aspect, f.height(v) + start + (end - start) * smooth(i / steps), true) -
+      v.distance * clamp(1.14 / aspect, 1, 1.64) * Math.sin(v.tilt)
     )
   })
   // Widen obstacles into eased ascents and descents, so the camera starts
@@ -59,7 +61,16 @@ export function route(a: View, b: View, f: Field, aspect: number) {
     clearance.reduce((y, n, j) => Math.max(y, n * (1 - smooth((Math.abs(i - j) - 1) / 14))), 0),
   )
 }
-export function plan(f: Field, index: number, yaw: number, from?: View, aspect = 1.5): View {
+export function plan(
+  f: Field,
+  index: number,
+  yaw: number,
+  from?: View,
+  aspect = 1.5,
+  animal?: Point,
+  eye = 2.12,
+  prior = 2.12,
+): View {
   const homes = f.items.filter(building),
     water = f.items.find((a) => a.kind === 'Pond'),
     lane = f.items.find(path)
@@ -67,7 +78,7 @@ export function plan(f: Field, index: number, yaw: number, from?: View, aspect =
   let target: Point = subject ?? water ?? lane ?? { x: 0, z: 0 },
     tilt = 0.36,
     distance = 25
-  switch (index % 5) {
+  switch (index % 8) {
     case 0:
       if (homes.length) {
         target = homes.reduce((p, a) => ({ x: p.x + a.x / homes.length, z: p.z + a.z / homes.length }), {
@@ -79,17 +90,41 @@ export function plan(f: Field, index: number, yaw: number, from?: View, aspect =
       tilt = 0.56
       break
     case 1:
-      if (water) target = { x: (water.x + target.x) / 2, z: (water.z + target.z) / 2 }
-      tilt = 0.24
+      if (water) {
+        target = water
+        distance = 9.5
+      }
+      tilt = 0.113
       break
     case 2:
       distance = subject ? clamp((subject.h + subject.pitch + 2) * 2.63, 15, 38) : 18
-      tilt = 0.28
+      tilt = 0.055
       break
     case 3:
       if (lane) target = lane.points[Math.floor(lane.points.length * 0.36)]
       tilt = 0.46
       distance = 22
+      break
+    case 5: {
+      if (animal) {
+        target = animal
+        distance = 10
+        tilt = 0.193
+      }
+      break
+    }
+    case 6: {
+      const woods = f.items.filter(
+        (a) => (a.kind === 'Tree' || a.kind === 'Blossom') && dist(a, { x: 0, z: 0 }) < 16 && f.visible(a),
+      )
+      if (woods.length) target = woods[Math.floor(index / 8) % woods.length]
+      tilt = 0.209
+      distance = 13
+      break
+    }
+    case 7:
+      tilt = 0.139
+      distance = subject ? clamp(subject.w * 2.9, 12, 23) : 18
       break
     case 4: {
       const group = homes.filter((h) => dist(h, target) < 9)
@@ -105,22 +140,34 @@ export function plan(f: Field, index: number, yaw: number, from?: View, aspect =
   let best: View = { x: target.x, z: target.z, tilt, distance, yaw },
     min = Infinity
   const sign = Math.sin(index * 2.4) > 0.25 ? -1 : 1
-  for (const delta of [0.39, -0.58, 0.93, -1.18, 1.63, -1.65]) {
-    const v = { x: target.x, z: target.z, tilt, distance, yaw: yaw + sign * delta }
-    let cost = score(v, f, aspect) + Math.abs(delta) * 2 + (delta < 0 ? 1 : 0)
-    if (from) {
-      const heights = route(from, v, f, aspect)
-      cost += Math.max(...heights) * 8 + heights.at(-1)! * 13
-      for (let i = 1; i < 5; i++) cost += score(between(from, v, i / 5), f, aspect) * 0.11
+  const scales = tilt < 0.3 ? [1, 0.87, 0.73] : [1]
+  const ratio = clamp(1.14 / aspect, 1, 1.64)
+  for (const scale of scales)
+    for (const delta of [0.39, -0.58, 0.93, -1.18, 1.63, -1.65, 2.24, -2.38, 1.96, -1.98]) {
+      const v = { x: target.x, z: target.z, tilt, distance: distance * scale, yaw: yaw + sign * delta }
+      const rise = safe(v, f, aspect, f.height(v) + eye, true) - v.distance * ratio * Math.sin(tilt)
+      let cost = rise * 28 + (1 - scale) * 57 + Math.abs(delta) * 6 + (delta < 0 ? 1 : 0)
+      if (cost >= min) continue
+      cost += score(v, f, aspect, eye) * 2
+      if (cost >= min) continue
+      if (from) {
+        const heights = route(from, v, f, aspect, prior, eye)
+        cost += Math.max(...heights) * 4 + heights.at(-1)! * 21 + heights[0] * 13
+        for (let i = 1; i < 5; i++) cost += score(between(from, v, i / 5), f, aspect) * 0.11
+      }
+      if (cost < min) {
+        min = cost
+        best = v
+      }
     }
-    if (cost < min) {
-      min = cost
-      best = v
-    }
-  }
   return best
 }
 export class Director {
+  eyeHeight = 2.12
+  private startLift = 0
+  private startHeight = 2.12
+  private endHeight = 2.12
+  flock: () => Point[] = () => []
   active = false
   still = false
   speed = 1
@@ -135,24 +182,46 @@ export class Director {
   start(v: View, f: Field) {
     this.active = true
     this.index = -1
+    this.eyeHeight = 2.12 - 1.45 * smooth((10 - v.distance) / 5)
     this.lift = 0
     this.next(v, f)
   }
   next(v: View, f: Field) {
     this.from = { ...v }
-    this.to = plan(f, ++this.index, v.yaw, v, this.aspect)
-    this.elevations = route(v, this.to, f, this.aspect)
+    this.index++
+    const flock = this.flock()
+    const animal = flock[Math.floor(this.index / 8) % Math.max(flock.length, 1)]
+    this.startLift = this.lift
+    this.startHeight = this.eyeHeight
+    this.endHeight = [2.12, 1.28, 3.12, 1.5, 2.12, animal ? 0.72 : 2.12, 2.6, 2.22][this.index % 8]
+    this.to = plan(f, this.index, v.yaw, v, this.aspect, animal, this.endHeight, this.startHeight)
+    this.elevations = route(v, this.to, f, this.aspect, this.startHeight, this.endHeight)
     this.elapsed = 0
-    this.transit = (this.index ? 10 : 5) + Math.abs(this.to.yaw - v.yaw) * 4 + dist(this.to, v) * 0.34
+    this.transit =
+      (this.index ? 11 : 6) +
+      Math.abs(this.to.yaw - v.yaw) * 5 +
+      dist(this.to, v) * 0.43 +
+      Math.max(...this.elevations) * 0.41
+  }
+  settle(v: View) {
+    this.elapsed = this.transit + 5
+    Object.assign(v, this.to)
+    this.eyeHeight = this.endHeight
+    this.lift = 0
   }
   step(dt: number, v: View, f: Field) {
     if (this.still || !this.speed) return
     this.elapsed += dt * this.speed
     const t = clamp(this.elapsed / this.transit)
+    this.eyeHeight = this.startHeight + (this.endHeight - this.startHeight) * smooth(t)
     Object.assign(v, between(this.from, this.to, t))
     const u = t * steps,
       i = Math.min(steps - 1, Math.floor(u))
-    this.lift = this.elevations[i] * (1 - (u - i)) + this.elevations[i + 1] * (u - i)
-    if (this.elapsed > this.transit + 8 + ((this.index * 7) % 12)) this.next(v, f)
+    const needed = this.elevations[i] * (1 - (u - i)) + this.elevations[i + 1] * (u - i)
+    this.lift = this.startLift + (needed - this.startLift) * smooth(t * 6)
+    // A safety margin needed earlier in the shot must not raise the final
+    // composition. The live clearance test still protects the landing point.
+    this.lift *= 1 - smooth((this.elapsed - this.transit) / 5)
+    if (this.elapsed > this.transit + 21 + ((this.index * 7) % 16)) this.next(v, f)
   }
 }

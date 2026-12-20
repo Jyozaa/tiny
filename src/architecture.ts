@@ -5,7 +5,7 @@ import { Batch, V, tone } from './mesh'
 import { angle, building, globalPoint, inside, random, tau, type Item } from './world'
 import { Field } from './field'
 import { flag, glass, solid } from './light'
-import { blossom } from './garden'
+import { blossom } from './flower'
 
 const oak = '#75513e',
   edge = '#946347',
@@ -38,7 +38,7 @@ function opening(
   }
   if (type === 'Door') {
     const w = Math.min(0.47, span * 0.32),
-      h = 1.13
+      h = 1.074 + rand() * 0.098
     b.box(x, y + h * 0.5, z, w * 2, h, 0.13, shadow)
     for (let i = 0; i < 7; i++) {
       const u = ((i - 3) * w) / 3.5,
@@ -75,9 +75,9 @@ function opening(
     if (span > 1.4) lantern(b, l, x + w + 0.29, y + 1.42, z + 0.09)
     return
   }
-  const w = Math.min(0.68, span * 0.49),
-    v = y + 1.014,
-    h = 0.876
+  const w = Math.min(0.636 + rand() * 0.072, span * 0.49),
+    v = y + 0.996 + rand() * 0.036,
+    h = 0.827 + rand() * 0.068
   b.box(x, v, z, w + 0.14, h + 0.15, 0.13, shadow)
   l.box(x, v, z + 0.077, w, h, 0.046, '#394853')
   for (const j of [-1, 1]) {
@@ -221,7 +221,16 @@ export function architecture(a: Item, f: Field) {
           d * 0.5 * Math.cos(u),
           Math.atan2(Math.sin(u) * d, Math.cos(u) * w),
         )
-        b.box(0, v, 0, width * 0.996, row - 0.009, 0.118 + r() * 0.034, tone(a.wall, 0.77 + r() * 0.31))
+        b.box(
+          0,
+          v,
+          0,
+          width * 0.987,
+          row - 0.011 - r() * 0.008,
+          0.118 + r() * 0.034,
+          tone(a.wall, (0.79 + r() * 0.29) * (j === 0 ? 0.78 : 1)),
+          (r() - 0.5) * 0.014,
+        )
       } else {
         const count = Math.ceil(width / 0.6),
           bw = width / count
@@ -236,9 +245,10 @@ export function architecture(a: Item, f: Field) {
             v,
             z,
             bw * (short ? 0.5 : 1) - 0.009 + shift(k + 1) - shift(k),
-            row - 0.009,
+            row - 0.011 - r() * 0.008,
             0.133 + r() * 0.038,
-            tone(masonry ? a.wall : sand, 0.7 + 0.33 * r()),
+            tone(masonry ? a.wall : sand, (0.73 + 0.34 * r()) * (v < 0.2 ? 0.78 : 1)),
+            (r() - 0.5) * 0.016,
           )
         }
       }
@@ -326,16 +336,27 @@ export function architecture(a: Item, f: Field) {
       const x = -width / 2 + (k + 0.5) * span
       b.part('brace' + i + ':' + k, 'timber', 0.09)
       if (a.finish === 'Timber' && k && !tower) {
-        b.box(x - span * 0.5, h * 0.5, z + 0.016, 0.112, h, 0.123, oak)
+        const grain = random(a.seed + i * 907 + k * 23)
+        b.box(
+          x - span * 0.5,
+          h * 0.5,
+          z + 0.016,
+          0.103 + grain() * 0.021,
+          h,
+          0.123,
+          tone(oak, 0.9 + grain() * 0.17),
+        )
         for (let j = 1; j <= levels; j++)
           for (const sign of [-1, 1]) {
             const v = (j * h) / levels
+            if (sign === 1)
+              b.box(x - span * 0.5, v - 0.415, z + 0.099, 0.037, 0.037, 0.025, tone(oak, 0.56))
             b.beam(
               new V(x - span * 0.5, v - 0.51, z + 0.035),
               new V(x - span * 0.5 + sign * 0.43, v - 0.06, z + 0.035),
-              0.087,
+              0.081 + grain() * 0.015,
               0.12,
-              oak,
+              tone(oak, 0.91 + grain() * 0.15),
             )
           }
       }
@@ -506,13 +527,15 @@ export function architecture(a: Item, f: Field) {
     [0.22 * w, d * 0.15],
   ].find(([x, z]) => !covered(x, z, h, 0.48)) ?? [0, 0]
   if (a.chimney && !tower && !covered(cx, cz, h, 0.48)) {
-    const top = h + (a.flat ? 0.84 : p + 0.72)
+    const top = h + (a.flat ? 0.84 : p + 0.66) + random(a.seed + 316)() * 0.215
     roof.box(cx, (h + top) * 0.5, cz, 0.5, top - h, 0.51, '#9a7356')
     for (let i = 0; i < (top - h) / 0.23; i++)
       for (const j of [-1, 1])
         roof.box(cx + j * 0.144, h + 0.23 * i, cz, 0.28, 0.219, 0.555, tone(sand, 0.66 + 0.38 * r()))
     roof.box(cx, top, cz, 0.687, 0.168, 0.68, sand)
     roof.box(cx, top + 0.166, cz, 0.39, 0.213, 0.394, edge)
+    roof.box(cx, top + 0.256, cz, 0.438, 0.061, 0.448, tone(edge, 1.14))
+    roof.box(cx, top + 0.29, cz, 0.33, 0.01, 0.33, '#462e27')
     g.userData.smoke = new V(cx, top + 0.32, cz)
   }
   for (const { v } of near) {

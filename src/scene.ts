@@ -4,7 +4,7 @@ import { Assembly } from './assembly'
 import { Life } from './life'
 import { Director, safe } from './director'
 import * as T from 'three'
-import { Field } from './field'
+import { Field, smooth } from './field'
 import { terrain, vegetation, fence } from './garden'
 import { architecture } from './architecture'
 import { boundary, brush, building, clamp, radius, type Item, type World } from './world'
@@ -51,6 +51,7 @@ export class Stage {
     this.view = { ...world.camera }
     this.sync()
     this.life = new Life(this)
+    this.director.flock = () => this.life.flock.filter((s) => s.g.visible).map((s) => s.g.position)
     this.resize()
     addEventListener('resize', () => this.resize())
     if (this.reduced) this.life.step(0)
@@ -127,7 +128,7 @@ export class Stage {
           ? [...new Set(a.points.flatMap((p) => f.near(p.x, p.z, 2)))]
           : f.near(a.x, a.z, radius(a))
         )
-          .filter((v) => brush(v) || (boundary(a) && building(v)))
+          .filter((v) => brush(v) || building(v))
           .map((v) => f.keys.get(v))
           .join()
       put(a.id, key, () => (boundary(a) ? fence(a, f) : vegetation(a, f)))
@@ -164,17 +165,19 @@ export class Stage {
       for (const k of Object.keys(c) as (keyof typeof c)[])
         c[k] += (this.world.camera[k] - c[k]) * (1 - Math.exp(-dt * 12))
     const d = c.distance * clamp(1.14 / this.camera.aspect, 1, 1.64)
+    const lowSubject = smooth((10 - c.distance) / 5)
+    const eye = this.director.active ? this.director.eyeHeight : 2.12 - 1.45 * lowSubject
     this.aim.set(
       c.x,
       this.aim.y +
-        (this.field.height(c) + 2.12 - this.aim.y) * (this.aim.y === 0 ? 1 : 1 - Math.exp(-dt * 4)),
+        (this.field.height(c) + eye - this.aim.y) * (this.aim.y === 0 ? 1 : 1 - Math.exp(-dt * 4)),
       c.z,
     )
     this.camera.position
       .set(Math.sin(c.yaw) * Math.cos(c.tilt), Math.sin(c.tilt), Math.cos(c.yaw) * Math.cos(c.tilt))
       .multiplyScalar(d)
       .add(this.aim)
-    const cruising = this.director.active && !this.director.still
+    const cruising = this.director.active && (!this.director.still || this.director.elapsed > 0)
     const clearance = safe(c, this.field, this.camera.aspect, this.aim.y, cruising)
     this.camera.position.y =
       this.aim.y + Math.max(clearance, Math.sin(c.tilt) * d + (cruising ? this.director.lift : 0))

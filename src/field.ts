@@ -97,7 +97,9 @@ export class Field {
       blocked = false,
       flowers = false,
       shade = 1,
-      erase = false
+      erase = false,
+      fringe = 0,
+      wear = 0
     const pos = { x, z }
     for (const { a, p } of this.bins.get(cell(x, z)) ?? []) {
       if (building(a)) {
@@ -108,6 +110,7 @@ export class Field {
             a.kind === 'Tower'
               ? Math.hypot(q.x, q.z) - a.w * 0.5
               : Math.max(Math.abs(q.x) - a.w * 0.5, Math.abs(q.z) - a.d * 0.5)
+          wear = Math.max(wear, 1 - smooth(edge / 1.12))
           shade = Math.min(shade, 0.49 + 0.51 * smooth((edge + 0.08) / 1.16))
         }
         continue
@@ -119,9 +122,12 @@ export class Field {
           road = f
           stone = a.kind === 'Stone'
         }
+        wear = Math.max(wear, 1 - smooth((d - 0.47 * a.w) / 0.69))
         if (d < a.w * 0.52 + 0.04) blocked = true
       } else if (boundary(a)) {
-        if (d < (a.kind === 'Wall' ? 0.3 : 0.13)) blocked = true
+        fringe = Math.max(fringe, 1 - smooth(d / 1.18))
+        shade = Math.min(shade, 0.62 + 0.38 * smooth(d / 0.68))
+        if (d < (a.kind === 'Wall' ? 0.3 : 0.105) * a.thickness) blocked = true
       } else if (d < a.w) {
         const t = smooth(1 - d / a.w)
         switch (a.kind) {
@@ -133,7 +139,9 @@ export class Field {
             y += (a.level - y) * smooth(2.1 * (1 - d / a.w))
             break
           case 'Pond': {
-            const v = smooth((1 - d / a.w) * 2.5)
+            const edge = 0.067 * Math.sin(x * 4.49 + z * 1.43) + 0.042 * Math.sin(z * 3.86 - x * 1.31)
+            const v = smooth((1 - (d + edge) / a.w) * 2.5)
+            fringe = Math.max(fringe, 1 - smooth(Math.abs(v - 0.25) * 3))
             y += (a.level - 0.8 - y) * v
             if (v > 0.08) water = a.level - 0.2
             break
@@ -146,7 +154,8 @@ export class Field {
             break
           default:
             if (d < a.w * (a.kind === 'Tree' || a.kind === 'Blossom' ? 0.1 : 0.39)) blocked = true
-            shade = Math.min(shade, 1 - t * 0.33)
+            fringe = Math.max(fringe, t)
+            shade = Math.min(shade, 1 - t * (a.kind === 'Rock' ? 0.56 : 0.38))
         }
       }
     }
@@ -158,6 +167,8 @@ export class Field {
       blocked: blocked || this.onSteps(pos),
       flowers,
       shade,
+      fringe,
+      wear,
       erase,
     }
   }
