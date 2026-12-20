@@ -50,7 +50,12 @@ const surfaceColor: Record<string, string> = {
  diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.71,.82,.86),vec3(1.12,1.06,.94),patina),tile);
  `,
   canopy: `
- diffuseColor.rgb*=.91+.16*vMapUv.y;
+ float leaf=mottling(vPlace*8.2)+.58*mottling(vPlace*18.);
+ float fleck=smoothstep(.82,1.04,leaf);
+ // Break up the outer contour without moving tree anchors or leaf cards.
+ float grazing=abs(dot(normalize(vNormal),normalize(vViewPosition)));
+ if(leaf<.535-.94*grazing) discard;
+ diffuseColor.rgb*=.67+.31*leaf+.34*fleck;
  `,
   ground: `
  float meadow=noise(p*1.7);
@@ -109,7 +114,7 @@ const response: Record<string, string> = {
  float transmission=(.08+.39*rim+.55*back)*(.45+.55*wrap);
  outgoingLight*=mix(vec3(.72,.87,1.15),vec3(1.),sunlight*wrap);
  outgoingLight+=diffuseColor.rgb*radiance*vec3(1.19,1.02,.81)
-    *transmission*(.08+.92*sunlight)*(.37+.34*vMapUv.y);
+    *transmission*(.08+.92*sunlight)*(.36+fleck*.37);
  `,
   wind: `
  float blade=1.-abs(dot(worldN,sunAxis));
@@ -184,8 +189,8 @@ function surface(kind = 'solid') {
    kind === 'canopy'
      ? `
  float flutter=sin(clock*4.3+position.x*8.+position.z*7.);
- transformed.x+=uv.y*weather*(.052+.021*flutter);
- transformed.y+=uv.y*.023*flutter*weather;
+ transformed.x+=weather*(.052+.021*flutter);
+ transformed.y+=.012*flutter*weather;
  `
      : ''
  }
