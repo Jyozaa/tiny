@@ -102,7 +102,7 @@ export class Bird {
     this.leg = undefined
   }
   private phase(u: number) {
-    return this.state === 'landing' ? 1 - (1 - u) ** 1.52 : this.state === 'takeoff' ? u ** 1.42 : u
+    return this.state === 'landing' ? 1 - (1 - u) ** 1.68 : this.state === 'takeoff' ? u ** 1.42 : u
   }
   step(dt: number, f: Field, posts: Vec[], others: Bird[], t: number, dark: number, edited: boolean) {
     this.elapsed += dt
@@ -132,7 +132,7 @@ export class Bird {
         this.g.position.copy(this.target)
         this.state = 'perched'
         this.elapsed = 0
-        this.duration = 7 + this.r() * 21 + dark * 27
+        this.duration = 7 + this.r() * 26 + dark * 27
       } else this.next(f, posts, others, dark)
     }
     const u = clamp(this.elapsed / this.duration),
@@ -155,7 +155,7 @@ export class Bird {
     const fold = still
       ? 1
       : this.state === 'landing'
-        ? smooth((u - 0.88) / 0.12)
+        ? smooth((u - 0.835) / 0.165)
         : this.state === 'takeoff'
           ? 1 - smooth(u * 8)
           : 0

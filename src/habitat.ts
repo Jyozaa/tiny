@@ -1,9 +1,10 @@
 import { cell, type Field } from './field'
 import { building, inside, boundary, dist, tau, type Point } from './world'
 
-export function freePasture(f: Field, p: Point, size = 0.48) {
+export function freePasture(f: Field, p: Point, size = 0.48, physicalOnly = false) {
   const { x, z } = p
-  if (f.worksite && building(f.worksite) && inside(f.worksite, p, size + 1.04)) return false
+  if (!physicalOnly && f.worksite && building(f.worksite) && inside(f.worksite, p, size + 1.04))
+    return false
   if (Math.hypot(x, z) > 22 || f.onSteps(p, size)) return false
   const ground = f.at(x, z)
   if (ground.water >= ground.y || ground.road > 0.27) return false

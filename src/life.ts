@@ -2,7 +2,7 @@ import { Skin } from './rig'
 import { Wildlife } from './wildlife'
 import { breeze } from './weather'
 import { Sheep } from './sheep'
-import { refuge, freePasture } from './habitat'
+import { refuge } from './habitat'
 import * as T from 'three'
 import { V } from './mesh'
 import { random, tau, clamp, brush, building, samples, type Item } from './world'
@@ -140,25 +140,7 @@ export class Life {
     const { field, objects } = this.stage
     if (this.stage.world.id !== this.world) this.reset()
     for (const sheep of this.flock) {
-      const p = sheep.g.position
-      if (field !== this.wildlife.field) {
-        sheep.think = 0
-        // Without motion there is no escape gait. Re-seat a stranded animal
-        // only if its actual patch was removed, flooded or covered.
-        if (!sheep.g.visible || (this.stage.reduced && !freePasture(field, p, 0.61 * sheep.scale))) {
-          const clear = refuge(
-            field,
-            p,
-            this.flock.filter((a) => a !== sheep && a.g.visible).map((a) => a.g.position),
-          )
-          sheep.g.visible = !!clear
-          if (clear) {
-            p.x = clear.x
-            p.z = clear.z
-            sheep.rig.feet.forEach((foot) => foot.plant.set(0, 0, 0))
-          }
-        }
-      }
+      if (field !== this.wildlife.field) sheep.rehome(field, this.flock, this.stage.reduced)
       if (sheep.g.visible) sheep.step(dt, field, this.flock, night.value)
     }
     let n = 0,

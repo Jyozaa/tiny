@@ -27,7 +27,7 @@ export class Wildlife {
     const fresh = !this.field
     if (fresh) this.r = random(7520)
     this.field = f
-    this.posts = perches.filter((q) => q.y > skyline(f, q, true) + 0.32)
+    this.posts = perches.filter((q) => q.y > skyline(f, q, true) + 0.255)
     if (fresh) this.birds.forEach((b) => b.reset(f, this.posts))
     const ponds = f.items.filter((a) => a.kind === 'Pond' && a.w >= 1.32)
     this.ponds = ponds
@@ -132,11 +132,12 @@ export class Wildlife {
         p.z = q.z
       }
       p.y = f.at(p.x, p.z).water + 0.011 * Math.sin(t * 2.9 + i)
-      g.rotation.z = 0.034 * Math.sin(t * 3.7 + 2 * i)
+      g.rotation.z = 0.022 * Math.sin(t * 3.7 + 2 * i) + 0.058 * Math.sin(delta) * duck.speed
+      g.rotation.x = 0.022 * Math.sin(t * 2.9 + i) - 0.071 * duck.speed
       head.position.y = 0.208 + 0.016 * Math.sin(t * 4.8 + i) * duck.speed * 3
       head.rotation.y = 0.52 * Math.sin(t * 1.08 + 2 * i)
       head.rotation.x = 0.16 * Math.cos(t * 1.43 + i) + 0.52 * Math.max(0, Math.sin(t * 0.57 + i * 2)) ** 9
-      wake.set(p.x, p.z, g.rotation.y, 0.19 + duck.speed * 2.8)
+      wake.set(p.x, p.z, g.rotation.y, 0.143 + duck.speed * 2.54)
     })
     this.flies.forEach(({ g, wings, anchor }, i) => {
       if (!g.visible) return
@@ -153,7 +154,7 @@ export class Wildlife {
         sample.erase || sample.blocked || sample.water > sample.y ? 0 : 1 - smooth((dark - 0.37) * 2),
       )
       wings.forEach(
-        (w, k) => (w.rotation.z = (k ? 1 : -1) * (0.74 + (0.18 + 0.52 * move) * Math.sin(33 * u))),
+        (w, k) => (w.rotation.z = (k ? 1 : -1) * (0.71 + (0.095 + 0.58 * move) * Math.sin(28 * u))),
       )
     })
     const { g, ears, paws } = this.rabbit
@@ -189,11 +190,14 @@ export class Wildlife {
     g.position.y = f.height(g.position) + 0.237 * jump
     const angle = Math.atan2(this.end.x - this.start.x, this.end.z - this.start.z) - g.rotation.y
     g.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-dt * 15))
-    g.rotation.x = -jump * Math.cos(this.hop * Math.PI) + 0.025 * Math.sin(t * 3)
+    const compress = Math.exp(-((this.hop - 0.91) ** 2) / 0.004) * clamp(dist(this.start, this.end) * 2)
+    g.scale.y = 1 + 0.013 * Math.sin(t * 3) - compress * 0.105
+    g.rotation.x = -0.69 * jump * Math.cos(this.hop * Math.PI) + 0.021 * Math.sin(t * 3)
     paws.forEach(
       (paw, i) => (paw.rotation.x = jump * (i % 2 ? -0.48 - 0.56 * this.hop : 1.48 - 1.83 * this.hop)),
     )
     ears.forEach((e, i) => {
+      e.rotation.x = 0.23 * jump - 0.17 * compress
       e.rotation.z = (i ? 1 : -1) * (-0.25 - 0.39 * Math.max(0, Math.sin(t * 2.1 + i)) ** 18)
       e.rotation.x = -jump * 0.67
     })

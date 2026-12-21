@@ -26,16 +26,18 @@ function coat(seed: number, c: Tint) {
       const dir = new V(x, y, z)
       let d = 1
       for (const p of locks) d = Math.min(d, p.distanceToSquared(dir))
-      const scale = 1 + 0.163 * Math.exp(-d * 29) + 0.025 * Math.sin(x * 11 + z * 18) * Math.cos(y * 19)
+      const scale = 1 + 0.113 * Math.exp(-d * 23) + 0.018 * Math.sin(x * 11 + z * 18) * Math.cos(y * 19)
       const ring = Math.pow(Math.max(0.000001, Math.cos(t)), 0.69) * scale
       const pos = new V(
-        Math.cos(a) * 0.288 * ring * (1 - 0.09 * z),
-        Math.sin(a) * 0.296 * ring + 0.016 * Math.cos(t * 4) + z * 0.022,
-        z * 0.483 * scale,
+        Math.cos(a) * (0.284 + 0.009 * Math.sin(seed)) * ring * (1 - 0.076 * z),
+        Math.sin(a) * 0.297 * ring +
+          0.013 * Math.cos(t * 4) +
+          0.069 * smooth((z - 0.12) / 0.79) * (1 + y * 0.43),
+        z * (0.485 + 0.014 * Math.cos(seed)) * scale,
       )
       b.xyz.push(pos.x, pos.y, pos.z)
       b.norm.push(x, y, z)
-      const tint = tone(c, (0.76 + 0.24 * Math.exp(-d * 28)) * (0.91 + 0.1 * y))
+      const tint = tone(c, (0.818 + 0.182 * Math.exp(-d * 24)) * (0.91 + 0.1 * y))
       b.rgb.push(tint.r, tint.g, tint.b)
       if (j) {
         const i = (j - 1) * around + k,
@@ -91,9 +93,9 @@ function model(i: number) {
   sweep(
     collar,
     [
-      [new V(0, -0.04, -0.06), 0.189],
-      [new V(0, 0.065, 0.12), 0.19],
-      [new V(0, 0.191, 0.237), 0.154],
+      [new V(0, -0.04, -0.06), 0.216],
+      [new V(0, 0.065, 0.12), 0.214],
+      [new V(0, 0.191, 0.237), 0.168],
       [new V(0, 0.233, 0.287), 0.111],
     ],
     wool,
@@ -147,9 +149,9 @@ function model(i: number) {
       ear,
       [
         [new V(), 0.036, 0.032],
-        [new V(side * 0.093, -0.007, 0.018), 0.066, 0.042],
-        [new V(side * 0.167, -0.023, 0.011), 0.049, 0.024],
-        [new V(side * 0.202, -0.046, -0.009), 0.008, 0.011],
+        [new V(side * 0.087, 0.009, 0.018), 0.066, 0.042],
+        [new V(side * 0.154, -0.016, 0.011), 0.049, 0.024],
+        [new V(side * 0.204, -0.062, -0.016), 0.008, 0.011],
       ],
       hide,
       9,
@@ -194,7 +196,7 @@ function model(i: number) {
     const x = j % 2 ? 0.15 : -0.15,
       z = j < 2 ? 0.267 : -0.273
     const start = legs.xyz.length / 3
-    const radii = [0.091, 0.078, 0.044, 0.038, 0.032, 0.046, 0.05]
+    const radii = [0.099, 0.083, 0.049, 0.037, 0.03, 0.039, 0.043]
     sweep(
       legs,
       radii.map((w, k) => [new V(x, 0.48 - k * 0.08, z), w]),
@@ -296,6 +298,26 @@ export class Sheep {
         return this.enter(pick < 0.41 ? 'walking' : pick > 0.93 - 0.32 * dark ? 'lying' : 'grazing')
     }
   }
+  // Approach warnings leave time for a walk. Once the user actually
+  // covers a patch, walking out would take the animal through a solid wall.
+  rehome(f: Field, flock: Sheep[], reduced: boolean) {
+    this.think = 0
+    const p = this.g.position
+    if (this.g.visible && freePasture(f, p, (reduced ? 0.61 : 0.51) * this.scale, !reduced)) return
+    const q = refuge(
+      f,
+      p,
+      flock.filter((o) => o !== this && o.g.visible).map((o) => o.g.position),
+    )
+    this.g.visible = !!q
+    if (!q) return
+    this.escape = undefined
+    this.speed = 0
+    p.x = q.x
+    p.z = q.z
+    for (const foot of this.rig.feet) foot.plant.set(0, 0, 0)
+    this.pose(0, f)
+  }
   // Lightweight steering decisions run at 5 Hz. Recheck the swept footprint
   // against the latest local field before taking each step.
   steer(f: Field, flock: Sheep[]) {
@@ -366,17 +388,20 @@ export class Sheep {
     this.g.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 3.6))
     const walk = this.state === 'walking' && Math.cos(turn) > 0.61
     const shuffle = this.state === 'grazing' && Math.sin(this.time * 1.24) > 0.875
-    const goal = walk ? (this.escape ? 0.85 : 0.36) : shuffle ? 0.119 : 0
+    const goal = walk ? (this.escape ? 0.85 : 0.339 + 0.014 * (this.index % 4)) : shuffle ? 0.119 : 0
     this.speed += (goal - this.speed) * (1 - Math.exp(-dt * 7))
     const a = this.g.rotation.y,
       dx = Math.sin(a) * dt * this.speed,
       dz = Math.cos(a) * dt * this.speed
     const q = { x: p.x + dx, z: p.z + dz }
     if (
-      (this.escape || freePasture(f, q, 0.61 * this.scale)) &&
+      (this.escape
+        ? freePasture(f, q, 0.47 * this.scale, true) || !freePasture(f, p, 0.47 * this.scale, true)
+        : freePasture(f, q, 0.61 * this.scale)) &&
       !flock.some(
         (o) =>
           o !== this &&
+          o.g.visible &&
           dist(o.g.position, q) < 0.72 * (o.scale + this.scale) &&
           dist(o.g.position, q) < dist(p, o.g.position),
       )
@@ -408,16 +433,18 @@ export class Sheep {
     const front = f.height(at(0, 0.31)),
       back = f.height(at(0, -0.31))
     p.y = (front + back) * 0.5
-    const bob = Math.sin(t * 2.45) * 0.005 + Math.cos(this.pace * tau * 2) * 0.014 * move
+    const tread = this.pace * tau
+    const bob = Math.sin(t * 2.45) * 0.005 + Math.cos(tread * 2) * 0.011 * move
+    body.position.x = 0.016 * Math.sin(tread - 0.41) * move
     body.position.y = 0.55 - 0.256 * down + bob
     body.rotation.x = Math.atan2(back - front, 0.62 * scale) + 0.028 * Math.sin(this.pace * tau) * move
     body.rotation.z =
       Math.atan2(f.height(at(0.17, 0)) - f.height(at(-0.17, 0)), 0.34 * scale) +
-      0.021 * move * Math.sin(this.pace * tau)
+      0.036 * move * Math.sin(this.pace * tau)
     body.scale.y = 1 + 0.012 * Math.sin(t * 2.45)
     const looking = this.state === 'looking' ? smooth(Math.min(this.elapsed, this.timer)) : 0
     const bend = this.graze * (1.405 + 0.032 * Math.sin(t * 4.8)) + this.sleep * 0.59 + down * 0.19
-    neck.rotation.x = bend + 0.037 * Math.sin(t * 1.81)
+    neck.rotation.x = bend + 0.037 * Math.sin(t * 1.81) - move * 0.039 * Math.cos(tread * 2 - 0.5)
     neck.rotation.y = (0.111 + 0.46 * looking) * Math.sin(t * 1.08) + this.sleep * 0.85
     head.rotation.x = -bend * 0.63 + 0.044 * Math.cos(t * 1.64)
     lids.scale.y = 1 - 0.93 * Math.max(this.sleep, Math.max(0, Math.sin(t * 1.02)) ** 280)
@@ -446,7 +473,9 @@ export class Sheep {
       foot.phase = phase
       const swing = phase < 0.36 && move > 0.03
       if ((!swing && dist(foot.plant, target) > 0.23 * scale) || move <= 0.03 || down > 0.02) {
-        foot.plant.lerp(target, dt === 0 ? 1 : 1 - Math.exp(-dt * 9))
+        // Leave weight on a planted hoof at rest. Replant only to turn or fold.
+        if (dt === 0 || down > 0.02 || dist(foot.plant, target) > 0.092 * scale)
+          foot.plant.lerp(target, dt === 0 ? 1 : 1 - Math.exp(-dt * 9))
         foot.next.copy(foot.plant)
       }
       if (dist(foot.next, target) > 0.55) foot.next.copy(target)

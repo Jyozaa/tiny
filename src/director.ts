@@ -1,4 +1,4 @@
-import { building, clamp, dist, inside, path, type World, type Point } from './world'
+import { angle, building, clamp, dist, inside, path, type World, type Point } from './world'
 import { Field, smooth } from './field'
 import { skyline } from './habitat'
 type View = World['camera']
@@ -152,6 +152,11 @@ export function plan(
       const v = { x: target.x, z: target.z, tilt, distance: distance * scale, yaw: yaw + sign * delta }
       const rise = safe(v, f, aspect, f.height(v) + eye, true) - v.distance * ratio * Math.sin(tilt)
       let cost = rise * 28 + (1 - scale) * 57 + Math.abs(delta) * 6 + (delta < 0 ? 1 : 0)
+      if (subject && (index % 8 === 2 || index % 8 === 7)) {
+        const facing = v.yaw - angle(subject)
+        // Prefer a readable passage or a three-quarter entrance view.
+        cost += (subject.passage ? 1 - Math.abs(Math.cos(facing)) : Math.abs(Math.cos(facing) - 0.86)) * 12
+      }
       if (cost >= min) continue
       cost += score(v, f, aspect, eye) * 2
       if (cost >= min) continue
@@ -242,6 +247,6 @@ export class Director {
     // A safety margin needed earlier in the shot must not raise the final
     // composition. The live clearance test still protects the landing point.
     this.lift *= 1 - smooth((this.elapsed - this.transit) / 5)
-    if (this.elapsed > this.transit + 21 + ((this.index * 7) % 16)) this.next(v, f)
+    if (this.elapsed > this.transit + 24 + ((this.index * 7) % 21)) this.next(v, f)
   }
 }
