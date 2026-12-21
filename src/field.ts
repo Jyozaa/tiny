@@ -104,14 +104,14 @@ export class Field {
     const pos = { x, z }
     for (const { a, p } of this.bins.get(cell(x, z)) ?? []) {
       if (building(a)) {
-        if (inside(a, pos, 0.38)) blocked = true
+        if (inside(a, pos, 0.185 + 0.059 * Math.sin(x * 7.5 - z * 4.2))) blocked = true
         if (inside(a, pos, 1.12)) {
           const q = local(a, pos)
           const edge =
             a.kind === 'Tower'
               ? Math.hypot(q.x, q.z) - a.w * 0.5
               : Math.max(Math.abs(q.x) - a.w * 0.5, Math.abs(q.z) - a.d * 0.5)
-          wear = Math.max(wear, 1 - smooth(edge / 1.12))
+          wear = Math.max(wear, 0.84 * (1 - smooth((edge + 0.07 * Math.sin(x * 6 + z * 5)) / 0.98)))
           shade = Math.min(shade, 0.49 + 0.51 * smooth((edge + 0.08) / 1.16))
         }
         continue

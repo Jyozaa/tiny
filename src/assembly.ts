@@ -10,7 +10,7 @@ type Track = {
   parts: Part[]
   age: number
 }
-const duration = { stone: 0.225, timber: 0.32, tile: 0.26, leaf: 0.56, glass: 0.27 }
+const duration = { lime: 0.24, stone: 0.225, timber: 0.32, tile: 0.26, leaf: 0.56, glass: 0.27 }
 function meshes(o: Object3D) {
   const result: Mesh[] = []
   o.traverse((m) => {
@@ -141,12 +141,13 @@ export class Assembly {
             delta[j + 2] = -0.34 * z * amount
           } else if (family === 'tile') {
             delta[j] = 0.024 * Math.sign(x) * amount
-            delta[j + 1] = 0.19 * amount
-          } else if (family === 'stone') delta[j + 1] = amount * (id === 'envelope' ? -0.045 : 0.089)
-          else if (family === 'glass') delta[j + 1] = -0.105 * amount
+            delta[j + 1] = 0.094 * amount
+          } else if (family === 'stone' || family === 'lime')
+            delta[j + 1] = amount * (id === 'envelope' ? -0.045 : 0.052)
+          else if (family === 'glass') delta[j + 1] = -0.056 * amount
           else {
-            delta[j + 1] = -0.103 * amount
-            if (!id.startsWith('span')) delta[j] = -0.027 * x * amount
+            delta[j + 1] = -0.065 * amount
+            if (!id.startsWith('span')) delta[j] = -0.012 * x * amount
           }
         }
         parts.push({ ...p, delay: previous ? 0 : p.delay })
@@ -188,7 +189,7 @@ export class Assembly {
         if (t < 1) finished = false
         let f = (1 - t) ** 3
         if (delay >= 0) {
-          if (family === 'stone')
+          if (family === 'stone' || family === 'lime')
             f = t < 0.68 ? 1 - (t / 0.68) ** 2 : -0.093 * Math.sin(((1 - t) * Math.PI) / 0.32)
           else if (family === 'timber' || family === 'leaf') f = (1 - t) ** 2 * Math.cos(t * 4.3)
           else if (family === 'tile') f = (1 - t) ** 2 * (1 + 2 * t)

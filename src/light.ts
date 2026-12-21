@@ -41,13 +41,17 @@ const volume = `
 const surfaceColor: Record<string, string> = {
   solid: `
  float timber=step(.5,vFinish)*(1.-step(1.5,vFinish));
- float tile=step(1.5,vFinish);
+ float lime=step(2.5,vFinish);
+ float tile=step(1.5,vFinish)-lime;
  float grit=mottling(vSurface*27.);
  float patina=mottling(vSurface*3.6);
  float fibre=mottling(vSurface*vec3(32.,3.5,32.)+patina*1.4);
  diffuseColor.rgb*=.844+.198*patina+.094*grit;
- diffuseColor.rgb*=mix(vec3(1.),vec3(1.03,.96,.91)*(.86+.27*fibre),timber);
- diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.71,.82,.86),vec3(1.12,1.06,.94),patina),tile);
+ diffuseColor.rgb*=mix(vec3(1.),vec3(.99,1.,1.04)*(.84+.31*fibre),timber);
+ diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.89,.89,.95),vec3(1.09,1.08,1.02),patina),tile);
+ float wash=mottling(vSurface*1.42+patina*.26);
+ diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.88,.83,.74),vec3(1.074,1.07,1.05),wash)
+   *(.82+.18*smoothstep(.17,1.05,vSurface.y+wash*.27)),lime);
  `,
   canopy: `
  float leaf=mottling(vPlace*8.2)+.58*mottling(vPlace*18.);
@@ -99,10 +103,13 @@ const response: Record<string, string> = {
  float velvet=pow(1.-abs(dot(ray,worldN)),2.);
  outgoingLight+=diffuseColor.rgb*(.067*skyTint+.046*radiance*sunlight*velvet);`,
   glass: `
- float warmth=.48+.65*mottling(vSurface*.61)+.18*fract(vPlace.y*.52);
- outgoingLight=mix(outgoingLight+skyTint*.036,vec3(2.71,1.15,.24)*warmth,pow(dark,2.2));
+ float warmth=(.46+.49*mottling(vSurface*.61)+.14*fract(vSurface.y*.52))*smoothstep(.02,.096,diffuseColor.g);
+ float glint=pow(1.-abs(dot(worldN,ray)),3.);
+ outgoingLight=outgoingLight*.66+skyTint*(.013+.14*glint)*(.65+mottling(vSurface*3.));
+ outgoingLight=mix(outgoingLight,mix(vec3(.043,.045,.059),vec3(2.62,1.21,.32),warmth),pow(dark,2.2));
  `,
   solid: `
+ outgoingLight+=diffuseColor.rgb*skyTint*vec3(.116,.105,.096)*(.43+.57*(1.-sunlight))*(1.-.72*dark);
  // Diffuse ground return, strongest on vertical faces near the meadow.
  outgoingLight+=diffuseColor.rgb*vec3(.11,.12,.06)*skyTint*(1.-dark)
    *(1.-abs(worldN.y))*exp(-max(0.,vPlace.y)*.6);
@@ -225,7 +232,7 @@ function surface(kind = 'solid') {
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
- ${kind === 'solid' ? 'roughnessFactor=clamp(.96-.14*timber-.22*tile+.08*(grit-.5),.62,1.);' : ''}`,
+ ${kind === 'solid' ? 'roughnessFactor=clamp(.949-.071*timber-.097*tile+.054*(grit-.5)+lime*.076*(wash-.5),.62,1.);' : ''}`,
         )
         .replace(
           '#include <normal_fragment_maps>',
@@ -233,7 +240,7 @@ function surface(kind = 'solid') {
  ${vegetation ? 'normal*=faceDirection;' : ''}
  ${
    kind === 'solid'
-     ? `float relief=.00113*grit+.0026*patina+.00104*timber*fibre;
+     ? `float relief=.00113*grit+.0026*patina+.00124*timber*fibre+.005*lime*wash;
  vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);
  vec3 tilt=dx*(dFdx(relief)/max(dot(dx,dx),.00001))+dy*(dFdy(relief)/max(dot(dy,dy),.00001));
  normal=normalize(normal+tilt);`

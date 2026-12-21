@@ -133,6 +133,7 @@ export class Stage {
             if (a.chimney && !b.chimney) outgoing.add('chimney')
             for (const [index, type] of Object.entries(b.bays)) {
               if (type === 'Blank' && a.bays[+index] !== 'Blank') {
+                outgoing.add('box:bay' + index + 'Window')
                 for (const prior of ['Window', 'Door', 'Lantern']) outgoing.add('bay' + index + prior)
                 outgoing.add('stair' + index)
               }
@@ -156,7 +157,8 @@ export class Stage {
           .filter((v) =>
             building(v)
               ? Math.hypot(v.x - a.x, v.z - a.z) < radius(a) + radius(v)
-              : brush(v) && f.overlaps(v, a.x, a.z, radius(a) + 4),
+              : (brush(v) || ['Tree', 'Blossom', 'Rose', 'Rock'].includes(v.kind)) &&
+                f.overlaps(v, a.x, a.z, radius(a) + 4),
           )
           .map((v) => f.keys.get(v))
           .join()

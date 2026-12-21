@@ -1,4 +1,4 @@
-import { ridge } from './roof'
+import { bow, ridge } from './roof'
 import { angle, type Item } from './world'
 import type { Batch } from './mesh'
 
@@ -44,7 +44,8 @@ export function hull(a: Item, y: number, other: Item, base: number, canopy = fal
       if (run < 0.001) return
       const k = run / other.pitch
       // Positive bow dips below its chord. Only remove fully buried material.
-      const drop = Math.max(0, other.curve) * other.pitch * 0.25
+      const drop =
+        Math.max(0, other.curve) * other.pitch * 0.25 + (other.profile === 'Hip' ? 0 : bow(other, 0))
       side(t, offset + (other.h + other.pitch - drop - 0.037) * k, k)
     }
     for (const sign of [-1, 1]) {

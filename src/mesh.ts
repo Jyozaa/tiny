@@ -21,7 +21,7 @@ export function color(c: Tint) {
 export function tone(c: Tint, n: number) {
   return color(c).clone().multiplyScalar(n)
 }
-export type Family = 'stone' | 'timber' | 'tile' | 'leaf' | 'glass'
+export type Family = 'lime' | 'stone' | 'timber' | 'tile' | 'leaf' | 'glass'
 export interface Part {
   id: string
   family: Family
@@ -67,6 +67,24 @@ function chamfer() {
   return g
 }
 const dressed = chamfer()
+// Small library of hand-split faces. Offset all three vertices of a
+// chamfered corner together so the bevel stays closed.
+const rubble = Array.from({ length: 12 }, (_, i) => {
+  const block = dressed.clone()
+  const p = block.attributes.position
+  for (let j = 0; j < 8; j++) {
+    const phase = i * 19.17 + j * 23.41
+    for (let k = j * 3; k < j * 3 + 3; k++) {
+      p.setXYZ(
+        k,
+        p.getX(k) + 0.016 * Math.sin(phase),
+        p.getY(k) + 0.032 * Math.cos(phase * 1.61),
+        p.getZ(k) + 0.036 * Math.sin(phase * 2.3),
+      )
+    }
+  }
+  return block
+})
 export class Batch {
   parts: Part[] = []
   cuts: number[] = []
@@ -101,6 +119,26 @@ export class Batch {
     }
     if (g.index) for (const i of g.index.array) this.index.push(start + i)
     else for (let i = 0; i < a.position.count; i++) this.index.push(start + i)
+  }
+  stone(
+    key: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    c: Tint,
+    rz = 0,
+    ry = 0,
+  ) {
+    this.add(
+      rubble[Math.abs(key % rubble.length)],
+      new V(x, y, z),
+      new V(w, h, d),
+      c,
+      q.setFromEuler(new T.Euler(0, ry, rz, 'YXZ')),
+    )
   }
   box(x: number, y: number, z: number, w: number, h: number, d: number, c: Tint, rz = 0, rx = 0, ry = 0) {
     this.add(
@@ -159,7 +197,11 @@ export class Batch {
     if (material.name === 'solid') {
       const finish = new Uint8Array(this.xyz.length / 3)
       for (const p of this.parts)
-        finish.fill(p.family === 'tile' ? 2 : p.family === 'timber' ? 1 : 0, p.start / 3, p.end / 3)
+        finish.fill(
+          p.family === 'tile' ? 2 : p.family === 'timber' ? 1 : p.family === 'lime' ? 3 : 0,
+          p.start / 3,
+          p.end / 3,
+        )
       // A cut can itself be clipped again. Resolve parent vertices in order.
       for (let i = 0; i < this.cuts.length; i += 4) finish[this.cuts[i]] = finish[this.cuts[i + 1]]
       g.setAttribute('finish', new T.BufferAttribute(finish, 1))

@@ -1,4 +1,4 @@
-import { Batch, V, tone, type Vec } from './mesh'
+import { Batch, V, tone, color, type Vec } from './mesh'
 import { random, type Item } from './world'
 
 // Sample the same roof section for the rake, the shingle beds and the gable.
@@ -23,45 +23,50 @@ export function topAt(a: Item, x: number, z: number) {
   )
 }
 
+export function clay(a: Item) {
+  const c = color(a.roof)
+  return c.clone().lerp(color(c.b > c.r ? '#817e73' : '#997b69'), 0.34)
+}
+export function bow(a: Item, z: number) {
+  return Math.min(0.068, a.d * 0.012) * Math.max(0, 1 - ((2 * z) / a.d) ** 2)
+}
 export function pitched(a: Item, b: Batch) {
+  const tile = clay(a)
   const run = a.w / 2 + a.eaves,
     length = a.d + 2 * a.eaves
   const peak = ridge(a)
   if (a.profile === 'Hip') return hipRoof(a, b)
-  const cols = Math.max(3, Math.round(length / 0.38)),
+  const cols = Math.max(3, Math.round(length / 0.356)),
     step = length / cols
   for (const sign of [-1, 1]) {
     const reach = run - sign * peak
     if (reach < 0.001) continue
-    const rows = Math.max(4, Math.round(Math.hypot(reach, a.pitch) / 0.32))
+    const rows = Math.max(4, Math.round(Math.hypot(reach, a.pitch) / 0.288))
     for (let i = 0; i < rows; i++) {
       const t = i / rows,
         u = (i + 1) / rows
-      const point = (s: number, z: number, dy = 0) => new V(peak + sign * s * reach, profile(a, s) + dy, z)
+      const point = (s: number, z: number, dy = 0) =>
+        new V(peak + sign * s * reach, profile(a, s) + dy - bow(a, z) * (1 - s), z)
       const y0 = profile(a, t),
         y1 = profile(a, u),
         rot = sign * Math.atan2(y1 - y0, reach / rows)
       const len = Math.hypot(y0 - y1, reach / rows)
       b.part('bed' + sign + ':' + i, 'timber', 0.08)
-      b.box(
-        peak + sign * reach * (u + t) * 0.5,
-        (y0 + y1) * 0.5,
-        0,
-        len + 0.026,
-        0.123,
-        length,
-        '#62483b',
-        rot,
-      )
+      // Four strips approximate the shallow bow on the concealed underside.
+      const strip = length / 4
+      for (let k = 0; k < 4; k++) {
+        const z = k * strip - length / 2
+        b.face(point(t, z), point(t, z + strip), point(u, z + strip), '#856452', point(u, z))
+      }
       for (const edge of [-1, 1])
         b.box(
           peak + sign * reach * (u + t) * 0.5,
           (y0 + y1) * 0.5 + 0.04,
           edge * length * 0.5,
           len + 0.047,
-          0.209,
-          0.116,
-          '#93694b',
+          0.151,
+          0.092,
+          '#96765c',
           rot,
         )
       const r = random(a.seed + 137 * i + sign * 7281)
@@ -76,15 +81,15 @@ export function pitched(a: Item, b: Batch) {
         const z0 = seam(k) + 0.004,
           z1 = seam(k + 1) - 0.004
         const mid = (z0 + z1) * 0.5,
-          v = 0.135 + r() * 0.027
-        const c = tone(a.roof, 0.82 + r() * 0.34),
-          lip = tone(c, 0.48 + r() * 0.154)
+          v = 0.109 + r() * 0.014
+        const c = tone(tile, 0.854 + r() * 0.31),
+          lip = tone(c, 0.68 + r() * 0.136)
         b.part('tile' + sign + ':' + i + ':' + k, 'tile', 0.11 + 0.14 * (1 - u) + k * 0.003)
-        const A = point(t, z0, 0.086),
-          B = point(t, z1, 0.086),
-          C = point(u, z1, v),
+        const A = point(t, z0, 0.088),
+          B = point(t, z1, 0.088),
+          C = point(u + ((r() - 0.5) * 0.063) / rows, z1, v),
           D = point(u, z0, v)
-        const E = point(u + (0.089 + 0.071 * r()) / rows, mid, v + 0.006)
+        const E = point(u + (0.028 + 0.046 * r()) / rows, mid, v + 0.001)
         const normal = new V(-Math.sin(rot), Math.cos(rot), 0)
         // Consistent winding on both slopes prevents inverted lighting on double-sided tiles.
         if (sign > 0) {
@@ -94,15 +99,13 @@ export function pitched(a: Item, b: Batch) {
           b.face(B, A, D, c, C)
           b.face(C, D, E, tone(c, 1.064))
         }
-        const lower = (p: Vec) => p.clone().addScaledVector(normal, -0.089)
+        const lower = (p: Vec) => p.clone().addScaledVector(normal, -0.038)
         b.face(D, E, lower(E), lip, lower(D))
         b.face(E, C, lower(C), lip, lower(E))
-        b.face(A, D, lower(D), lip, lower(A))
-        b.face(B, C, lower(C), lip, lower(B))
       }
     }
     b.part('eave' + sign, 'timber', 0.07)
-    b.box(sign * run, a.h - 0.018, 0, 0.136, 0.163, length + 0.12, '#805239')
+    b.box(sign * run, a.h - 0.018, 0, 0.116, 0.135, length + 0.12, '#846349')
     for (let k = 0; k < cols; k += 2)
       b.box(
         sign * (run - 0.135),
@@ -119,11 +122,11 @@ export function pitched(a: Item, b: Batch) {
     const z = i * step - length / 2
     b.part('cap' + i, 'tile', 0.28 + i * 0.006)
     b.beam(
-      new V(peak, a.h + a.pitch + 0.092, z - 0.018),
-      new V(peak, a.h + a.pitch + 0.092, z + step + 0.018),
-      0.327,
-      0.327,
-      tone(a.roof, 1.12 + 0.087 * Math.sin(i * 73)),
+      new V(peak, a.h + a.pitch + 0.092 - bow(a, z), z - 0.018),
+      new V(peak, a.h + a.pitch + 0.092 - bow(a, z + step), z + step + 0.018),
+      0.237,
+      0.237,
+      tone(tile, 1.12 + 0.087 * Math.sin(i * 73)),
       10,
     )
   }
@@ -132,6 +135,7 @@ export function pitched(a: Item, b: Batch) {
 // Four slopes share the same parameter along their hips. Join course beds
 // continuously, then lay staggered tapered slates and cap each arris.
 function hipRoof(a: Item, b: Batch) {
+  const tile = clay(a)
   const x = a.w / 2 + a.eaves,
     z = a.d / 2 + a.eaves,
     hip = Math.min(x, z * 0.84),
@@ -161,19 +165,23 @@ function hipRoof(a: Item, b: Batch) {
       else b.face(point(t, 0), point(t, 1), point(v, 1), '#543628', point(v, 0))
       const n = Math.max(1, Math.round(point(v, 0).distanceTo(point(v, 1)) / 0.4))
       for (let k = 0; k < n; k++) {
-        const u = (k + 0.007) / n,
-          r = (k + 0.993) / n,
-          h = 0.092 + 0.023 * rng()
-        const col = tone(a.roof, 0.8 + 0.35 * rng())
+        const seam = (k: number) =>
+          k === 0 || k === n
+            ? k / n
+            : (k + Math.sin(a.seed + j * 47 + k * 12.4) * 0.088 + (j % 2) * 0.21) / n
+        const u = seam(k) + 0.006 / n,
+          r = seam(k + 1) - 0.006 / n,
+          h = 0.081 + 0.017 * rng()
+        const col = tone(tile, 0.856 + 0.281 * rng())
         b.part('hipTile' + side + ':' + j + ':' + k, 'tile', 0.1 + 0.14 * (1 - v))
         const c = point(v, r, h),
           d = point(v, u, h)
         if (tip) b.face(point(t, u, 0.068), c, d, col)
         else b.face(point(t, u, 0.068), point(t, r, 0.068), c, col, d)
-        b.face(c, d, point(v, u, -0.026), tone(col, 0.53), point(v, r, -0.026))
+        b.face(c, d, point(v, u, 0.017), tone(col, 0.716), point(v, r, 0.017))
       }
       b.part('hipCap' + side + ':' + j, 'tile', 0.18)
-      b.beam(point(t, 0, 0.09), point(v, 0, 0.09), 0.202, 0.201, tone(a.roof, 1.08), 8)
+      b.beam(point(t, 0, 0.09), point(v, 0, 0.09), 0.174, 0.173, tone(tile, 1.08), 8)
     }
     b.part('eave' + side, 'timber', 0.07)
     b.beam(point(1, 0, -0.05), point(1, 1, -0.05), 0.17, 0.15, '#795038')
@@ -182,9 +190,9 @@ function hipRoof(a: Item, b: Batch) {
   b.beam(
     new V(0, a.h + a.pitch + 0.08, -ridge),
     new V(0, a.h + a.pitch + 0.08, ridge),
-    0.29,
-    0.29,
-    tone(a.roof, 1.18),
+    0.241,
+    0.241,
+    tone(tile, 1.12),
     10,
   )
 }

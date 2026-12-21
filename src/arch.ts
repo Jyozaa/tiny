@@ -28,8 +28,8 @@ export function vault(
     for (const side of [-1, 1]) {
       const a = arc(i, side),
         d = arc(i + 1, side)
-      b.face(a, d, d.clone().setY(crown + 0.19), tone(stone, 0.74), a.clone().setY(crown + 0.19))
-      const k = i === (n - 1) / 2 ? 0.239 : 0.177
+      b.face(a, d, d.clone().setY(crown + 0.19), tone(stone, 0.82), a.clone().setY(crown + 0.19))
+      const k = i === (n - 1) / 2 ? 0.233 : 0.157 + 0.014 * Math.cos(i * 5.71)
       const u = arc(i + 0.016, side, 0, 0.106),
         v = arc(i + 0.984, side, 0, 0.106)
       const m = arc(i + 0.016, side, k, 0.106),
@@ -53,7 +53,8 @@ export function arcade(b: Batch, width: number, depth: number, bottom: number, c
     const rows = Math.ceil(bottom / 0.29)
     for (const side of [-1, 1]) {
       for (let k = 0; k < rows; k++)
-        b.box(
+        b.stone(
+          k + 17 * j,
           x,
           (-bottom * (k + 0.5)) / rows,
           (side * depth) / 2,

@@ -398,23 +398,25 @@ export function fence(a: Item, f: Field) {
           d.length() + 0.04,
           a.h - 0.01,
           0.35 * a.thickness,
-          '#928576',
+          '#aca08a',
           slope,
           0,
           turn,
         )
         const variation = random(a.seed + index * 801)
+        const joint = (j: number) =>
+          ((j - 0.17 + (j > 0 && j < n ? 0.114 * Math.sin(j * 4.2 + a.seed) : 0)) * a.h) / n
         for (let j = 0; j < n; j++)
-          b.box(
+          b.stone(
+            a.seed + index + j * 7,
             mid.x,
-            mid.y + ((j + 0.33) * a.h) / n,
+            mid.y + (joint(j) + joint(j + 1)) * 0.5,
             mid.z,
             d.length() + 0.013,
-            a.h / n - 0.009,
+            joint(j + 1) - joint(j) - 0.005,
             (j === n - 1 ? 0.57 : 0.44 + variation() * 0.04) * a.thickness,
-            tone('#b3a58d', 0.84 + variation() * 0.27),
+            tone('#c6b59b', 0.853 + variation() * 0.256),
             slope,
-            0,
             turn,
           )
       } else
