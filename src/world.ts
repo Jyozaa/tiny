@@ -57,6 +57,7 @@ const item = point.extend({
   wall: colour,
   finish: z.enum(['Timber', 'Lime', 'Masonry']),
   profile: z.enum(['Gable', 'Hip', 'Offset', 'Lean-to']).optional(),
+  support: z.string().min(1).max(80).optional(),
   passage: z.boolean().optional(),
   flat: z.boolean(),
   chimney: z.boolean(),
@@ -97,6 +98,20 @@ export const schema = z
       )
         c.addIssue({ code: 'custom', message: 'Invalid object' })
       ids.add(a.id)
+    }
+    const homes = new Map(w.items.filter((a) => a.kind === 'Cottage').map((a) => [a.id, a]))
+    for (const item of w.items) {
+      if (!item.support) continue
+      const visited = new Set([item.id])
+      let parent: string | undefined = item.support
+      while (parent) {
+        if (item.kind !== 'Cottage' || visited.has(parent) || !homes.has(parent)) {
+          c.addIssue({ code: 'custom', message: 'Invalid wing attachment' })
+          break
+        }
+        visited.add(parent)
+        parent = homes.get(parent)?.support
+      }
     }
     if (cost > 4000) c.addIssue({ code: 'custom', message: 'Scene too large' })
   })

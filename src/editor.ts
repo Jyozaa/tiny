@@ -1,4 +1,4 @@
-import { footprint, wing, style } from './design'
+import { footprint, wing, style, revise, without } from './design'
 import { spatialDrag, constrain } from './spatial'
 import type { Region } from './grips'
 import * as T from 'three'
@@ -154,10 +154,7 @@ export class Editor {
     }
     this.draft = a
     const exists = this.world.items.some((v) => v.id === a.id)
-    this.stage.sync(
-      exists ? this.world.items.map((v) => (v.id === a.id ? a : v)) : [...this.world.items, a],
-      a,
-    )
+    this.stage.sync(revise(this.world.items, a), a)
     this.clear(this.marker)
     if (exists && line(a)) this.outline(this.marker, a)
   }
@@ -373,16 +370,13 @@ export class Editor {
       this.audio.play(chosen && building(chosen) && this.region === 'Roof' ? 'Tile' : chosen?.kind)
   }
   replace(a: Item) {
-    this.commit(
-      this.world.items.map((v) => (v.id === a.id ? a : v)),
-      a,
-    )
+    this.commit(revise(this.world.items, a), a)
   }
   edit(change: Partial<Item>) {
     if (this.item) this.replace({ ...this.item, ...change })
   }
   remove() {
-    if (this.item) this.commit(this.world.items.filter((a) => a !== this.item))
+    if (this.item) this.commit(without(this.world.items, this.item.id))
   }
   duplicate() {
     const a = this.item
@@ -391,6 +385,7 @@ export class Editor {
     const b = {
       ...a,
       id: crypto.randomUUID(),
+      support: undefined,
       x: a.x + dx,
       points: a.points.map((p) => ({ ...p, x: p.x + dx })),
     }

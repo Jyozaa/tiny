@@ -48,6 +48,7 @@ export function wing(host: Item, a: Item, p: Point) {
     angle: (host.angle + (side ? (sign === 1 ? 0 : 180) : -sign * 90)) % 360,
     pitch: clamp(host.h - h - 0.25, 0.52, 1.95),
     profile: 'Lean-to' as const,
+    support: host.id,
     chimney: false,
     roof: host.roof,
     wall: host.wall,
@@ -74,4 +75,53 @@ export function style(a: Item) {
     }
   }
   return a
+}
+
+// Solve the whole edit from the last committed transforms, including previews.
+// Only explicit Wing links participate. Ordinary overlaps carry no constraint.
+export function revise(items: Item[], edit: Item) {
+  const old = items.find((a) => a.id === edit.id)
+  if (!old) return [...items, edit]
+  if (edit.support) {
+    // Direct translation or rotation frees the wing. Stretching keeps its
+    // high edge seated, including changes from the centred width slider.
+    if (
+      old.angle !== edit.angle ||
+      (old.w === edit.w && old.d === edit.d && (old.x !== edit.x || old.z !== edit.z))
+    )
+      edit = { ...edit, support: undefined }
+    else if (old.w !== edit.w) edit = { ...edit, ...globalPoint(old, (edit.w - old.w) * 0.5, 0) }
+  }
+  const changes = new Map([[edit.id, edit]])
+  const queue = [old]
+  for (const prior of queue) {
+    const next = changes.get(prior.id)!
+    if (
+      prior.x === next.x &&
+      prior.z === next.z &&
+      prior.w === next.w &&
+      prior.d === next.d &&
+      prior.angle === next.angle
+    )
+      continue
+    for (const child of items) {
+      if (child.support !== prior.id || changes.has(child.id)) continue
+      const p = local(prior, child)
+      const rotation = child.angle - prior.angle
+      const side = Math.abs(Math.cos((rotation * Math.PI) / 180)) > 0.5
+      if (side) p.x += (Math.sign(p.x) * (next.w - prior.w)) / 2
+      else p.z += (Math.sign(p.z) * (next.d - prior.d)) / 2
+      changes.set(child.id, {
+        ...child,
+        ...globalPoint(next, p.x, p.z),
+        angle: (rotation + next.angle) % 360,
+      })
+      queue.push(child)
+    }
+  }
+  return items.map((a) => changes.get(a.id) ?? a)
+}
+
+export function without(items: Item[], id: string) {
+  return items.filter((a) => a.id !== id).map((a) => (a.support === id ? { ...a, support: undefined } : a))
 }

@@ -59,6 +59,7 @@ function inspector(a: Item, detail: boolean, e: Editor) {
         range('pitch', 'Roof rise', a.pitch, 0.45, 5) +
         range('eaves', 'Overhang', a.eaves, 0.08, 0.8) +
         range('curve', 'Bow', a.curve, -0.32, 0.5, 0.01)
+    if (a.support) html += btn('detach', 'Detach wing', undefined, '', 'Detach wing')
     if (!tower) html += toggle('chimney', 'Chimney', a.chimney) + toggle('passage', 'Archway', !!a.passage)
     html += `<label>Colours <span class="swatches">${(['wall', 'roof', 'shutters'] as const).map((k) => `<input type="color" title="${k}" aria-label="${k}" data-prop="${k}" value="${a[k]}">`).join('')}</span></label>`
     html += '<details><summary>Openings</summary>'
@@ -207,6 +208,7 @@ export function ui(e: Editor) {
     Base: () => {
       e.region = 'Base'
     },
+    detach: () => e.edit({ support: undefined }),
     extend: () => e.extend(),
     focus: () => e.focus(),
     repeat: () => {
