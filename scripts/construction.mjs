@@ -6,7 +6,7 @@ import { preview } from 'vite'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { PerspectiveCamera, Vector3 } from 'three'
 import assert from 'node:assert/strict'
-const root = 'docs/construction',
+const root = process.env.ART_DIR ?? 'docs/construction',
   worlds = root + '/worlds'
 const before = process.argv.find((x) => x.startsWith('--before='))?.slice(9)
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -226,9 +226,33 @@ async function capture(name, address, folder) {
   const click = (s) => p.getByRole('button', { name: s, exact: true }).first().click()
   await click('Worlds')
   const [chooser] = await Promise.all([p.waitForEvent('filechooser'), click('Import')])
-  await chooser.setFiles(
-    name === 'meadow' ? 'docs/lighting/briar-glen.json' : worlds + '/' + name + '.json',
-  )
+  const key = name.split('-')[0]
+  const file =
+    key === 'meadow'
+      ? 'docs/lighting/briar-glen.json'
+      : key === 'benchmark'
+        ? 'docs/art/worlds/benchmark.json'
+        : (process.argv.includes('--art') ? 'docs/construction/worlds' : worlds) + '/' + key + '.json'
+  const world = JSON.parse(readFileSync(file, 'utf8'))
+  if (name.endsWith('-close')) world.camera.distance *= key === 'town' ? 0.46 : 0.62
+  const study = {
+    morning: [7, -0.64, 0.19, 21],
+    noon: [12, 1.54, 0.73, 22],
+    gold: [17, 3.39, 0.35, 23],
+    twilight: [19, -1.54, 0.3, 22],
+    night: [23, 0.27, 0.26, 21],
+    low: [15, 0.1, 0.14, 21],
+  }[name.split('-')[1]]
+  if (study) {
+    const [hour, yaw, tilt, distance] = study
+    world.hour = hour
+    Object.assign(world.camera, { yaw, tilt, distance })
+  }
+  await chooser.setFiles({
+    name: key + '.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(world)),
+  })
   await p.locator('aside').waitFor({ state: 'hidden' })
   await p.mouse.move(0, 0)
   await p.waitForTimeout(1100)
@@ -239,10 +263,15 @@ async function capture(name, address, folder) {
 try {
   mkdirSync(worlds, { recursive: true })
   const selected = process.argv.slice(2).filter((v) => !v.startsWith('--'))
-  for (const name of selected.length ? selected : [...Object.keys(scenarios), 'meadow']) {
+  const scenes = [...Object.keys(scenarios), 'meadow']
+  const art = ['benchmark', ...scenes]
+    .flatMap((s) => [s, s + '-close'])
+    .concat(['morning', 'noon', 'gold', 'twilight', 'night', 'low'].map((s) => 'benchmark-' + s))
+  for (const name of selected.length ? selected : process.argv.includes('--art') ? art : scenes) {
     if (name !== 'meadow' && process.argv.includes('--construct')) await construct(name)
+
     if (before) await capture(name, before, 'before')
-    await capture(name, url, 'after')
+    if (!process.argv.includes('--baseline-only')) await capture(name, url, 'after')
   }
   assert.deepEqual(problems, [])
 } finally {

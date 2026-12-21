@@ -122,7 +122,8 @@ try {
   writeFileSync(join(dir, 'sound.webm'), Buffer.from(data))
   await p.close()
   await p.video().saveAs(join(dir, 'tour.webm'))
-  mkdirSync('docs/construction', { recursive: true })
+  const output = process.env.ART_DIR ?? 'docs/construction'
+  mkdirSync(output, { recursive: true })
   execFileSync('ffmpeg', [
     '-loglevel',
     'error',
@@ -153,7 +154,7 @@ try {
     '96k',
     '-movflags',
     '+faststart',
-    'docs/construction/build.mp4',
+    join(output, 'build.mp4'),
   ])
 } finally {
   await b.close()

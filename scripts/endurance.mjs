@@ -1,9 +1,12 @@
 /* global WebGL2RenderingContext, window, document, performance, console, process, MutationObserver */
 // A real wall-clock session in the production build. No clock acceleration,
 // frame overrides or forced garbage collections. Run after npm run build.
+import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 
+const captures = process.env.FOCUS_STILLS
+if (captures) mkdirSync(captures, { recursive: true })
 const total = process.argv.includes('--hour') ? 60 : 25
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-gpu'] })
@@ -114,6 +117,11 @@ try {
       }
     })
     if (minute) all.push(...frames)
+    if (captures && minute % 5 === 0)
+      await page.screenshot({
+        path: captures + '/focus-' + String(minute).padStart(2, '0') + '.jpg',
+        quality: 87,
+      })
     const heap = await cdp.send('Runtime.getHeapUsage')
     lastSample = Date.now()
     if (!minute) firstSample = lastSample
