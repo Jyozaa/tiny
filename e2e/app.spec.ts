@@ -117,7 +117,7 @@ test('drag events, custom openings and world file transfer', async ({ page: p })
   await expect(p.locator('.worlds button')).toHaveCount(3)
   const [invalid] = await Promise.all([p.waitForEvent('filechooser'), click('Import')])
   await invalid.setFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
-  await expect(p.locator('output')).toContainText('Cannot open')
+  await expect(p.locator('output:visible')).toContainText('Cannot open')
   expect(errors).toEqual([])
 })
 test('live grips, cancelled resize, single undo, redo and stationary preference', async ({ page: p }) => {
