@@ -1,3 +1,4 @@
+import type { OpeningAnchor } from './grips'
 import { dimensions, skin, courseBlocks, type Reveal } from './facade'
 import { landing, conflict } from './crossing'
 import { entrance, layout, boundFit, sillLift, type Fitting } from './context'
@@ -36,10 +37,11 @@ function opening(
   lit: boolean,
   style: Fitting['style'] = 'Auto',
   sy = 1,
+  aperture = span,
 ) {
   const owner = b.parts.at(-1)!.id
   const rand = random(seed)
-  const size = dimensions(a, type === 'Door', span, seed, style)
+  const size = dimensions(a, type === 'Door', aperture, seed, style)
   rand() // dimensions consumes the first draw in version one
   const recess = a.kind === 'Tower' ? 0 : a.finish === 'Masonry' ? 0.219 : 0.144
   const oak = a.frames ?? a.timber ?? '#79543c',
@@ -286,6 +288,7 @@ function climber(b: Batch, x: number, y: number, z: number, height: number, seed
 export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
   const oak = a.timber ?? '#79543c',
     sand = a.trim ?? '#d8c8af'
+  const openings = new Map<number, OpeningAnchor>()
   const lights: T.Vector3[] = []
   const treads: { x: number; z: number }[] = []
   const g = new T.Group(),
@@ -423,7 +426,11 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
     const rowsOfLights = Array.from({ length: levels }, (_, j) => layout(a, tower ? i / 7 : i, j, auto))
     const moved = rowsOfLights
       .flat()
-      .filter((o) => o.kind !== 'Blank' && a.fittings?.[o.id]?.along !== undefined)
+      .filter(
+        (o) =>
+          o.kind !== 'Blank' &&
+          (a.fittings?.[o.id]?.along !== undefined || Math.abs(o.x - o.anchor) > 0.01),
+      )
     const clear = (x: number, pad: number) => moved.every((o) => Math.abs(o.x - x) > o.half + pad)
     const holes: Reveal[] = []
     const storeys: Reveal[][] = Array.from({ length: levels }, () => [])
@@ -772,9 +779,12 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
         const left = b.xyz.length,
           pane = l.xyz.length
         const openingSpan = narrow ? 0.79 : tower ? 1.12 : span
+        // Clearance controls shutters, hoods and planters. Keep the pane
+        // and door leaf independent of that clearance while dragging.
+        const aperture = fit?.along !== undefined && !tower && !narrow ? 1.55 : openingSpan
         if (!tower && (type === 'Window' || type === 'Door')) {
           const door = type === 'Door'
-          const dims = dimensions(a, door, openingSpan, a.seed + index * 7189, fit?.style)
+          const dims = dimensions(a, door, aperture, a.seed + index * 7189, fit?.style)
           const sy = adjusted?.height ?? 1,
             sx = adjusted?.width ?? 1
           const center = v + sillOffset + (adjusted?.y ?? 0) + (door ? 0 : 1.034)
@@ -785,6 +795,15 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
             spring: center + dims.height * sy * (door ? 1 : 0.5),
             rise: dims.rise * sy,
           }
+          const top = cut.spring + cut.rise
+          const pivot = door ? cut.bottom : center
+          const at = (u: number, v: number) => new V(u, v, z + delta + 0.084).applyMatrix4(b.frame)
+          openings.set(index, {
+            center: at(cut.x, pivot),
+            widthOrigin: at(cut.x, (top + cut.bottom) / 2),
+            width: at(cut.x + cut.half, (top + cut.bottom) / 2),
+            height: at(cut.x, top),
+          })
           holes.push(cut)
           storeys[j].push(cut)
         }
@@ -801,6 +820,7 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
           lit,
           fit?.style,
           adjusted?.height,
+          aperture,
         )
         if (adjusted) {
           // Transform the whole local assembly, including the sill, glass,
@@ -1299,6 +1319,7 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
       }
     })
   }
+  g.userData.openings = openings
   g.userData.treads = treads
   g.userData.lights = lights
   return g

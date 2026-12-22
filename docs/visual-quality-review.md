@@ -23,3 +23,9 @@ The [store](https://store.steampowered.com/app/2198150/Tiny_Glade/) describes gr
 | stone-close | ![Recovered stone-close](cottage/before/stone-close.jpg) | ![Revised stone-close](cottage/after/stone-close.jpg) |
 
 The first pass closed the dormer and inset the lights, but the front silhouette still read as a thin brown border. The second added projecting clay verges, a layered hood, knees under the plate, a sill rail and more sky return in glass. The low view now separates the clay edge from its timber support. The stone close-up shows a deeper side reveal and finer stone courses. At wide range the roof outline and dark frame carry more of the effect than the masonry. The hip still has a very straight eave. The benchmark wing meets the house below a conspicuous sliver of wall. No claim of general roof union.
+
+### Direct control check
+
+[Recording](cottage/build.mp4) · [Resulting world](cottage/worlds/joinery.json) · [Handles](cottage/handles.jpg)
+
+The first run shifted the door into the right bay at about 5 seconds. After adding the local clearance adjustment the second export contains a Cross window at -0.266 and a grounded door at +0.063 on the front wall. The 25.68 s recording shows resize and move around 2–8 s, wall and roof edits, extension and history around 8–14 s, then a Focus approach. Sampled the recording at two-second intervals and listened to a 3.5 s excerpt of the quiet construction taps. The right edge of the wing is cropped early in the Focus transition. Capture using ART_DIR set to an empty folder and node scripts/gameplay.mjs --cottage.

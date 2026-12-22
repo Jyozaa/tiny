@@ -11,3 +11,7 @@ The final obstruction test feeds a list of reveals per floor into src/facade.ts.
 Bed joints are keyed to the finished floor and lateral joints to the left corner. Split blocks retain the parent colour and shape. Terrain can add courses below the datum. Extending the left edge still shifts the pattern in world space. Automatic roof course counts and bay divisions can change discretely.
 
 Dragging projects onto the plane of the original contact with a preserved grab offset. The same row keeps its owner ID across bay boundaries. Shift after starting the drag aligns to automatic centres. Neighbouring manual openings reserve intervals. An undersized facade can temporarily hide a conflicting choice. Only free placements remain active beyond the current bay count. No save rewrite. Active geometry bypasses the assembly interpolator to avoid tweening incompatible cut vertices. A replacement mesh updates its world transform before another pointer event can pick it.
+
+## Milestone 1 · fitting controls
+
+Generate interaction anchors only for visible door and window cuts. Project the clear width and head to screen space. Freeze each projected axis and scale at press, with a 48 px minimum travel per unit. A window grows about its centre and a door grows from its threshold. The same constraint solver drives keyboard, slider and grip. Size edits pin an automatic fitting. Clearance governs accessories independently of free pane width. Automatic neighbours can slide up to 44% of their bay width to avoid a conflict before suppression. This is local and deterministic.

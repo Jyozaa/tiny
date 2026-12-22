@@ -86,3 +86,18 @@ it('keeps legacy offsets and dormant bays until a player explicitly relocates th
   expect(layout({ ...a, w: 3 }, 0, 0, -1).some((o) => o.id === 30)).toBe(false)
   expect(layout(a, 0, 0, -1)[3].x).toBeCloseTo(2.37)
 })
+
+it('makes a small adjustment to an automatic door before changing the entrance bay', () => {
+  const a = make('Cottage', 0, 0, {
+    seed: 314159,
+    w: 4.25,
+    bays: { 0: 'Window' },
+    fittings: { 0: { ...defaultFit, along: -0.266, width: 1.187 } },
+  })
+  const auto = entrance(a, new Field([a]))
+  expect(auto).toBe(10)
+  const row = layout(a, 0, 0, auto)
+  expect(row[1].x).toBeGreaterThan(0)
+  expect(row[1].x).toBeLessThan(0.2)
+  expect(row.map((o) => o.kind)).toEqual(['Window', 'Door', 'Window'])
+})

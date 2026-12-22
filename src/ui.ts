@@ -3,7 +3,7 @@ import { defaultFit, entrance } from './context'
 import type { LineAction, Eraser } from './actions'
 import { bays, floors, address } from './design'
 import { periods } from './daylight'
-import { gripHTML, type Grip } from './grips'
+import { gripHTML, fittingHTML, type SizeKey, type Grip } from './grips'
 import { Editor } from './editor'
 import {
   building,
@@ -134,7 +134,7 @@ function inspector(a: Item, detail: boolean, e: Editor) {
             '" data-prop="' +
             k +
             '" value="' +
-            (a[k] ?? (k === 'door' ? a.shutters : k === 'trim' ? '#d8c8af' : '#896e56')) +
+            (a[k] ?? (k === 'door' ? a.shutters : k === 'trim' ? '#d8c8af' : '#79543c')) +
             '">',
         )
         .join('') +
@@ -236,7 +236,7 @@ function tools(e: Editor) {
  <div class="bottom left surface history">${btn('undo', 'Undo', 'undo', h.past.length ? '' : 'disabled')}${btn('redo', 'Redo', 'redo', h.future.length ? '' : 'disabled')}</div>
  <div class="bottom right surface">${btn('Controls', 'Controls', 'help')}</div>
  <div class="dock surface">${btn('close', 'Select', 'pointer', `aria-pressed="${!a}"`)}<i></i>${groups.map((ks, i) => btn('tool' + ks[0], ks[0], undefined, `aria-pressed="${!!a && ks.includes(a)}"`, `<span class="art" style="background-position:${((i % 4) * 100) / 3}% ${i < 4 ? 0 : 100}%"></span>`)).join('')}</div>
- ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${!e.detail && e.opening === undefined ? gripHTML(e.item, e.region) : ''}<aside class="surface inspect ${!e.detail && e.opening === undefined && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail, e)}</aside>` : ''}`
+ ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${e.detail ? '' : e.opening === undefined ? gripHTML(e.item, e.region) : e.item.kind === 'Cottage' ? fittingHTML() : ''}<aside class="surface inspect ${!e.detail && e.opening === undefined && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail, e)}</aside>` : ''}`
 }
 function focus(e: Editor) {
   const c = e.options.clock
@@ -270,6 +270,12 @@ export function ui(e: Editor) {
     }
   }
   main.onkeydown = (ev) => {
+    const size = (ev.target as HTMLElement).dataset.size
+    if (size && ev.key.startsWith('Arrow')) {
+      ev.preventDefault()
+      e.sizeOpening(size as SizeKey, ev.key === 'ArrowUp' || ev.key === 'ArrowRight' ? 1 : -1)
+      return
+    }
     const key = (ev.target as HTMLElement).dataset.grip
     if (key && ev.key.startsWith('Arrow')) {
       ev.preventDefault()
@@ -277,6 +283,8 @@ export function ui(e: Editor) {
     }
   }
   main.onpointerdown = (ev) => {
+    const fit = (ev.target as HTMLElement).closest<HTMLElement>('[data-size]')
+    if (fit) return e.sizing(ev, fit)
     const node = (ev.target as HTMLElement).closest<HTMLElement>('[data-grip]')
     if (node) e.handle(ev, node.dataset.grip as Grip)
   }

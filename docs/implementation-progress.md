@@ -13,3 +13,7 @@ Next implement recessed cottage openings and matched course cuts, then stabilize
 ## Milestone 1 · first verified cottage
 
 Recesses, stable course joints, closed dormer cheeks, roof verges, timber knees, glazing, projected same-wall dragging, Shift alignment and manual priority landed together. The first fast Escape test could pick an object at its old transform before the next frame. Updated world matrices on insertion and retested twice per browser. Check, lint, build, 63 unit tests including geometric raycasts and all 20 JSON files, and 30 production tests across Chromium, Firefox and WebKit passed. Matched captures and costs are linked above. No new dependencies. Known gaps include discrete automatic bay transitions and incomplete connected roof handling. Next add direct world-space opening size controls, test their history and recheck the dense workload.
+
+## Milestone 1 · second verified pass
+
+Added direct window and door resizing, keyboard adjustment and collision-aware entrance movement. Confirmed both independent edits in the exported joinery save. Repeated the three relevant production scenarios on all engines (9/9), including snow and grouped copying. TypeScript, lint, build and 64 unit tests passed. The earlier recording exposed a door jumping to a different bay during a moderate adjustment. The second recording and regression test confirm the fix. Next reproduce the right lean-to cap poking through the main gable in the wings capture and resolve its wall junction. The long Focus run continues on the first cottage build.

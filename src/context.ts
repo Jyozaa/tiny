@@ -39,8 +39,9 @@ export function entrance(a: Item, f: Field) {
     for (let k = 0; k < n; k++) {
       const id = address(a, i, k, 0)
       if (a.bays[id]) continue
-      if (a.fittings && a.kind === 'Cottage' && layout(a, i, 0, id)[k].kind !== 'Door') continue
-      const x = ((k + 0.5) / n - 0.5) * width
+      const candidate = a.fittings && a.kind === 'Cottage' ? layout(a, i, 0, id)[k] : undefined
+      if (candidate && candidate.kind !== 'Door') continue
+      const x = candidate?.x ?? ((k + 0.5) / n - 0.5) * width
       let rank =
         (front && k === Math.floor(n / 2) ? 3 : displaced ? 2.25 : 0) - 0.27 * Math.abs(x) - 0.03 * i
       const point = (s: number, u = 0) =>
@@ -166,8 +167,14 @@ export function layout(a: Item, side: number, level: number, auto: number) {
   for (const slot of [...row].sort((a, b) => b.priority - a.priority)) {
     if (!slot.priority) continue
     if (kept.some((o) => Math.abs(o.x - slot.x) < o.half + slot.half + 0.025)) {
-      slot.kind = 'Blank'
-      continue
+      // Let automatic infill move a short distance within its own bay
+      // before abandoning it. Keep an entrance near the scored approach.
+      const shifted = slot.priority < 3 ? nearestSpace(width, slot.half, slot.x, kept) : undefined
+      if (shifted === undefined || Math.abs(shifted - slot.x) > span * 0.44) {
+        slot.kind = 'Blank'
+        continue
+      }
+      slot.x = shifted
     }
     kept.push(slot)
   }
@@ -190,11 +197,21 @@ export function positionFit(a: Item, id: number, fit: Fitting, auto: number) {
   const row = layout({ ...a, fittings: { ...a.fittings, [id]: fit } }, side, level, auto)
   const self = row.find((o) => o.id === id)
   if (!self) return fit
-  const limit = Math.max(0, width / 2 - self.half - 0.14)
+  const reserved = row.filter((o) => o.id !== id && o.priority >= 3)
+  const x = nearestSpace(width, self.half, fit.along * width, reserved)
+  return { ...fit, x: 0, along: (x ?? self.x) / width }
+}
+
+function nearestSpace(
+  width: number,
+  half: number,
+  target: number,
+  reserved: { x: number; half: number }[],
+) {
+  const limit = Math.max(0, width / 2 - half - 0.14)
   let valid = [[-limit, limit]]
-  for (const other of row) {
-    if (other.id === id || other.priority < 3) continue
-    const gap = other.half + self.half + 0.026
+  for (const other of reserved) {
+    const gap = other.half + half + 0.026
     valid = valid
       .flatMap(([lo, hi]) => [
         [lo, Math.min(hi, other.x - gap)],
@@ -202,9 +219,7 @@ export function positionFit(a: Item, id: number, fit: Fitting, auto: number) {
       ])
       .filter(([lo, hi]) => hi >= lo)
   }
-  const target = fit.along * width
-  const x = valid
+  return valid
     .map(([lo, hi]) => clamp(target, lo, hi))
     .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0]
-  return { ...fit, x: 0, along: (x ?? self.x) / width }
 }

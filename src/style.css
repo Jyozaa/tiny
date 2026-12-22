@@ -569,3 +569,21 @@ body[data-grabbing='lift'] [data-grip='lift'] {
   max-height: 42dvh;
   overflow-y: auto;
 }
+.grip.fitting {
+  width: 28px;
+  height: 28px;
+  padding: 3px;
+  cursor: ew-resize;
+}
+.grip.fitting[data-size='height'] {
+  cursor: ns-resize;
+}
+.grip.fitting[hidden] {
+  display: none;
+}
+body[data-grabbing='width'] [data-size='width'],
+body[data-grabbing='height'] [data-size='height'] {
+  opacity: 1;
+  color: #fff8dd;
+  background: #586a52;
+}

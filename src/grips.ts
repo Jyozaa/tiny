@@ -159,3 +159,66 @@ export function facadeSlot(a: Item, x: number, y: number, z: number) {
     door: !side && !level && bay === Math.floor(count / 2),
   }
 }
+
+// Local coordinates of the generated opening, including the upper storey
+// projection. Obstructed fittings have no anchors and cannot show grips.
+export type OpeningAnchor = {
+  center: InstanceType<typeof V>
+  widthOrigin: InstanceType<typeof V>
+  width: InstanceType<typeof V>
+  height: InstanceType<typeof V>
+}
+export type SizeKey = 'width' | 'height'
+export function fittingHTML() {
+  return ['width', 'height']
+    .map(
+      (key) =>
+        `<button class="grip fitting" data-size="${key}" aria-label="Drag opening ${key}" title="Opening ${key}" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12H21M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></button>`,
+    )
+    .join('')
+}
+
+export function projectFitting(
+  obj: import('three').Object3D | undefined,
+  id: number,
+  camera: PerspectiveCamera,
+) {
+  const nodes = document.querySelectorAll<HTMLButtonElement>('[data-size]')
+  if (!nodes.length) return
+  const anchor: OpeningAnchor | undefined = obj?.userData.openings?.get(id)
+  const project = (v: InstanceType<typeof V>) => {
+    const p = v.clone().applyMatrix4(obj!.matrixWorld).project(camera)
+    return new V(((p.x + 1) * innerWidth) / 2, ((1 - p.y) * innerHeight) / 2, p.z)
+  }
+  const panel = document.querySelector('.surface.inspect')?.getBoundingClientRect()
+  for (const node of nodes) {
+    if (!anchor) {
+      node.hidden = true
+      continue
+    }
+    const key = node.dataset.size as SizeKey
+    const center = project(key === 'width' ? anchor.widthOrigin : anchor.center),
+      point = project(anchor[key])
+    const dx = point.x - center.x,
+      dy = point.y - center.y
+    const length = Math.hypot(dx, dy)
+    const angle = Math.atan2(dy, dx)
+    const distance = Math.max(31, length + 19)
+    const x = center.x + distance * Math.cos(angle),
+      y = center.y + distance * Math.sin(angle)
+    node.hidden =
+      length < 2 ||
+      Math.abs(point.z) > 1 ||
+      x < 15 ||
+      x > innerWidth - 15 ||
+      y < 74 ||
+      y > innerHeight - 100 ||
+      !!(panel && x > panel.left - 16 && y > panel.top - 16 && y < panel.bottom + 16)
+    if (node.hidden) continue
+    node.style.left = x + 'px'
+    node.style.top = y + 'px'
+    node.querySelector('svg')!.style.transform = 'rotate(' + angle + 'rad)'
+    node.dataset.axis = String(angle)
+    node.dataset.radius = String(length)
+  }
+}

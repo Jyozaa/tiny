@@ -4,9 +4,9 @@ import { family, duplicate, transform, alter, erase, type Eraser, type LineActio
 import { defaultFit, entrance, layout, positionFit, boundFit, type Fitting } from './context'
 import { footprint, wing, floors, style, revise, without } from './design'
 import { spatialDrag, constrain } from './spatial'
-import type { Region } from './grips'
+import type { Region, SizeKey } from './grips'
 import * as T from 'three'
-import { projectGrips, reshape, facadeSlot, type Grip } from './grips'
+import { projectGrips, projectFitting, reshape, facadeSlot, type Grip } from './grips'
 import { Stage } from './scene'
 import {
   History,
@@ -95,19 +95,66 @@ export class Editor {
         : v,
     )
   }
-  fit(change: Partial<Fitting>, preview = false) {
-    const a = this.item,
-      id = this.opening
-    if (!a || id === undefined) return
-    const auto = entrance(a, this.stage.field)
+  private fitted(a: Item, id: number, change: Partial<Fitting>, auto: number) {
     const fit = { ...(a.fittings?.[id] ?? defaultFit), ...change }
+    if (
+      a.kind === 'Cottage' &&
+      fit.along === undefined &&
+      (change.width !== undefined || change.height !== undefined || change.y !== undefined)
+    ) {
+      const side = Math.floor(id / 100)
+      const slot = layout(a, side, id % 10, auto).find((o) => o.id === id)
+      if (slot) fit.along = slot.x / (side % 2 ? a.d : a.w)
+    }
     // A manual position pins an automatic door or window before the
     // contextual entrance is recomputed.
     const bays = { ...a.bays }
     if (fit.along !== undefined) bays[id] ??= id === auto ? 'Door' : 'Window'
     const fittings = { ...a.fittings, [id]: positionFit({ ...a, bays }, id, fit, auto) }
-    if (preview) this.show({ ...a, bays, fittings })
-    else this.edit({ bays, fittings })
+    return { ...a, bays, fittings }
+  }
+  fit(change: Partial<Fitting>, preview = false) {
+    const a = this.item,
+      id = this.opening
+    if (!a || id === undefined) return
+    const next = this.fitted(a, id, change, entrance(a, this.stage.field))
+    if (preview) this.show(next)
+    else this.replace(next)
+  }
+  sizeOpening(key: SizeKey, step: number) {
+    const a = this.item,
+      id = this.opening
+    if (!a || id === undefined) return
+    const fit = a.fittings?.[id] ?? defaultFit
+    this.fit({ [key]: clamp(Math.round((fit[key] + step * 0.05) * 100) / 100, 0.65, 1.35) })
+    document.querySelector<HTMLElement>('[data-size="' + key + '"]')?.focus()
+  }
+  sizing(e: PointerEvent, node: HTMLElement) {
+    const a = this.item,
+      id = this.opening
+    if (!a || id === undefined || e.button || node.hidden) return
+    e.preventDefault()
+    const key = node.dataset.size as SizeKey
+    const angle = Number(node.dataset.axis)
+    const fit = a.fittings?.[id] ?? defaultFit
+    const auto = entrance(a, this.stage.field)
+    // A minimum travel distance keeps the control useful at far zoom.
+    const scale = Math.max(48, Number(node.dataset.radius) / fit[key])
+    this.stage.canvas.setPointerCapture(e.pointerId)
+    this.grip = {
+      item: a,
+      key: key === 'width' ? 'w' : 'h',
+      sizing: key,
+      x: e.clientX,
+      y: e.clientY,
+      scale,
+      solve: (dx, dy) => {
+        const value = clamp(fit[key] + (dx * Math.cos(angle) + dy * Math.sin(angle)) / scale, 0.65, 1.35)
+        if (value === fit[key]) return a
+        return this.fitted(a, id, { [key]: value }, auto)
+      },
+    }
+    document.body.dataset.grabbing = key
   }
   lineAction(op: LineAction) {
     const a = this.item
@@ -150,6 +197,7 @@ export class Editor {
   grip?: {
     solve?: (dx: number, dy: number) => Item
     key: Grip
+    sizing?: SizeKey
     x: number
     y: number
     item: Item
@@ -157,8 +205,10 @@ export class Editor {
   }
   placement?: Item
   controls() {
-    if (!this.panel && !this.options.focus && this.item)
-      projectGrips(this.draft ?? this.item, this.stage.camera, this.stage.field)
+    if (this.panel || this.options.focus || !this.item) return
+    const a = this.draft ?? this.item
+    if (this.opening === undefined) projectGrips(a, this.stage.camera, this.stage.field)
+    else projectFitting(this.stage.object(a), this.opening, this.stage.camera)
   }
   handle(e: PointerEvent, key: Grip) {
     if (!this.item || e.button) return
@@ -231,8 +281,11 @@ export class Editor {
             .map((n) => Math.round(n * 3))
             .join(',')
         : String(a.points.length >> 2)
-      if (this.soundStep !== code) {
-        this.soundStep = code
+      const size = this.grip?.sizing
+      const value = this.opening !== undefined ? a.fittings?.[this.opening] : undefined
+      const sound = size && value ? size + Math.round(value[size] * 10) : code
+      if (this.soundStep !== sound) {
+        this.soundStep = sound
         this.audio.play(
           this.region === 'Roof' && this.grip ? 'Tile' : this.grip?.key === 'lift' ? 'Wall' : a.kind,
           true,
