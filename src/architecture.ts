@@ -43,8 +43,8 @@ function opening(
   const rand = random(seed)
   rand() // dimensions consumes the first draw in version one
   const recess = a.kind === 'Tower' ? 0 : a.finish === 'Masonry' ? 0.219 : 0.144
-  const oak = a.frames ?? a.timber ?? '#79543c',
-    sand = a.trim ?? '#d8c8af'
+  const oak = a.frames ?? a.timber ?? '#987459',
+    sand = a.trim ?? '#d9c19f'
   if (type === 'Blank') return
   if (type === 'Lantern') {
     lantern(b, l, x, y + 1.15, z)
@@ -98,7 +98,10 @@ function opening(
           tone(sand, 0.83 + 0.22 * rand()),
         )
       b.part(owner + ':hinge' + ':' + j, 'timber', 0.135)
-      b.box(x - w * 0.65, y + 0.61 + j * 0.37, z + 0.116 - recess, w * 0.63, 0.055, 0.04, iron)
+      const hinge = y + 0.61 + j * 0.37
+      b.box(x - w * 0.64, hinge, z + 0.116 - recess, w * 0.67, 0.043, 0.035, iron)
+      b.box(x - w * 0.32, hinge, z + 0.116 - recess, 0.062, 0.062, 0.035, iron, Math.PI / 4)
+      b.box(x - w * 0.91, hinge, z + 0.122 - recess, 0.053, 0.122, 0.061, iron)
     }
     // A wedge-shaped hood shields the threshold on roomy walls.
     if (span > 1.39 && a.h / floors(a) > 2.14 * sy && a.kind !== 'Tower') {
@@ -124,7 +127,18 @@ function opening(
           )
     }
     b.part(owner + ':latch', 'timber', 0.166)
-    b.blob(x + w * 0.58, y + 0.76, z + 0.133 - recess, 0.056, 0.056, 0.053, '#dfad41')
+    const knob = x + w * 0.58
+    b.box(knob, y + 0.72, z + 0.109 - recess, 0.091, 0.14, 0.038, iron, 0.07)
+    b.blob(knob, y + 0.76, z + 0.147 - recess, 0.039, 0.04, 0.043, '#c19862')
+    for (let k = 0; k < 8; k++) {
+      const ring = (n: number) =>
+        new V(
+          knob + 0.05 * Math.sin((n * Math.PI) / 4),
+          y + 0.704 + 0.055 * Math.cos((n * Math.PI) / 4),
+          z + 0.169 - recess,
+        )
+      b.beam(ring(k), ring(k + 1), 0.015, 0.016, '#98744d')
+    }
     if (span > 1.54) lantern(b, l, x + w + 0.29, y + 1.42, z + 0.09)
     return
   }
@@ -137,7 +151,7 @@ function opening(
   const sill = v - h / 2 - 0.078
   // Consume the same choice even when the shutters are temporarily
   // folded away, so clearance cannot reroll the sill or its planting.
-  const shutters = !stone && rand() > 0.2 && span > w + 0.626
+  const shutters = !stone && rand() > 0.13 && span > w + 0.584
   // Shadowed reveal, projecting drip edge, and separate sill brackets.
   b.box(x, v + h / 2 + 0.094, z + 0.089, w + 0.287, 0.062, 0.239, tone(surround, 1.13))
   for (const side of [-1, 1])
@@ -212,13 +226,13 @@ function opening(
     // Clip the lead cames at the inside of the reveal.
     for (const sign of [-1, 1])
       for (let i = -3; i <= 3; i++) {
-        const offset = 0.196 * i
+        const offset = 0.241 * i
         const lo = Math.max(-w / 2, (-h / 2 - offset) / 1.41),
           hi = Math.min(w / 2, (h / 2 - offset) / 1.41)
         if (hi <= lo) continue
         const point = (u: number, d: number) =>
           new V(x + sign * u, v + offset + 1.41 * u + d, z + 0.058 - recess)
-        b.face(point(lo, -0.008), point(hi, -0.008), point(hi, 0.008), '#584c3f', point(lo, 0.008))
+        b.face(point(lo, -0.014), point(hi, -0.014), point(hi, 0.014), '#594c43', point(lo, 0.014))
       }
   } else {
     b.box(x, v, z + 0.065 - recess, 0.029, h, 0.056, oak)
@@ -252,7 +266,7 @@ function climber(b: Batch, x: number, y: number, z: number, height: number, seed
   const n = Math.ceil(height / 0.086)
   const stem = (i: number) =>
     new V(
-      x + 0.057 * Math.sin(i * 0.53) + 0.036 * Math.sin(i * 0.21),
+      x + 0.088 * Math.sin(i * 0.41) + 0.07 * Math.sin(i * 0.21),
       y + (height * i) / n,
       z + 0.025 * Math.sin(i * 0.74),
     )
@@ -262,11 +276,11 @@ function climber(b: Batch, x: number, y: number, z: number, height: number, seed
     if (r() < 0.12) continue
     const side = i % 2 ? 1 : -1
     const group = 0.6 + 0.45 * Math.cos(i * 0.45 + seed)
-    const end = p.clone().add(new V(side * (0.055 + 0.12 * group), 0.11 * r(), 0.04 + 0.054 * r()))
+    const end = p.clone().add(new V(side * (0.081 + 0.176 * group), 0.11 * r(), 0.04 + 0.054 * r()))
     b.beam(p, end, 0.013, 0.008, '#797440', 4)
     for (let j = 0; j < 3; j++) {
       const root = p.clone().lerp(end, 0.34 + j * 0.33)
-      const len = (0.08 + 0.084 * r()) * (1 - 0.49 * (i / n) ** 5)
+      const len = (0.083 + 0.113 * r()) * (1 - 0.49 * (i / n) ** 5)
       const t = (j - 1) * 0.94 + r() * 0.48 - 0.53
       const axis = new V(side * Math.cos(t), Math.sin(t), 0.22).multiplyScalar(len)
       const tip = root.clone().add(axis)
@@ -287,8 +301,8 @@ function climber(b: Batch, x: number, y: number, z: number, height: number, seed
 }
 
 export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
-  const oak = a.timber ?? '#79543c',
-    sand = a.trim ?? '#d8c8af'
+  const oak = a.timber ?? '#987459',
+    sand = a.trim ?? '#d9c19f'
   const openings = new Map<number, OpeningAnchor>()
   const lights: T.Vector3[] = []
   const treads: { x: number; z: number }[] = []
@@ -517,25 +531,38 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
           }
         }
       }
+      // Return alternating long and short limestone quoins around a
+      // corner. The upper timber storey rests on the masonry below.
+      b.part('quoins' + i, 'stone', 0.06)
       for (const sign of [-1, 1]) {
-        b.box(sign * (width * 0.5 - 0.04), h * 0.5, z, 0.117, h, 0.118, oak)
-        for (let j = 0; j < h / 0.35 - 1; j++)
-          if ((j < 2 || a.finish !== 'Timber') && clear((sign * width) / 2, 0.285))
-            b.stone(
-              a.seed + j + i,
-              sign * (width * 0.5 - 0.091),
-              j * 0.35 + 0.17,
-              z,
-              0.28 + 0.11 * (j % 2),
-              0.335,
-              0.221,
-              tone(sand, 0.78 + 0.22 * r()),
-            )
+        const cap = a.finish === 'Timber' && levels > 1 ? split - 0.09 : h - 0.09
+        const rows = Math.max(1, Math.round(cap / 0.29))
+        const corner = (i + (sign < 0 ? 1 : 0)) % 4
+        const weather = random(a.seed + corner * 3041)
+        for (let j = 0; j < rows; j++) {
+          const len = (j + i) % 2 ? 0.254 : 0.394
+          const length = len + 0.078 * weather()
+          const shade = tone(sand, 0.77 + 0.31 * weather())
+          if (!clear((sign * width) / 2, length - 0.12)) continue
+          const rise = cap / rows
+          b.stone(
+            a.seed + j * 3 + corner,
+            sign * (width / 2 - length / 2 + 0.048),
+            (j + 0.5) * rise,
+            z - 0.031,
+            length,
+            rise - 0.011,
+            0.164,
+            shade,
+            (weather() - 0.5) * 0.031,
+          )
+        }
       }
+      b.part('plates' + i, 'timber', 0.09)
       for (let j = 1; j <= levels; j++)
         if (j === levels || a.finish === 'Timber')
           b.box(0, (h * j) / levels - 0.063, z + jetty, width + 0.11, 0.106, 0.143, masonry ? sand : oak)
-      if (a.finish === 'Timber') {
+      if (a.finish === 'Timber' && levels > 1) {
         b.part('sole' + i, 'timber', 0.06)
         let left = -width / 2
         for (const door of rowsOfLights[0].filter((o) => o.kind === 'Door').sort((a, b) => a.x - b.x)) {
@@ -616,13 +643,13 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
             for (const t of [0, Math.PI / 2]) b.box(0, center, z + 0.096, 0.494, 0.031, 0.046, oak, t)
             lights.push(new V(0, center, z + 0.36))
           }
-          if (a.finish === 'Timber' && p > 0.67)
+          if (a.finish === 'Timber' && p > 0.67 && a.profile !== 'Lean-to')
             for (let k = -2; k <= 2; k++) {
-              if ((roundel && !k) || (a.profile === 'Lean-to' && Math.abs(k) === 1)) continue
+              if ((roundel && !k) || (Math.abs(k) === 2 && width < 5.9)) continue
               const x = k * width * 0.155,
                 H = high(x) - h
               b.box(x, h + H * 0.5, z + 0.021, 0.082, H, 0.104, oak)
-              if (a.profile !== 'Lean-to' && k !== 0 && (!roundel || Math.abs(k) === 2))
+              if (k !== 0 && (!roundel || Math.abs(k) === 2))
                 b.beam(
                   new V(x, h, z + 0.017),
                   new V(Math.abs(k) === 1 ? 0 : x * 0.5, h + H * 0.68, z + 0.017),
@@ -642,15 +669,15 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
       !arcade &&
       !a.passage &&
       clear(width / 2, 0.39) &&
-      span > 1.53 &&
-      (a.seed + i) % 3 === 2
+      span > 1.26 &&
+      (a.seed + i) % 3 !== 0
     ) {
-      const x = width * 0.5 - 0.127
+      const x = width * 0.5 - 0.111
       const xx = x * Math.cos(t) + z * Math.sin(t),
         zz = z * Math.cos(t) - x * Math.sin(t)
       const pt = globalPoint(a, xx + 0.2 * Math.sin(t), zz + 0.2 * Math.cos(t))
       const soil = f.at(pt.x, pt.z)
-      const height = Math.min(jetty ? split - 0.19 : h - 0.23, 1.37 + random(a.seed + i * 59)() * 2.41)
+      const height = Math.min(jetty ? split - 0.19 : h - 0.23, 1.91 + random(a.seed + i * 59)() * 1.71)
       if (
         soil.water <= soil.y &&
         soil.y > y - 0.56 &&
@@ -667,7 +694,14 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
     for (let k = 0; k < owners; k++) {
       const x = -width / 2 + (k + 0.5) * span
       b.part('brace' + i + ':' + k, 'timber', 0.09)
-      if (a.finish === 'Timber' && k && k < bays && !tower && clear(x - span * 0.5, 0.21)) {
+      if (
+        a.finish === 'Timber' &&
+        (levels > 1 || width > 5.5) &&
+        k &&
+        k < bays &&
+        !tower &&
+        clear(x - span * 0.5, 0.21)
+      ) {
         const grain = random(a.seed + i * 907 + k * 23)
         const post = x - span * 0.5
         if (span > 1.4)
@@ -686,15 +720,16 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
               5,
             )
           }
-        b.box(
-          x - span * 0.5,
-          h * 0.5,
-          z + 0.016,
-          0.078 + grain() * 0.014,
-          h,
-          0.094,
-          tone(oak, 0.9 + grain() * 0.17),
-        )
+        if (!jetty)
+          b.box(
+            x - span * 0.5,
+            h * 0.5,
+            z + 0.016,
+            0.078 + grain() * 0.014,
+            h,
+            0.094,
+            tone(oak, 0.9 + grain() * 0.17),
+          )
         for (let j = 1; j <= levels; j++) {
           if ((jetty && j === 1) || split < 2.17 || span < 1.32) continue
           const top = split * j - 0.072

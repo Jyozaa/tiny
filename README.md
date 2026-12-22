@@ -8,14 +8,16 @@ Open **Worlds → Landscape** to choose Open Meadow, Woodland, Snowy Forest, Cas
 
 [See the workshop review, comparisons, saves and recording](docs/workshop.md)
 
-![A cottage placed in Snowy Forest](docs/workshop/sites/snowy-forest-built.jpg)
+[Watch a cottage take shape](docs/cottage/study/play.mp4) · [Import this lane through Worlds](docs/cottage/study/worlds/lane.json)
+
+![Three cottages around a meadow lane](docs/cottage/study/after/lane.jpg)
 
 ## Run locally
 
 Use a recent Node.js release (22.12+ or 24+ recommended) and npm. Development and verification used Node 26.8.1.
 
 ```sh
-git clone https://github.com/Jyozaa/tiny.git
+git clone --branch codex/cottage-workshop https://github.com/Jyozaa/tiny.git
 cd tiny
 npm ci
 npm run dev -- --host 127.0.0.1
@@ -35,6 +37,7 @@ The self-contained production site is generated in `dist/`. Serve its contents a
 | Action | Controls |
 | --- | --- |
 | Inspect or move | Choose the pointer. Click a structure or landscape object to inspect it. Drag it across the land. |
+| Choose a cottage | Select **Cottage** and hover over the meadow to preview a house. **Mix** starts with Orchard and varies later placements. Pick Orchard, Rose, Slate, Mill, Hazel or Clay to stay with a style. Each is editable after placement. |
 | Place | Choose a cottage or tower. Click for a preset or drag between opposite corners to draw a live footprint. Use **Repeat** for a row of buildings. Select a cottage and choose **+ Wing** to attach a lower roof on the side facing the pointer. |
 | Group | After selecting one item, Cmd/Ctrl-click others to toggle membership. Drag a member, use R to turn around the active item or change compatible finishes. Duplicate a group, then click the destination. Esc cancels placement. Delete removes the selected group, including linked descendants. |
 | Link | Move, resize or rotate the parent to carry its new wings. Move or turn a wing directly to release it, or use **Details → Detach wing**. Deleting a parent leaves its wings in place. |

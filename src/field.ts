@@ -123,6 +123,7 @@ export class Field {
       shade = 1,
       erase = false,
       fringe = 0,
+      garden = 0,
       wear = 0
     const pos = { x, z }
     for (const { a, p } of this.bins.get(cell(x, z)) ?? []) {
@@ -134,6 +135,10 @@ export class Field {
             a.kind === 'Tower'
               ? Math.hypot(q.x, q.z) - a.w * 0.5
               : Math.max(Math.abs(q.x) - a.w * 0.5, Math.abs(q.z) - a.d * 0.5)
+          // A sheltered strip beyond the drip line. Leave a worn strip
+          // at the wall itself and let steps and painted paths break it.
+          if (!a.passage && a.lift < 1.8)
+            garden = Math.max(garden, smooth((edge - 0.11) / 0.24) * smooth((1.07 - edge) / 0.58))
           wear = Math.max(wear, 0.84 * (1 - smooth((edge + 0.07 * Math.sin(x * 6 + z * 5)) / 0.98)))
           shade = Math.min(shade, 0.49 + 0.51 * smooth((edge + 0.08) / 1.16))
         }
@@ -208,6 +213,7 @@ export class Field {
       road,
       stone,
       blocked: blocked || this.onSteps(pos),
+      garden,
       flowers,
       shade,
       fringe,

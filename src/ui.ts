@@ -1,7 +1,7 @@
 import { blank } from './landscape'
 import { defaultFit, entrance } from './context'
 import type { LineAction, Eraser } from './actions'
-import { bays, floors, address } from './design'
+import { bays, floors, address, cottages } from './design'
 import { periods } from './daylight'
 import { gripHTML, fittingHTML, type SizeKey, type Grip } from './grips'
 import { Editor } from './editor'
@@ -177,10 +177,48 @@ function inspector(a: Item, detail: boolean, e: Editor) {
   }
   return html
 }
+function cottagePalette(e: Editor) {
+  const choices = cottages.map(({ name, roof, wall, shutters, profile, h }, index) => {
+    const y = h > 3 ? 13 : 18
+    const peak = profile === 'Offset' ? 13 : 20
+    const cap =
+      profile === 'Hip'
+        ? 'M4 ' + y + ' L13 6 H27 L36 ' + y + ' Z'
+        : 'M4 ' +
+          y +
+          ' Q' +
+          (peak - 4) +
+          ' ' +
+          (y - 5) +
+          ' ' +
+          peak +
+          ' 3 Q' +
+          (peak + 5) +
+          ' ' +
+          (y - 5) +
+          ' 36 ' +
+          y +
+          ' L32 ' +
+          (y + 2) +
+          ' L' +
+          peak +
+          ' 8 L8 ' +
+          (y + 2) +
+          ' Z'
+    const icon = `<svg viewBox="0 0 40 34" aria-hidden="true"><g stroke="#65452e" stroke-width="1.1" stroke-linejoin="round">
+      <path fill="${wall}" d="M8 31V${y}L${peak} 6 32 ${y}V31Z"/>
+      <path fill="${roof}" d="${cap}"/>
+      <path fill="${shutters}" d="M16.5 31V25a3.5 3.5 0 017 0V31Z"/>
+      <path fill="#664f44" d="M11 21h2v4h-2zm16 0h2v4h-2z${h > 3 ? 'M11 15h3v3h-3zm8 0h3v3h-3zm8 0h3v3h-3z' : ''}"/>
+      </g></svg>`
+    return btn('cottage' + index, name, undefined, `aria-pressed="${e.cottageStyle === index}"`, icon)
+  })
+  return `<div class="cottages" role="group" aria-label="Cottage style">${btn('cottageMix', 'Mix cottage styles', undefined, `aria-pressed="${e.cottageStyle === undefined}"`, 'Mix')}${choices.join('')}</div>`
+}
 function palette(e: Editor, k: Kind) {
   const options = groups.find((v) => v.includes(k))!
   const a = e.fresh({ x: 0, z: 0 })
-  return `<div class="palette surface">${options.map((v) => btn('tool' + v, v, undefined, `aria-pressed="${k === v}"`)).join('')}${brush(a) && !boundary(a) ? range('brush', path(a) ? 'Width' : 'Radius', a.w, 0.65, 6) : ''}${path(a) ? select('connect', 'Crossing', e.connection ?? 'Auto', ['Auto', 'Ground', 'Stairs', 'Bridge']) : k === 'Erase' ? select('eraser', 'Remove', e.eraser, ['Plants', 'Flowers', 'Grass', 'Paths', 'Boundaries']) : ['Raise', 'Lower', 'Restore', 'Smooth', 'Level'].includes(k) ? range('gain', 'Strength', e.gain, 0.05, 1, 0.05) + range('falloff', 'Falloff', e.falloff, 0.2, 1, 0.05) : ''}${!['Raise', 'Smooth', 'Restore', 'Lower', 'Level', 'Erase', 'Pond', 'Flowers'].includes(k) ? btn('repeat', 'Repeat', 'repeat', `aria-pressed="${e.repeat}"`) : ''}${btn('close', 'Cancel', 'close')}</div>`
+  return `<div class="palette surface">${k === 'Cottage' && !e.host ? cottagePalette(e) : options.map((v) => btn('tool' + v, v, undefined, `aria-pressed="${k === v}"`)).join('')}${brush(a) && !boundary(a) ? range('brush', path(a) ? 'Width' : 'Radius', a.w, 0.65, 6) : ''}${path(a) ? select('connect', 'Crossing', e.connection ?? 'Auto', ['Auto', 'Ground', 'Stairs', 'Bridge']) : k === 'Erase' ? select('eraser', 'Remove', e.eraser, ['Plants', 'Flowers', 'Grass', 'Paths', 'Boundaries']) : ['Raise', 'Lower', 'Restore', 'Smooth', 'Level'].includes(k) ? range('gain', 'Strength', e.gain, 0.05, 1, 0.05) + range('falloff', 'Falloff', e.falloff, 0.2, 1, 0.05) : ''}${!['Raise', 'Smooth', 'Restore', 'Lower', 'Level', 'Erase', 'Pond', 'Flowers'].includes(k) ? btn('repeat', 'Repeat', 'repeat', `aria-pressed="${e.repeat}"`) : ''}${btn('close', 'Cancel', 'close')}</div>`
 }
 function panel(e: Editor) {
   const o = e.options,
@@ -411,7 +449,10 @@ export function ui(e: Editor) {
       return
     }
     if (actions[k]) actions[k]()
-    else if (k.startsWith('line')) e.lineAction(k.slice(4) as LineAction)
+    else if (k.startsWith('cottage')) {
+      e.cottageStyle = k === 'cottageMix' ? undefined : Number(k.slice(7))
+      e.cancel()
+    } else if (k.startsWith('line')) e.lineAction(k.slice(4) as LineAction)
     else if (k.startsWith('tool')) e.tool(k.slice(4) as Kind)
     else if (k.startsWith('hour')) {
       e.world.auto = false

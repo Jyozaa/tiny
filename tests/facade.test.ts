@@ -180,3 +180,18 @@ it('adds roof tiles at the eave and verge without redistributing finished course
     expect(next.colour).toEqual(first.colour)
   }
 })
+
+it('moves the sheltered border with its wall, respecting the door and terrain', () => {
+  const a = make('Cottage', 0, 0, { angle: 29, w: 4.25, d: 3.46 })
+  const f = new Field([a])
+  const obj = architecture(a, f)
+  f.reserve(obj.userData.treads)
+  const at = globalPoint(a, 1.55, a.d / 2 + 0.45)
+  expect(f.at(at.x, at.z).garden).toBeGreaterThan(0.85)
+  expect(f.at(at.x, at.z).blocked).toBe(false)
+  const door = globalPoint(a, 0, a.d / 2 + 0.45)
+  expect(f.at(door.x, door.z).blocked).toBe(true)
+  expect(new Field([{ ...a, x: 10 }]).at(at.x, at.z).garden).toBe(0)
+  expect(new Field([{ ...a, passage: true }]).at(at.x, at.z).garden).toBe(0)
+  dispose(obj)
+})

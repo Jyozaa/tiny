@@ -1,5 +1,52 @@
 # Cottage review
 
+## Cottage styles and garden edges
+
+[Watch the 32-second build](cottage/study/play.mp4) · [Open the finished house](cottage/study/after/workshop.jpg) · [Import its save](cottage/study/worlds/workshop.json)
+
+The biggest difference on a small house was taking away some wood. The old braces formed a second arch above the door and boxed in every window. Leaving the lower limewash exposed gives the blue door, stone jambs and ivy space. I kept the roof truss, upper-floor framing and wider structural bays. The first plaster pass looked spotted at normal zoom. I reduced the flakes and used larger patches of colour. The roof now varies in small groups of fired tiles. A deeper sweep and wider eaves distinguish the new Orchard roof from the saved Brook roof.
+
+### Matched saves
+
+Both columns use the same [source worlds](cottage/worlds), view, hour, Balanced quality, reduced motion and 1280 × 800 viewport. Wind and birds can differ. These pairs isolate how existing houses render. The new starting proportions are shown separately below.
+
+| View | Before · 84bf65e | Current |
+| --- | --- | --- |
+| Door and gable | ![Old framing](cottage/study/before/brook-detail.jpg) | ![Open plaster and climbing plants](cottage/study/after/brook-detail.jpg) |
+| Morning | ![Earlier morning](cottage/study/before/brook-morning.jpg) | ![Revised morning](cottage/study/after/brook-morning.jpg) |
+| Close | ![Earlier facade](cottage/study/before/brook-close.jpg) | ![New facade](cottage/study/after/brook-close.jpg) |
+| Ordinary build distance | ![Earlier meadow](cottage/study/before/brook.jpg) | ![Revised meadow](cottage/study/after/brook.jpg) |
+| Stone | ![Earlier masonry](cottage/study/before/stone-close.jpg) | ![Revised masonry](cottage/study/after/stone-close.jpg) |
+| Connected wings | ![Earlier junctions](cottage/study/before/wings.jpg) | ![Revised junctions](cottage/study/after/wings.jpg) |
+| After dark | ![Earlier glazing](cottage/study/before/joinery-night.jpg) | ![Revised glazing](cottage/study/after/joinery-night.jpg) |
+
+### First placements
+
+Each house was placed by clicking the same meadow plot in a new profile, then exported and reopened for a front view. Orchard is the first Mix click. The other five are explicit picks. Compare the narrow two-storey Slate with the low Hazel hip and the asymmetric Mill. [Mix preview](cottage/study/orchard-preview.jpg) · [Mill preview](cottage/study/mill-preview.jpg) · [Portrait at 390 × 844](cottage/study/mobile.jpg)
+
+| Orchard cottage | Rose house | Slate lodge |
+| --- | --- | --- |
+| ![Orchard](cottage/study/after/orchard-front.jpg) | ![Rose](cottage/study/after/rose-front.jpg) | ![Slate](cottage/study/after/slate-front.jpg) |
+| **Mill house** | **Hazel cottage** | **Clay cottage** |
+| ![Mill](cottage/study/after/mill-front.jpg) | ![Hazel](cottage/study/after/hazel-front.jpg) | ![Clay](cottage/study/after/clay-front.jpg) |
+
+[Three houses on one lane](cottage/study/after/lane.jpg) · [Morning](cottage/study/after/lane-morning.jpg) · [Reverse angle in warm light](cottage/study/after/lane-gold.jpg) · [World file](cottage/study/worlds/lane.json)
+
+### Art direction and remaining differences
+
+The [Tiny Glade stairs image](https://clan.akamai.steamstatic.com/images/43278662/91ad75d15c89fb3ee087978e6d12583ee4ac1199.jpg) shows broad areas of coloured wall with subtle variation near the ground and exposed stone at the edges. That informed the limewash, alternating corner stones and quieter framing. The [daytime view](https://cdn2.fptshop.com.vn/unsafe/800x0/tiny_glade_4_f64d37fb45.jpg) pairs varied clay colours with a flowering verge. In Briar Glen, folded leaves and flower spikes now fill sheltered strips and part around paths. The [Steam night view](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2198150/ss_c9086858afd32f9c2bd49c164ddc2494af1e7f31.1920x1080.jpg?t=1782371576) has small pools of warm glass against deep blue walls. Reducing the glow helped, though close leads still break up. All game geometry, shaders and planting are generated locally. No reference artwork is included.
+
+| Criterion | Weight | Score / 5 | Current evidence and limit |
+| --- | ---: | ---: | --- |
+| Architecture and materials | 25% | 4 | Distinct roof profiles and readable openings. The lane still repeats window hardware and straight wall outlines. |
+| Direct manipulation | 25% | 4 | Live style previews, editable footprints and grips. Automatic bays still change at thresholds. |
+| Contextual interactions | 15% | 3 | Clear paths and attached wings. Crossing gables and raised entrances still have abrupt joins. |
+| Lighting and optics | 15% | 3 | Warmer clay, more legible glazing. Fine lattice aliasing and flat shaded walls remain. |
+| Environment and motion | 10% | 4 | The garden joins the house to the meadow and moves with the grass. It updates when the gesture ends. |
+| Camera, audio and interface | 10% | 3 | The picker fits portrait screens. The morning lane angle hides a neighbour and close Focus shots still crop buildings. |
+
+Subjective weighted score **3.60/5**. The target of four in every category remains open. The following sections preserve earlier assessments and scenario evidence.
+
 ## Baseline
 
 The [first Cottage click](cottage/worlds/brook.json) at 640,425 on a fresh 1280 × 800 profile yields a 4.25 × 3.46 timber cottage. [Low](cottage/before/brook-low.jpg) shows the sky under its dormer. [Close](cottage/before/brook-close.jpg) shows the unbroken plaster around shallow dark lattice panes. [Stone](cottage/before/stone-close.jpg) shows stretched, regular blocks and projecting white frames. [Workshop](workshop/after/benchmark-low.jpg) to [recovered](cottage/before/benchmark-low.jpg) already gains a projecting upper floor. Keep these changes. Capture using ART_DIR=docs/cottage node scripts/construction.mjs brook brook-close brook-low brook-morning stone-close benchmark-low benchmark-close on each build. Identical JSON per pair, reduced motion, Balanced, 1280 × 800, same camera and hour. Animation phase can vary.

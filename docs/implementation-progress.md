@@ -2,6 +2,44 @@
 
 Start at bf78833d8b972a881eb2e8b6a71ffcdf9b7b1db1 on origin/main. Fetch found no newer commits. The initial checkout included 836 additions and 179 deletions across 27 files. bcc1ad8 preserves that exact working state. Use it for comparisons. No changes to the tree generator since its restoration in 9c0d77a.
 
+## Current checkpoint · playable cottage styles
+
+Continue on [codex/cottage-workshop](https://github.com/Jyozaa/tiny/tree/codex/cottage-workshop). This section supersedes the next steps in the historical notes below. Milestone 0 is complete. Milestone 1 has a playable cottage benchmark. The [visual review](visual-quality-review.md) scores the sampled build 3.60/5. The wider art and construction targets remain open. Focus on gameplay and art. Performance tests are paused at the user's request.
+
+- Choose Cottage, preview a style on the meadow, then click or drag out a footprint. Try changing a window, undoing it and extending a wing. [Watch the build](cottage/study/play.mp4) or use Worlds → Import with [the workshop](cottage/study/worlds/workshop.json) and [the lane](cottage/study/worlds/lane.json).
+- Six editable starting styles join the earlier work on real recesses, stable opening edits, attached roofs and registered tile courses. [Design decisions](architecture-decisions.md) explain the unchanged save format. Older Timber houses now show less framing. Garden borders catch up at the end of a drag. Automatic bays can still jump and the camera can still crop a close subject.
+- Check, lint, 69 unit tests and the production build passed. Vite warned about the size of the main bundle. The browser run passed 35 of 36 cases. WebKit timed out clicking Cottage after New meadow. All 12 WebKit tests passed on a clean rerun of the same build, including the affected footprint and gate case. Chromium and Firefox passed all 12 cases each. The timeout remains unexplained.
+- Chromium imported, reloaded and exported all 35 saves, including 18 inherited files. The earlier 15-scenario review and 25-minute Pomodoro are historical evidence. The new recording covers the transition into Focus. The full timer was last exercised on the earlier cottage build.
+
+### Resume in a different account
+
+From a fresh directory with GitHub access and Node 26, run the following. For an existing checkout, inspect git status first, preserve local work, fetch origin and switch to the branch. No previous chat or browser storage is required.
+
+```sh
+git clone --branch codex/cottage-workshop https://github.com/Jyozaa/tiny.git
+cd tiny
+git log -1
+npm ci
+npm run dev -- --host 127.0.0.1
+```
+
+For gameplay verification, use a second shell in the repository. Keep generated evidence outside the source tree. The recording script names its export joinery.json. The reviewed copy is named workshop.json to distinguish it from the older matched joinery save.
+
+```sh
+npx playwright install chromium firefox webkit
+npm run check
+npm run lint
+npm test
+npm run build
+npm run e2e
+node scripts/save-roundtrip.mjs
+ART_DIR=/tmp/briar-study node scripts/cottage-study.mjs
+ART_DIR=/tmp/briar-study node scripts/construction.mjs --construct lane
+ART_DIR=/tmp/briar-study node scripts/gameplay.mjs --cottage
+```
+
+**Next gameplay task** — Import [terraces](cottage/worlds/terraces.json) and [bower](cottage/worlds/bower.json). Draw a curved dirt path to a lifted entrance, move the door along its wall, then undo and reload. In src/architecture.ts give the steps a consistent rise and sample terrain at the landing. Keep the path approach and Field step reservation aligned with the edited door. Verify that no grass grows through the landing and that undo restores the old route. Then tackle crossing gables and tower junctions, shaded wall depth, repeated window details and close Focus framing before expanding the environment.
+
 ## Milestone 0 · recovery
 
 Reviewed [workshop](workshop.md), prior history and images and ran the recovered build. It already has jetties, a shed dormer, hand-cut stone, continuous fitting offsets, improved adjacency, bridge warnings, two reflection slots, seasonal shelter tests and camera scoring. These are inherited and only partially verified. The editor still reassigns a dragged opening to another bay. A solid box and uncut courses fill the space behind the glass. Dormer cheeks stop short of the sloped cap.

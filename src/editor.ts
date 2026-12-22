@@ -172,6 +172,7 @@ export class Editor {
   landscape: Landscape = 'Open Meadow'
   panel = ''
   widths: Partial<Record<Kind, number>> = {}
+  cottageStyle?: number
   variant = 314159
   rotation = 0
   preview = new T.Group()
@@ -750,7 +751,7 @@ export class Editor {
     }
     if (!building(a)) return a
     if (this.host) return wing(this.host, a, p)
-    return style(a)
+    return style(a, this.cottageStyle)
   }
   private regionAt(a?: Item): Region {
     if (!a || !building(a) || !this.hit) return 'Shape'

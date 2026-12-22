@@ -51,8 +51,14 @@ const surfaceColor: Record<string, string> = {
  diffuseColor.rgb*=mix(vec3(1.),vec3(.99,1.,1.04)*(.84+.31*fibre),timber);
  diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.89,.89,.95),vec3(1.09,1.08,1.02),patina),tile);
  float wash=mottling(vSurface*1.42+patina*.26);
- diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.88,.83,.74),vec3(1.074,1.07,1.05),wash)
-   *(.82+.18*smoothstep(.17,1.05,vSurface.y+wash*.27)),lime);
+ diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.79,.69,.55),vec3(1.114,1.116,1.094),wash)
+   *(.71+.29*smoothstep(.28,1.13,vSurface.y+wash*.33)),lime);
+ // Layer a chalkier second coat over the warmer render. The chipped
+ // margins follow the same wall-space patches through a rotation.
+ float plaster=wash*.69+patina*.24+grit*.07;
+ float flakes=smoothstep(.39,.414,plaster)-smoothstep(.418,.44,plaster);
+ diffuseColor.rgb*=mix(vec3(1.),vec3(1.-.046*flakes)
+   *mix(vec3(.92,.91,.89),vec3(1.),smoothstep(.415,.436,plaster)),lime);
  `,
   canopy: `
  float leaf=mottling(vPlace*8.2)+.58*mottling(vPlace*18.);
@@ -99,14 +105,14 @@ const response: Record<string, string> = {
  float glint=pow(1.-abs(dot(worldN,ray)),3.);
  vec3 reflected=reflect(ray,worldN);
  float horizon=smoothstep(-.36,.28,reflected.y+.21*(mottling(vSurface*2.)-.5));
- vec3 scenery=mix(vec3(.091,.116,.106)*skyTint,skyAt(reflected)*.34,horizon);
- outgoingLight=outgoingLight*.68+scenery*(.9+glint+.49*mottling(vSurface*4.))*(1.-dark);
- outgoingLight=mix(outgoingLight,mix(vec3(.043,.045,.059),vec3(2.52,1.29,.38),warmth),pow(dark,2.2));
+ vec3 scenery=mix(vec3(.091,.116,.106)*skyTint,skyAt(reflected)*.22,horizon);
+ outgoingLight=outgoingLight*.52+scenery*vec3(1.19,.81,.84)*(.67+glint+.59*mottling(vSurface*4.))*(1.-dark);
+ outgoingLight=mix(outgoingLight,mix(vec3(.043,.045,.059),vec3(2.06,1.28,.45),warmth),pow(dark,2.2));
  `,
   solid: `
- outgoingLight+=diffuseColor.rgb*skyTint*vec3(.186,.18,.174)*(.43+.57*(1.-sunlight))*(1.-.72*dark);
+ outgoingLight+=diffuseColor.rgb*skyTint*vec3(.309,.284,.277)*(.43+.57*(1.-sunlight))*(1.-.72*dark);
  // Diffuse ground return, strongest on vertical faces near the meadow.
- outgoingLight+=diffuseColor.rgb*vec3(.149,.167,.087)*skyTint*(1.-dark)
+ outgoingLight+=diffuseColor.rgb*vec3(.27,.25,.151)*skyTint*(1.-dark)
    *(1.-abs(worldN.y))*exp(-max(0.,vPlace.y)*.6);
  `,
   canopy: `
@@ -268,7 +274,7 @@ function surface(kind = 'solid') {
  ${vegetation ? 'normal*=faceDirection;' : ''}
  ${
    kind === 'solid'
-     ? `float relief=(.00064*grit+.00196*patina)*(1.-.86*lime)+.00092*timber*fibre+.0024*lime*wash;
+     ? `float relief=(.00064*grit+.00196*patina)*(1.-.86*lime)+.00092*timber*fibre+.0043*lime*wash+.0013*lime*flakes;
  vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);
  vec3 tilt=dx*(dFdx(relief)/max(dot(dx,dx),.00001))+dy*(dFdy(relief)/max(dot(dy,dy),.00001));
  normal=normalize(normal+tilt);`

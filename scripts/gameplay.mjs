@@ -49,6 +49,11 @@ async function adjust(key, dx, dy) {
 const esc = () => p.keyboard.press('Escape')
 async function cottageTour() {
   await click('Cottage')
+  for (const name of ['Rose house', 'Mill house', 'Orchard cottage']) {
+    await click(name)
+    await m.move(640, 425)
+    await wait(1050)
+  }
   await m.click(640, 425)
   await wait(510)
   await click('Deselect')
@@ -89,6 +94,7 @@ async function cottageTour() {
   await click('Undo')
   await click('Redo')
   await drag(420, 380, 366, 348, 37, 'right')
+  await m.move(735, 435)
   await m.wheel(0, -135)
   await wait(530)
   await m.wheel(0, -126)

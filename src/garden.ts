@@ -37,6 +37,69 @@ function patch(x: number, z: number) {
     0.07 * Math.sin(10 * v - 4 * u)
   )
 }
+// Rosettes and flower spires grow in clumps, with broad folded leaves
+// tapering to the outer edge of each colony. Use the local sample for
+// every choice so a footprint edit leaves the surrounding meadow still.
+function border(
+  flora: Batch,
+  x: number,
+  y: number,
+  z: number,
+  h: number,
+  phase: number,
+  tint: number,
+  bloom: number,
+) {
+  const leaf = color(tint < 0.36 ? '#75934b' : tint < 0.7 ? '#588451' : '#91a94f')
+  const root = new V(x, y - 0.041, z)
+  for (let k = 0; k < 8; k++) {
+    const a = phase + k * 2.4,
+      dx = Math.cos(a),
+      dz = Math.sin(a)
+    const length = h * (0.94 - 0.068 * k)
+    const height = h * (0.58 + 0.049 * k + 0.13 * Math.sin(a * 3.7))
+    const mid = new V(x + dx * length * 0.53, y + height * 0.81, z + dz * length * 0.53)
+    const tip = new V(x + dx * length, y + height, z + dz * length)
+    const w = h * (0.17 + 0.048 * Math.sin(a * 2))
+    const base = root.clone().lerp(mid, 0.37)
+    const ridge = mid.clone().add(new V(0, h * 0.095, 0))
+    const shade = 0.69 + 0.054 * k
+    for (const sign of [-1, 1]) {
+      const side = mid.clone().add(new V(dz * w * sign, 0, -dx * w * sign))
+      const normal = new V(dx * 0.55 + dz * sign * 0.38, 1, dz * 0.55 - dx * sign * 0.38).normalize()
+      flora.face(root, base.clone().lerp(side, 0.49), side, tone(leaf, shade * 0.62), ridge, normal)
+      flora.face(ridge, side, tip, tone(leaf, shade + sign * 0.09), undefined, normal)
+    }
+  }
+  if (tint < 0.39) {
+    const stem = new V(x + Math.cos(phase) * 0.081, y + h * 1.12, z + Math.sin(phase) * 0.081)
+    const stalk = new V(0.012, 0, 0.009)
+    const tall = bloom < 0.49
+    const tip = stem.clone().add(new V(0, tall ? 0.19 : 0.02, 0))
+    flora.face(
+      root.clone().sub(stalk),
+      root.clone().add(stalk),
+      tip.clone().add(stalk),
+      '#668043',
+      tip.clone().sub(stalk),
+    )
+    if (tall) {
+      for (let j = 0; j < 5; j++) {
+        const a = phase + j * 2.4
+        flora.blob(
+          stem.x + 0.034 * Math.cos(a),
+          stem.y + j * 0.047,
+          stem.z + 0.034 * Math.sin(a),
+          0.05 - j * 0.005,
+          0.047,
+          0.048,
+          j < 2 ? '#9564ae' : '#c994db',
+          true,
+        )
+      }
+    } else blossom(flora, stem.x, stem.y, stem.z, 0.084, bloom > 0.74 ? '#fffbe9' : '#ffb599')
+  }
+}
 export function terrain(f: Field, X: number, Z: number, size = 10, live = false) {
   const g = new T.Group(),
     b = new Batch(),
@@ -57,10 +120,10 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
       { y, road, stone, shade } = h
     const dx = (grid[i + 1][j].y - grid[i - 1][j].y) / (2 * step)
     const dz = (grid[i][j + 1].y - grid[i][j - 1].y) / (2 * step)
-    const c = color('#98ac69')
+    const c = color('#acc574')
       .clone()
       .lerp(
-        color('#749461'),
+        color('#709856'),
         clamp(
           0.46 +
             0.25 * Math.sin(x * 1.61 + z) +
@@ -70,7 +133,7 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
       )
     const bank = patch(x, z)
     c.lerp(color('#687f47'), smooth(h.fringe * 0.84 + bank * 0.31))
-    c.lerp(color('#b69c6e'), smooth((0.29 - bank) * 3.4) * 0.54 + h.wear * 0.24)
+    c.lerp(color('#c3b379'), smooth((0.29 - bank) * 3.4) * 0.54 + h.wear * 0.24)
     c.lerp(color('#92866c'), smooth(Math.hypot(dx, dz) - 0.55)).lerp(
       color(stone ? '#b5aa94' : '#d6bc90'),
       road,
@@ -152,7 +215,19 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
     ) {
       const x = X + r() * size,
         z = Z + r() * size
-      const { y, water, road, stone: stonePath, blocked, flowers, erase, fringe, wear, shade } = f.at(x, z)
+      const {
+        y,
+        water,
+        road,
+        stone: stonePath,
+        blocked,
+        flowers,
+        erase,
+        fringe,
+        wear,
+        shade,
+        garden,
+      } = f.at(x, z)
       const pick = r(),
         p = r(),
         q = r(),
@@ -183,7 +258,16 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
       if (blocked || erase || (f.environment === 'Snowy Forest' && !flowers && pick > 0.32)) continue
       const tuft = patch(x, z)
       const bloom = patch(x * 0.69 + 4, z * 0.73 - 1)
+      const sheltered = garden * (0.43 + 0.72 * smooth((tuft - 0.23) * 2.3))
       if (
+        !live &&
+        !flowers &&
+        f.environment !== 'Snowy Forest' &&
+        road < 0.025 &&
+        pick < sheltered * 0.56
+      ) {
+        border(flora, x, y, z, (0.23 + 0.23 * p) * (0.57 + 0.62 * sheltered), t, q, bloom)
+      } else if (
         (!live || flowers) &&
         (flowers || f.environment !== 'Snowy Forest') &&
         pick < (flowers ? 0.52 : 0.64 * smooth((bloom - 0.73) * 5.7)) * (1 - wear * 0.64)
@@ -215,14 +299,14 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
         }
       } else if (pick < 0.046 + tuft * 1.06 + 0.38 * fringe) {
         const c = tone(greens[Math.floor(q * greens.length)], shade * (0.93 + tuft * 0.15))
-        const h = (0.052 + p * 0.136) * (0.49 + tuft * 0.86 + fringe * 0.87) * (1 - 0.71 * wear)
+        const h = (0.072 + p * 0.201) * (0.58 + tuft * 0.94 + fringe * 0.87) * (1 - 0.71 * wear)
         const n = 2 + Math.floor(2.4 * tuft + fringe * 2)
         for (let j = 0; j < n; j++) {
           const a = t + j * 2.38,
             dx = Math.cos(a),
             dz = Math.sin(a)
           const rise = h * (0.72 + 0.29 * Math.sin(t + j * 3)),
-            w = 0.014 + 0.013 * q
+            w = 0.016 + 0.017 * q
           const root = new V(x + dx * 0.022, y - 0.027, z + dz * 0.022)
           const side = new V(dz * w, 0, -dx * w)
           const tip = root.clone().add(new V((dx * 0.51 + 0.23) * rise, rise + 0.028, dz * rise * 0.52))

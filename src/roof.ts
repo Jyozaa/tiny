@@ -28,7 +28,7 @@ export function clay(a: Item) {
   return c.clone().lerp(color(c.b > c.r ? '#817e73' : '#997b69'), 0.21)
 }
 export function bow(a: Item, z: number) {
-  return Math.min(0.068, a.d * 0.012) * Math.max(0, 1 - ((2 * z) / a.d) ** 2)
+  return Math.min(0.127, a.d * 0.024) * Math.max(0, 1 - ((2 * z) / a.d) ** 2)
 }
 export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; x: number }) {
   const tile = clay(a)
@@ -41,13 +41,13 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
   if (a.profile === 'Hip') return hipRoof(a, b)
   // Register the clay to the back verge and ridge. Only the last tile
   // absorbs a short offcut. Lengthening a roof leaves the field alone.
-  const step = 0.317
+  const step = 0.372
   const cols = Math.ceil((length - 0.07) / step)
   for (const sign of [-1, 1]) {
     const reach = run - sign * peak
     if (reach < 0.001) continue
     const slope = Math.hypot(reach, a.pitch)
-    const gauge = Math.min(0.265, slope / 4)
+    const gauge = Math.min(0.309, slope / 4)
     const rows = Math.ceil((slope - 0.069) / gauge)
     for (let i = 0; i < rows; i++) {
       const t = (i * gauge) / slope,
@@ -75,7 +75,7 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
           len + 0.047,
           0.173,
           0.137,
-          a.timber ?? '#77513b',
+          a.timber ?? '#936e54',
           rot,
         )
         const start = point(t, middle + edge * (length / 2 + 0.088), 0.139)
@@ -102,14 +102,22 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
         const z1 = joint - 0.004
         const mid = (z0 + z1) * 0.5,
           v = 0.135 + r() * 0.028
-        const c = tone(tile, 0.716 + r() * 0.536),
-          lip = tone(c, 0.53 + r() * 0.155)
+        // Tiles from the same firing share a colour cast. A few courses
+        // near the verge catch more weather and develop a lichen tint.
+        const firing = Math.sin(a.seed + 0.64 * k + 0.33 * i) + Math.cos(1.21 * i - k * 0.38)
+        const warm = tile.r > tile.b
+        const c = tone(tile, 0.91 + r() * 0.61).lerp(
+          color(warm ? (firing > 0 ? '#e0a06e' : '#a56957') : '#8493a1'),
+          0.14 + 0.13 * Math.abs(firing),
+        )
+        if (firing > 1.11) c.lerp(color(warm ? '#b2a169' : '#738279'), (firing - 1.11) * 0.44)
+        const lip = tone(c, 0.51 + r() * 0.17)
         b.part('tile' + sign + ':' + i + ':' + k, 'tile', 0.11 + 0.14 * (1 - u) + k * 0.003)
         const A = point(t, z0, 0.088),
           B = point(t, z1, 0.088),
           C = point(u + (r() - 0.5) * 0.063 * (u - t), z1, v),
           D = point(u, z0, v)
-        const E = point(u + (0.134 + 0.068 * r()) * (u - t), mid, v + 0.001)
+        const E = point(u + (0.118 + 0.134 * r()) * (u - t), mid, v + 0.001)
         const normal = new V(-Math.sin(rot), Math.cos(rot), 0)
         // Consistent winding on both slopes prevents inverted lighting on double-sided tiles.
         if (sign > 0) {
@@ -125,7 +133,7 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
       }
     }
     b.part('eave' + sign, 'timber', 0.07)
-    b.box(sign * run, a.h, middle, 0.134, 0.188, length + 0.12, a.timber ?? '#704936')
+    b.box(sign * run, a.h, middle, 0.134, 0.188, length + 0.12, a.timber ?? '#89664d')
     b.box(sign * (run + 0.061), a.h + 0.058, middle, 0.046, 0.042, length + 0.164, '#a07a52')
     for (let k = 0; k < cols; k += 2)
       b.box(

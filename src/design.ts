@@ -22,7 +22,7 @@ export function footprint(a: Item, start: Point, end: Point) {
     ...globalPoint(center, (Math.sign(p.x || 1) * w) / 2, (Math.sign(p.z || 1) * d) / 2),
     w,
     d,
-    pitch: clamp(w * (a.kind === 'Tower' ? 0.85 : 0.47), 1.12, 3.8),
+    pitch: clamp(w * (a.kind === 'Tower' ? 0.85 : a.pitch / a.w), 1.12, 4.1),
   }
 }
 
@@ -61,22 +61,110 @@ export function wing(host: Item, a: Item, p: Point) {
     finish: host.finish,
   }
 }
-export function style(a: Item) {
-  // The initial placement retains the original tool thumbnail preset.
+// A style just sets the initial parameters. Each part stays editable
+// and a saved cottage never re-reads the palette on load.
+export const cottages = [
+  {
+    name: 'Orchard cottage',
+    w: 4.25,
+    d: 3.46,
+    roof: '#c67d55',
+    wall: '#f1e0bf',
+    shutters: '#77958a',
+    finish: 'Timber',
+    profile: 'Gable',
+    h: 2.62,
+    pitch: 2.56,
+    eaves: 0.36,
+    curve: 0.36,
+  },
+  {
+    name: 'Rose house',
+    w: 4.7,
+    d: 4.15,
+    roof: '#94604d',
+    wall: '#e4ad92',
+    shutters: '#68806b',
+    finish: 'Lime',
+    profile: 'Hip',
+    h: 3.87,
+    pitch: 2.13,
+    eaves: 0.32,
+    curve: 0.23,
+  },
+  {
+    name: 'Slate lodge',
+    w: 3.47,
+    d: 3.92,
+    roof: '#66788c',
+    wall: '#d5c6ad',
+    shutters: '#687476',
+    finish: 'Masonry',
+    profile: 'Gable',
+    h: 4.2,
+    pitch: 2.74,
+    eaves: 0.24,
+    curve: 0.29,
+  },
+  {
+    name: 'Mill house',
+    w: 5.48,
+    d: 3.93,
+    roof: '#a85f46',
+    wall: '#efd197',
+    shutters: '#617e90',
+    finish: 'Timber',
+    profile: 'Offset',
+    h: 2.93,
+    pitch: 2.54,
+    eaves: 0.43,
+    curve: 0.32,
+  },
+  {
+    name: 'Hazel cottage',
+    w: 4.77,
+    d: 3.1,
+    roof: '#88644b',
+    wall: '#ded1b0',
+    shutters: '#778e5c',
+    finish: 'Timber',
+    profile: 'Hip',
+    h: 2.46,
+    pitch: 1.64,
+    eaves: 0.35,
+    curve: 0.12,
+  },
+  {
+    name: 'Clay cottage',
+    w: 3.26,
+    d: 3.22,
+    roof: '#b8694d',
+    wall: '#ebd9af',
+    shutters: '#648376',
+    finish: 'Lime',
+    profile: 'Gable',
+    h: 2.48,
+    pitch: 2.21,
+    eaves: 0.29,
+    curve: 0.18,
+  },
+] as const
+
+export function style(a: Item, choice?: number) {
   const i = a.seed === 314159 ? 5 : Math.abs((a.seed ^ (a.seed >>> 11)) % 6)
   if (a.kind === 'Tower') {
     a.wall = ['#cfc2ac', '#b2ac9c', '#d6bf9f'][i % 3]
     a.roof = ['#637689', '#556573', '#785249'][i % 3]
   } else if (a.kind === 'Cottage') {
-    a.roof = ['#ad5942', '#785046', '#636c7b', '#a46c51', '#795645', '#b4684e'][i]
-    a.wall = ['#ebd9af', '#eedac4', '#ccbda6', '#eed1a1', '#ded1b0', '#efe1c9'][i]
-    a.shutters = ['#567d72', '#95583c', '#54636a', '#638290', '#687d55', '#668981'][i]
-    a.finish = i === 2 ? 'Masonry' : i === 1 ? 'Lime' : 'Timber'
-    if (i === 1 || i === 4) a.profile = 'Hip'
-    if (i === 3) a.profile = 'Offset'
-    if (i !== 5) {
-      a.h = [2.48, 3.87, 4.2, 2.93, 2.46][i]
-      a.pitch = [1.86, 1.7, 2.51, 2.28, 1.49][i]
+    const index = choice ?? (i === 5 ? 0 : i === 0 ? 5 : i)
+    const { roof, wall, shutters, finish, profile, h, pitch, eaves, curve, w, d } = cottages[index]
+    Object.assign(a, { roof, wall, shutters, finish, profile, h, pitch, eaves, curve })
+    // A chosen type gets its own footprint and detail seed. Mix keeps
+    // the tool's usual dimensions and sequence for repeated placements.
+    if (choice !== undefined) {
+      a.w = w
+      a.d = d
+      a.seed = (a.seed ^ Math.imul(index, 71297)) >>> 0
     }
   }
   return a

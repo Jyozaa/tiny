@@ -59,6 +59,17 @@ const scenarios = {
     await stroke('Dirt', [3.55, -0.17], [5, 0.1], [7, 2])
     await stroke('Dirt', [-3.55, 0.25], [0, -0.12], [3.55, -0.17], { connection: 'Bridge' })
   },
+  lane: async ({ house, stroke, plant }) => {
+    await house(-5.6, -3.7, -1.2, -0.25, { angle: 11 }, false, 'Rose house')
+    await house(0.2, -4.75, 5.3, -0.91, { angle: -14 }, false, 'Mill house')
+    await house(-5.5, 2.1, -2.2, 5.4, { angle: 32 }, false, 'Clay cottage')
+    await stroke('Dirt', [-3.03, -0.25], [-1.7, 1.04], [0.05, 3.8], [2, 6.1])
+    await stroke('Dirt', [2.25, -0.6], [1.85, 0.44], [-0.57, 2.7])
+    await stroke('Fence', [2.9, 4.35], [4.8, 3.63], [6.2, 1.2])
+    await plant('Blossom', 5.77, 2.76)
+    await plant('Tree', -6.37, 0.27)
+    await stroke('Flowers', [2.9, 3.64], [4.1, 2.87])
+  },
   limits: async ({ house }) => {
     await house(-7, -2, -5, 2, { w: 1.8, d: 1.8, pitch: 6, profile: 'Offset', curve: 0.5, eaves: 0.08 })
     await house(-3, -1, 3, 2, { w: 6.8, d: 1.8, pitch: 0.45, profile: 'Hip', eaves: 0.8 })
@@ -197,8 +208,9 @@ async function construct(name) {
     }
     if (!stay) await done()
   }
-  const house = async (x, z, u, v, settings, stay) => {
+  const house = async (x, z, u, v, settings, stay, preset) => {
     await click('Cottage')
+    if (preset) await click(preset)
     await drag(point(x, z), point(u, v))
     await edit(settings, stay)
   }
@@ -235,6 +247,7 @@ async function construct(name) {
       wings: [0.39, 0.33, -1, 'Afternoon'],
       bower: [-0.32, 0.34, -1, 'Morning'],
       ford: [0.46, 0.5, -1, 'Afternoon'],
+      lane: [0.42, 0.32, -1, 'Afternoon'],
       limits: [0.14, 0.38, 0, 'Afternoon'],
       terraces: [-0.34, 0.46, 0, 'Morning'],
       hillside: [-0.39, 0.31, -1, 'Morning'],
@@ -269,6 +282,7 @@ async function construct(name) {
         wings: 3,
         bower: 1,
         ford: 0,
+        lane: 3,
         limits: 3,
         terraces: 4,
         hillside: 1,
@@ -308,12 +322,19 @@ async function capture(name, address, folder) {
     twilight: [19, -1.54, 0.3, 22],
     night: [23, 0.27, 0.26, 21],
     detail: [14, 0.43, 0.17, 12],
+    front: [14, 0.49, 0.34, 25.5],
     low: [15, 0.1, 0.14, 21],
   }[name.split('-')[1]]
   if (study) {
     const [hour, yaw, tilt, distance] = study
     world.hour = hour
     Object.assign(world.camera, { yaw, tilt, distance })
+    if (name.endsWith('-front')) {
+      const home = world.items.find((a) => a.kind === 'Cottage')
+      // Frame every profile from the same point on its plot, including
+      // the chimney of the taller stone lodge.
+      Object.assign(world.camera, { x: home.x - 1.28, z: home.z - 2.36 })
+    }
   }
   await chooser.setFiles({
     name: key + '.json',
@@ -334,7 +355,7 @@ try {
     ...Object.keys(scenarios).filter(
       (k) =>
         process.argv.includes('--construct') ||
-        !['wings', 'bower', 'ford', 'terraces', 'limits'].includes(k),
+        !['wings', 'bower', 'ford', 'terraces', 'limits', 'lane'].includes(k),
     ),
     'meadow',
   ]

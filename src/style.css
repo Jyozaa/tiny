@@ -587,3 +587,33 @@ body[data-grabbing='height'] [data-size='height'] {
   color: #fff8dd;
   background: #586a52;
 }
+.cottages {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-right: 1px solid #59492733;
+  padding-right: 6px;
+}
+.cottages button {
+  padding: 0 4px;
+  width: 40px;
+}
+.cottages svg {
+  width: 34px;
+  height: 30px;
+}
+@media (max-width: 540px) {
+  .cottages button {
+    width: clamp(26px, 8vw, 36px);
+    min-height: 34px;
+    padding: 0;
+  }
+  .cottages svg {
+    width: 96%;
+    height: auto;
+  }
+  .cottages {
+    padding-right: 0;
+    border-right: 0;
+  }
+}
