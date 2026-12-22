@@ -40,3 +40,43 @@ The first run shifted the door into the right bay at about 5 seconds. After addi
 | Opposite side from 9767ee4 | ![Before](cottage/before/wings-gold.jpg) | ![After](cottage/after/wings-gold.jpg) |
 
 The high end of the right wing projected a finial through the gable and overlapped the top right light. A first attempt missed the case with a flush footprint and an overhanging verge. The second returns the whole assembly to the wall. The other side retains its full overhang where there is room. At distance 12 the ordinary cottage now shows visibly inset leading and a heavier rake. The lime panels still look uniformly smooth and the lattice has thin, high-contrast lines.
+
+## Production walkthrough
+
+Used the regular tools to build and export the scenes. The construction harness uses pointer gestures, option choices and input/change events on the detail sliders. The separate recorded walkthrough uses live drag handles. The same saved geometry was replayed after the last tile change. Landscape captures were made on the preceding junction build. The tools and timer remain visible where they were visible during play.
+
+| Study | Observation |
+| --- | --- |
+| 1 · [First placement](cottage/after/brook-detail.jpg) | The drip edges, diamond lights and stepped verge read at distance 12. The knocker still looks like a bright dot. |
+| 2 · [Manual joinery](cottage/after/joinery.jpg) · [Night](cottage/after/joinery-night.jpg) | The resized cross and lattice lights remain distinct. The wing falls outside the right edge following cursor-centred zoom. Repeated the recording on the final geometry, 26.48 s. Both exported fittings matched the earlier recording exactly. |
+| 3 · [Two extensions](cottage/after/wings-close.jpg) · [Single extension](cottage/scenarios/cottage.jpg) | The supported verges end against the parent. Matched shots above include the previously broken case. |
+| 4 · [Irregular village](cottage/scenarios/village.jpg) | The six buildings frame a flowering tree. Repeated gable triangles and uniform verge weights are still evident. |
+| 5 · [Gatehouse](cottage/scenarios/gatehouse.jpg) | The road passes through a broad vault between two towers. The attached walls are bare and the round shells have shallow lights. |
+| 6 · [Four homes](cottage/scenarios/terraces.jpg) · [Sculpted slope](cottage/scenarios/hillside.jpg) | Entrances meet the slope but high plinths dominate. The isolated staircase is steep. |
+| 7 · [Raised threshold](cottage/after/bower-noon.jpg) | The side view shows the stairs clear of the gate. White treads read as a single bright mass from above. |
+| 8 · [Path crossing](cottage/after/ford.jpg) | Built the two approaches, then drew a curved path with Bridge selected. Both ends meet the dirt, with a visible deck reflection. This exercise uses an explicit crossing. |
+| 9 · [Curving wall](cottage/after/bower.jpg) | The dirt path opened a masonry arch. The spring reads clearly but the wall courses look too regular. |
+| 10 · [Winter](cottage/scenarios/snowy-forest-built.jpg) | Snow lies across the new pitched roof. Tile joints and the dark frame remain readable. |
+| 11 · [Three pools](cottage/scenarios/lakeside-ponds.jpg) · [Built bank](cottage/scenarios/lakeside-built.jpg) | Exported three distinct levels near +0.190, −0.008 and −0.053. There are only two planar reflection slots. |
+| 12 · [Autumn](cottage/scenarios/autumn-grove-built.jpg) | Rounded crowns frame the facade. The small pool of direct light helps separate it from the background. |
+| 13 · [Town](cottage/scenarios/town.jpg) | Thirty structures verified in the freshly exported file. One foreground crown hides part of the nearest row. |
+| 14 · [Court](cottage/scenarios/court.jpg) · [Intersecting roofs](cottage/scenarios/towers.jpg) | Repeated placement and detail changes leave an open court. The tower study retains a hard wall end and abrupt roof intersections. Group move, turn, detach and reload were separately exercised in the browser suite. |
+| 15 · [Empty meadow in Focus](cottage/scenarios/empty-focus.jpg) | Timer running at 24:57 over a clearing. The shot has open space and little foreground interest. |
+| Limits · [Extreme pitch and eaves](cottage/scenarios/limits.jpg) · [Portrait](cottage/scenarios/portrait.jpg) | Two 1.8-wide houses flank a shallow hip. The maximum rise produces an implausibly tall gable. The narrow Worlds panel stays accessible at 390 × 844. |
+
+### Subjective quality gate
+
+| Category | Weight | Score out of 5 | Evidence and remaining limit |
+| --- | ---: | ---: | --- |
+| Architectural geometry and materials | 25% | 4 | Stronger silhouettes, physical reveals and courses cut around openings. The gatehouse and tall slopes fall short of the cottage. |
+| Direct manipulation and procedural editing | 25% | 4 | Individual drag and size controls, cancellable edits and persistent fitting identities. Automatic rows can still change at bay thresholds. |
+| Contextual interactions | 15% | 3 | The wing and arch work. Intersecting gables, towers and high foundations need another pass. |
+| Lighting and optical rendering | 15% | 3 | Morning haze and warm night panes help separate depth. Window bloom is broad and the close lattice can break up. |
+| Environmental composition and motion | 10% | 3 | Seasonal framing works. Dense foreground occlusion and repetitive clearings remain. No new flock or wind system in this pass. |
+| Camera, audio and interface | 10% | 3 | The recording shows quiet taps and contextual grips. Focus can start with the extension cut off and pass too close to a wall. |
+
+Weighted result **3.50/5**. The cottage and its controls improved. The overall four-per-category gate is still open. This review covers the inspected samples, not every possible combination.
+
+### Pomodoro review
+
+The [three-minute night shot](cottage/focus/03.jpg) keeps the lit windows together and the [six-minute approach](cottage/focus/06.jpg) picks up a bird beside the gate. The [15-minute crop](cottage/focus/15.jpg) is dominated by an out-of-focus wall. At [minute 24](cottage/focus/24.jpg) the eave competes with the foreground tree. The [transition to Short break](cottage/focus/25.jpg) is legible but cuts the house off on three sides. See [minute samples](cottage/focus/session.csv). The close tracking shots need subject and screen-edge checks throughout the move.

@@ -112,6 +112,7 @@ npm run lint
 npm test
 npm run build
 npm run e2e
+node scripts/save-roundtrip.mjs
 node scripts/benchmark.mjs
 node scripts/benchmark.mjs --workloads
 node scripts/benchmark.mjs --scenes
@@ -120,14 +121,16 @@ node scripts/benchmark.mjs --sites
 node scripts/lens.mjs
 ART_DIR=/tmp/briar-review node scripts/construction.mjs --art
 ART_DIR=/tmp/briar-review node scripts/gameplay.mjs --workshop
-ART_DIR=/tmp/briar-review/sites node scripts/landscapes.mjs
+ART_DIR=/tmp/briar-review/sites node scripts/landscapes.mjs --study
+ART_DIR=/tmp/briar-review/cottage node scripts/gameplay.mjs --cottage
+ART_DIR=/tmp/briar-review/fixtures node scripts/construction.mjs --construct wings terraces bower ford limits
 node scripts/resources.mjs
 node scripts/endurance.mjs
 ```
 
 The recording script uses ffmpeg. The browser suite starts a preview of the existing build on port 4318. Hardware-accelerated WebGL 2 is recommended. The benchmark launches a separate local preview and measures the editor, night, Focus and Low power in Chromium. The workloads option adds continuous editing, world switching, a 30-building fixture and stationary Focus. The endurance script runs a real 25-minute Pomodoro. Keep the computer awake.
 
-The [workshop review](docs/workshop.md) describes the current release. Historical reports include the [architectural art review with 24 matched comparisons, saves and video](docs/art.md), [construction review, seven playable worlds and gameplay recording](docs/architecture.md), [environmental review, comparisons, recordings and measurements](docs/environment.md), [lighting study](docs/lighting.md), [earlier verification](docs/verification.md), [asset origins and licences](docs/assets.md), [research](docs/research.md) and [iteration checklist](docs/iteration.md).
+See the [current cottage review](docs/visual-quality-review.md) and [performance measurements](docs/performance-baseline.md). Historical reports include the [workshop review](docs/workshop.md), [architectural art review with 24 matched comparisons, saves and video](docs/art.md), [construction review, seven playable worlds and gameplay recording](docs/architecture.md), [environmental review, comparisons, recordings and measurements](docs/environment.md), [lighting study](docs/lighting.md), [earlier verification](docs/verification.md), [asset origins and licences](docs/assets.md), [research](docs/research.md) and [iteration checklist](docs/iteration.md).
 
 ## Limits
 

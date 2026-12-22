@@ -1,3 +1,4 @@
+import { pitched, ridge } from '../src/roof'
 import { roofSeat } from '../src/join'
 import { wing } from '../src/design'
 import { expect, it } from 'vitest'
@@ -122,5 +123,60 @@ it('returns a flush wing verge to its rotated supporting wall, without clipping 
     expect(min).toBeGreaterThanOrEqual(seat.x - 0.012)
     expect(min).toBeLessThan(seat.x + 0.03)
     dispose(obj)
+  }
+})
+
+it('retains a flower box when a narrower bay can no longer carry shutters', () => {
+  const cottage = make('Cottage', 0, 0, {
+    seed: 11,
+    finish: 'Timber',
+    bays: { 0: 'Window', 10: 'Blank', 20: 'Blank' },
+    fittings: { 0: { ...defaultFit, along: -1 / 3 } },
+  })
+  const hasBox = (w: number) => {
+    const a = { ...cottage, w }
+    const obj = architecture(a, new Field([a]))
+    const parts = (obj.children[0] as Mesh).geometry.userData.parts
+    const present = parts.some((part: { id: string }) => part.id === 'box:bay0Window')
+    dispose(obj)
+    return present
+  }
+  expect(hasBox(4.2)).toBe(true)
+  expect(hasBox(3.66)).toBe(true)
+})
+
+it('stops widening a manual opening at its last available clearance', () => {
+  const a = make('Cottage', 0, 0, {
+    w: 2.65,
+    bays: { 0: 'Window', 10: 'Door' },
+    fittings: { 0: { ...defaultFit, along: -0.69 / 2.65 }, 10: { ...defaultFit, along: 0.5 / 2.65 } },
+  })
+  const fit = positionFit(a, 0, { ...a.fittings![0], width: 1.35 }, -1)
+  expect(fit.width).toBeGreaterThan(1)
+  expect(fit.width).toBeLessThan(1.1)
+  a.fittings![0] = fit
+  expect(layout(a, 0, 0, -1).map((slot) => slot.kind)).toEqual(['Window', 'Door'])
+})
+
+it('adds roof tiles at the eave and verge without redistributing finished courses', () => {
+  const read = (w: number, d: number) => {
+    const roof = new Batch()
+    const a = make('Cottage', 0, 0, { w, d, seed: 32, pitch: 2, curve: 0, profile: 'Gable' })
+    pitched(a, roof)
+    const part = roof.parts.find((p) => p.id === 'tile1:3:5')!
+    const u = roof.xyz[part.start] - ridge(a)
+    return {
+      colour: roof.rgb.slice(part.start, part.end),
+      along: roof.xyz[part.start + 2] + d / 2 + a.eaves,
+      run: (u * Math.hypot(w / 2 + a.eaves, a.pitch)) / (w / 2 + a.eaves),
+      count: roof.parts.filter((p) => p.id.startsWith('tile')).length,
+    }
+  }
+  const first = read(4.25, 3.46)
+  for (const next of [read(4.25, 3.94), read(5.79, 3.46), read(7.6, 8.6)]) {
+    expect(next.count).toBeGreaterThan(first.count)
+    expect(next.along).toBeCloseTo(first.along, 6)
+    expect(next.run).toBeCloseTo(first.run, 6)
+    expect(next.colour).toEqual(first.colour)
   }
 })

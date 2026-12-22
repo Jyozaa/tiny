@@ -37,11 +37,10 @@ function opening(
   lit: boolean,
   style: Fitting['style'] = 'Auto',
   sy = 1,
-  aperture = span,
+  size: ReturnType<typeof dimensions>,
 ) {
   const owner = b.parts.at(-1)!.id
   const rand = random(seed)
-  const size = dimensions(a, type === 'Door', aperture, seed, style)
   rand() // dimensions consumes the first draw in version one
   const recess = a.kind === 'Tower' ? 0 : a.finish === 'Masonry' ? 0.219 : 0.144
   const oak = a.frames ?? a.timber ?? '#79543c',
@@ -136,7 +135,9 @@ function opening(
   const v = y + 1.034
   const surround = a.frames ?? (stone ? sand : oak)
   const sill = v - h / 2 - 0.078
-  const shutters = !stone && span > w + 0.626 && rand() > 0.2
+  // Consume the same choice even when the shutters are temporarily
+  // folded away, so clearance cannot reroll the sill or its planting.
+  const shutters = !stone && rand() > 0.2 && span > w + 0.626
   // Shadowed reveal, projecting drip edge, and separate sill brackets.
   b.box(x, v + h / 2 + 0.094, z + 0.089, w + 0.287, 0.062, 0.239, tone(surround, 1.13))
   for (const side of [-1, 1])
@@ -782,9 +783,9 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
         // Clearance controls shutters, hoods and planters. Keep the pane
         // and door leaf independent of that clearance while dragging.
         const aperture = fit?.along !== undefined && !tower && !narrow ? 1.55 : openingSpan
+        const dims = dimensions(a, type === 'Door', aperture, a.seed + index * 7189, fit?.style)
         if (!tower && (type === 'Window' || type === 'Door')) {
           const door = type === 'Door'
-          const dims = dimensions(a, door, aperture, a.seed + index * 7189, fit?.style)
           const sy = adjusted?.height ?? 1,
             sx = adjusted?.width ?? 1
           const center = v + sillOffset + (adjusted?.y ?? 0) + (door ? 0 : 1.034)
@@ -820,7 +821,7 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
           lit,
           fit?.style,
           adjusted?.height,
-          aperture,
+          dims,
         )
         if (adjusted) {
           // Transform the whole local assembly, including the sill, glass,

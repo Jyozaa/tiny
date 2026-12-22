@@ -3,7 +3,7 @@ import { bays, floors, address } from './design'
 import { anchor, constrain } from './spatial'
 export type Region = 'Shape' | 'Roof' | 'Base'
 import { type PerspectiveCamera } from 'three'
-import { V } from './mesh'
+import { V, type Vec } from './mesh'
 import { angle, boundary, building, clamp, globalPoint, type Item } from './world'
 import type { Field } from './field'
 
@@ -163,10 +163,10 @@ export function facadeSlot(a: Item, x: number, y: number, z: number) {
 // Local coordinates of the generated opening, including the upper storey
 // projection. Obstructed fittings have no anchors and cannot show grips.
 export type OpeningAnchor = {
-  center: InstanceType<typeof V>
-  widthOrigin: InstanceType<typeof V>
-  width: InstanceType<typeof V>
-  height: InstanceType<typeof V>
+  center: Vec
+  widthOrigin: Vec
+  width: Vec
+  height: Vec
 }
 export type SizeKey = 'width' | 'height'
 export function fittingHTML() {
@@ -186,7 +186,7 @@ export function projectFitting(
   const nodes = document.querySelectorAll<HTMLButtonElement>('[data-size]')
   if (!nodes.length) return
   const anchor: OpeningAnchor | undefined = obj?.userData.openings?.get(id)
-  const project = (v: InstanceType<typeof V>) => {
+  const project = (v: Vec) => {
     const p = v.clone().applyMatrix4(obj!.matrixWorld).project(camera)
     return new V(((p.x + 1) * innerWidth) / 2, ((1 - p.y) * innerHeight) / 2, p.z)
   }

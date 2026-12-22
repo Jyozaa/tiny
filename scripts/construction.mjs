@@ -59,6 +59,11 @@ const scenarios = {
     await stroke('Dirt', [3.55, -0.17], [5, 0.1], [7, 2])
     await stroke('Dirt', [-3.55, 0.25], [0, -0.12], [3.55, -0.17], { connection: 'Bridge' })
   },
+  limits: async ({ house }) => {
+    await house(-7, -2, -5, 2, { w: 1.8, d: 1.8, pitch: 6, profile: 'Offset', curve: 0.5, eaves: 0.08 })
+    await house(-3, -1, 3, 2, { w: 6.8, d: 1.8, pitch: 0.45, profile: 'Hip', eaves: 0.8 })
+    await house(5, -1, 7, 2, { w: 1.8, d: 3.46, h: 1.9, pitch: 3.6, curve: -0.32 })
+  },
   terraces: async ({ house, stroke }) => {
     await house(-6.6, -4.4, -2.5, -1.7, { angle: 8, h: 3.32 })
     await house(-1.8, -3.8, 2.2, -0.1, { profile: 'Offset', h: 3.85 })
@@ -230,6 +235,7 @@ async function construct(name) {
       wings: [0.39, 0.33, -1, 'Afternoon'],
       bower: [-0.32, 0.34, -1, 'Morning'],
       ford: [0.46, 0.5, -1, 'Afternoon'],
+      limits: [0.14, 0.38, 0, 'Afternoon'],
       terraces: [-0.34, 0.46, 0, 'Morning'],
       hillside: [-0.39, 0.31, -1, 'Morning'],
       gatehouse: [0.22, 0.27, -1, 'Golden hour'],
@@ -263,6 +269,7 @@ async function construct(name) {
         wings: 3,
         bower: 1,
         ford: 0,
+        limits: 3,
         terraces: 4,
         hillside: 1,
         gatehouse: 3,
@@ -325,7 +332,9 @@ try {
   const selected = process.argv.slice(2).filter((v) => !v.startsWith('--'))
   const scenes = [
     ...Object.keys(scenarios).filter(
-      (k) => process.argv.includes('--construct') || !['wings', 'bower', 'ford', 'terraces'].includes(k),
+      (k) =>
+        process.argv.includes('--construct') ||
+        !['wings', 'bower', 'ford', 'terraces', 'limits'].includes(k),
     ),
     'meadow',
   ]

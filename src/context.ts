@@ -198,8 +198,19 @@ export function positionFit(a: Item, id: number, fit: Fitting, auto: number) {
   const self = row.find((o) => o.id === id)
   if (!self) return fit
   const reserved = row.filter((o) => o.id !== id && o.priority >= 3)
-  const x = nearestSpace(width, self.half, fit.along * width, reserved)
-  return { ...fit, x: 0, along: (x ?? self.x) / width }
+  const target = fit.along * width
+  const original = a.fittings?.[id]?.width ?? 1
+  let scale = fit.width
+  const unit = self.half / scale
+  if (scale > original && reserved.length) {
+    // Grow in the current gap. Searching all gaps for the requested
+    // width first could jump over a pinned door or suppress a window.
+    let room = width / 2 - 0.14 - Math.abs(target)
+    for (const other of reserved) room = Math.min(room, Math.abs(target - other.x) - other.half - 0.026)
+    scale = Math.min(scale, Math.max(original, room / unit))
+  }
+  const x = nearestSpace(width, unit * scale, target, reserved)
+  return { ...fit, width: scale, x: 0, along: (x ?? self.x) / width }
 }
 
 function nearestSpace(

@@ -19,3 +19,9 @@ Generate interaction anchors only for visible door and window cuts. Project the 
 ## Supported lean-to roofs
 
 Use the saved support ID and the host wall in the wing's local coordinates. An aligned, fully supported high edge below the plate gets a folded flashing strip instead of a free ridge. The outer verge returns at the corner. Trim against the same plane across the full overhang so the last few centimetres cannot pass the window. Keep the slab footprint intact. Misses, over-height ridges, detached roofs, angled overlaps and towers continue through the existing hull path. A cut against a wall does not solve a roof valley.
+
+## Identity during small edits
+
+A fixed gauge measured from the ridge and rear verge now locates the joints on gabled, offset and shed roofs. When the last tile would be a thin sliver, its neighbour takes up the remainder. Stagger, overlap, wear and material variation follow the row and column. The short side of an extreme offset keeps at least four rows. Finials have separate assembly IDs. This addresses re-spacing across the whole slope. Bow still responds to the shape and a moving rear edge still moves the reference. Hip and tower roofs use different generators.
+
+The renderer computes each opening's dimensions once and shares them between its cut, grips and joinery. Each non-masonry window takes the shutter choice in the same place in its random sequence regardless of clearance. This can change the old planting on a narrow window once on upgrade. Future clearance changes no longer reroll the planter. If another manual opening shares the row, growth stops at the available width in the current gap. The position solver can still find another gap when the player deliberately moves the opening.

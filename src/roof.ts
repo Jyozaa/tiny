@@ -39,21 +39,26 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
     middle = (end + start) / 2
   const peak = ridge(a)
   if (a.profile === 'Hip') return hipRoof(a, b)
-  const cols = Math.max(3, Math.round(length / 0.317)),
-    step = length / cols
+  // Register the clay to the back verge and ridge. Only the last tile
+  // absorbs a short offcut. Lengthening a roof leaves the field alone.
+  const step = 0.317
+  const cols = Math.ceil((length - 0.07) / step)
   for (const sign of [-1, 1]) {
     const reach = run - sign * peak
     if (reach < 0.001) continue
-    const rows = Math.max(4, Math.round(Math.hypot(reach, a.pitch) / 0.265))
+    const slope = Math.hypot(reach, a.pitch)
+    const gauge = Math.min(0.265, slope / 4)
+    const rows = Math.ceil((slope - 0.069) / gauge)
     for (let i = 0; i < rows; i++) {
-      const t = i / rows,
-        u = (i + 1) / rows
+      const t = (i * gauge) / slope,
+        u = i === rows - 1 ? 1 : ((i + 1) * gauge) / slope
+      const slice = (u - t) * reach
       const point = (s: number, z: number, dy = 0) =>
         new V(peak + sign * s * reach, profile(a, s) + dy - bow(a, z) * (1 - s), z)
       const y0 = profile(a, t),
         y1 = profile(a, u),
-        rot = sign * Math.atan2(y1 - y0, reach / rows)
-      const len = Math.hypot(y0 - y1, reach / rows)
+        rot = sign * Math.atan2(y1 - y0, slice)
+      const len = Math.hypot(y0 - y1, slice)
       b.part('bed' + sign + ':' + i, 'timber', 0.08)
       // Four strips approximate the shallow bow on the concealed underside.
       const strip = length / 4
@@ -88,16 +93,13 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
         )
       }
       const r = random(a.seed + 137 * i + sign * 7281)
-      for (let k = 0; k < cols + (i % 2); k++) {
-        // Adjacent shingles share the same perturbed joint.
-        const seam = (j: number) =>
-          j === 0
-            ? start
-            : j === cols + (i % 2)
-              ? end
-              : start + step * (j - (i % 2) * 0.5 + 0.123 * Math.sin(a.seed + i * 13.5 + 4.4 * j))
-        const z0 = seam(k) + 0.004,
-          z1 = seam(k + 1) - 0.004
+      let joint = start
+      for (let k = 0; joint < end; k++) {
+        const j = k + 1
+        const seam = start + step * (j - (i % 2) * 0.5 + 0.123 * Math.sin(a.seed + i * 13.5 + 4.4 * j))
+        const z0 = joint + 0.004
+        joint = seam < end - 0.062 ? seam : end
+        const z1 = joint - 0.004
         const mid = (z0 + z1) * 0.5,
           v = 0.135 + r() * 0.028
         const c = tone(tile, 0.716 + r() * 0.536),
@@ -105,9 +107,9 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
         b.part('tile' + sign + ':' + i + ':' + k, 'tile', 0.11 + 0.14 * (1 - u) + k * 0.003)
         const A = point(t, z0, 0.088),
           B = point(t, z1, 0.088),
-          C = point(u + ((r() - 0.5) * 0.063) / rows, z1, v),
+          C = point(u + (r() - 0.5) * 0.063 * (u - t), z1, v),
           D = point(u, z0, v)
-        const E = point(u + (0.134 + 0.068 * r()) / rows, mid, v + 0.001)
+        const E = point(u + (0.134 + 0.068 * r()) * (u - t), mid, v + 0.001)
         const normal = new V(-Math.sin(rot), Math.cos(rot), 0)
         // Consistent winding on both slopes prevents inverted lighting on double-sided tiles.
         if (sign > 0) {
@@ -129,7 +131,7 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
       b.box(
         sign * (run - 0.135),
         a.h - 0.126,
-        start + (k + 0.5) * step,
+        start + k * step + Math.min(step, length - k * step) / 2,
         0.28,
         0.159,
         0.124,
@@ -157,16 +159,18 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
     return
   }
   for (let i = 0; i < cols; i++) {
-    const z = i * step - length / 2
+    const z = start + i * step,
+      next = i === cols - 1 ? end : z + step
     if (!i || i === cols - 1) {
-      const end = (i ? 1 : -1) * length * 0.5
-      b.box(peak, a.h + a.pitch + 0.14, end, 0.115, 0.53, 0.116, '#856544')
-      b.blob(peak, a.h + a.pitch + 0.418, end, 0.085, 0.11, 0.085, tone(tile, 1.29), true)
+      const edge = i ? end : start
+      b.part('finial' + (i ? 1 : -1), 'timber', 0.29)
+      b.box(peak, a.h + a.pitch + 0.14, edge, 0.115, 0.53, 0.116, '#856544')
+      b.blob(peak, a.h + a.pitch + 0.418, edge, 0.085, 0.11, 0.085, tone(tile, 1.29), true)
     }
     b.part('cap' + i, 'tile', 0.28 + i * 0.006)
     b.beam(
       new V(peak, a.h + a.pitch + 0.092 - bow(a, z), z - 0.018),
-      new V(peak, a.h + a.pitch + 0.092 - bow(a, z + step), z + step + 0.018),
+      new V(peak, a.h + a.pitch + 0.092 - bow(a, next), next + 0.018),
       0.237,
       0.237,
       tone(tile, 1.12 + 0.087 * Math.sin(i * 73)),

@@ -12,3 +12,29 @@ First revised build (index-Bs_qmjSz.js) measured 18.0 ms p95 dense resize, 23.7 
 The width and height handles project existing cut positions. They add DOM buttons only while editing, with no extra WebGL draw. The recording includes capture and encoding overhead and is not a timing benchmark.
 
 The development resource probe on the junction build plateaued at 2,297 live GL buffers and 528 geometries after the first camera sweep. Two more sweeps allocated no new buffers. Twelve insert, modify and remove cycles returned to those counts and zero retiring groups, allocating and freeing 4,812 buffers. Stable counts still involve substantial allocation churn.
+
+## Stable roof and fitting build
+
+Measured index-1r3LbRhy.js on AC after closing the endurance browser. Balanced, same hardware and canvas. All figures below are p95 intervals in milliseconds. The recovery column is the first isolated run. The build adds about 4.1% submitted triangles to the static settlement at the same 641 draws. Differences of a millisecond or two in a single run should be treated cautiously.
+
+| Activity | Recovered | Revised |
+| --- | ---: | ---: |
+| Garden | 17.7 | 19.2 |
+| 30 buildings | 18.0 | 19.6 |
+| Dense width | 22.1 | 18.9 |
+| Ordinary width | 18.0 | 19.0 |
+| Move | 18.0 | 17.6 |
+| Sculpt | 33.0 | 33.6 |
+| Eight world changes | 81.6 | 72.8 |
+| Moving Focus | 17.8 | 18.2 |
+| Stationary Focus | 17.6 | 18.7 |
+
+Dense resize measured 59.8 fps, 259 intervals, 16.6 median, 23.0 p99 and two over 25 ms. Regeneration p95 was 5.9 ms. 719 draws, 2,387,059 triangles during dense resize. The static settlement submitted 3,187,668. Collected heap stayed at 14 MiB through the switch test. The 54-interval sculpt sample had four intervals over 25 ms. It misses the goal.
+
+The AC lens query reported 5.975, 5.898 and 5.542 ms. During the long session on battery, a temporary control with only a texture read and tone mapping still reported 9.332, 9.472 and 9.150 ms. An alternative split loop was also around 9 ms. These control runs overlapped the long session. The query is sensitive to conditions and cannot isolate a shader regression here. No optical quality was removed or shader optimization claimed.
+
+## Real-time Pomodoro
+
+On index-Bs_qmjSz.js, 79,747 intervals, 53.16 wall fps, 16.8 ms median, 33.6 p95, 35 p99, 73.8 maximum, one over 50. The Short break UI appeared after 1,500,067 ms, 67 ms past the intended transition. No errors, hidden periods or context loss. The day cycle and moving camera ran throughout. Other tests shared the GPU for parts of the session. This was an endurance test, not a clean speed comparison.
+
+[Per-minute observations](cottage/focus/session.csv) show p95 between 17.7 and 20 ms through minute 17. A 30 fps limit appeared during minute 18. On battery below 20%, a separate blank Chromium page also delivered 30.00 animation frames/s. AC power was connected by the end. Minute 25 returned to 60 fps and 19.7 ms p95. No system power settings were changed. The 25 minute samples show 13–28 MiB JS heap and 111 MiB backing storage. Textures stayed at ten. Geometries rose from 446 to 506 and live buffers from 1,952 to 2,203 as more of the world came into view. The repeated camera and edit probe plateaued again on the revised build. These tests cannot rule out slow leaks.
