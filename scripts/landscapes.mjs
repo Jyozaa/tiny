@@ -1,8 +1,9 @@
 // Capture each blank site, then place a cottage with the same pointer gesture.
 import { chromium } from 'playwright'
 import { preview } from 'vite'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
+const study = process.argv.includes('--study')
 const output = process.env.ART_DIR ?? 'docs/workshop/sites'
 mkdirSync(output, { recursive: true })
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
@@ -41,6 +42,33 @@ try {
     console.log(name)
     const key = name.toLowerCase().replaceAll(' ', '-')
     await shot(key)
+    if (study && name === 'Open Meadow') {
+      await click('Focus')
+      await click('Start')
+      await page.waitForTimeout(3000)
+      await shot('empty-focus')
+      await click('Pause')
+      await click('Build')
+    }
+    if (study && name === 'Lakeside') {
+      for (const [x, y] of [
+        [395, 456],
+        [830, 371],
+      ]) {
+        await click('Pond')
+        await page.mouse.click(x, y)
+        await page.keyboard.press('Escape')
+      }
+      await shot('lakeside-ponds')
+      await click('Worlds')
+      const [file] = await Promise.all([page.waitForEvent('download'), click('Export')])
+      const save = output + '/lakeside-ponds.json'
+      await file.saveAs(save)
+      const ponds = JSON.parse(readFileSync(save, 'utf8')).items.filter((a) => a.kind === 'Pond')
+      assert.equal(ponds.length, 3)
+      console.log(ponds.map(({ x, z, level }) => ({ x, z, level })))
+      await click('Close')
+    }
     await click('Cottage')
     await page.mouse.click(633, 463)
     await click('Deselect')

@@ -10,3 +10,5 @@ The isolated recovered workloads measured 17.7 ms garden p95, 18.0 ms in the 30-
 First revised build (index-Bs_qmjSz.js) measured 18.0 ms p95 dense resize, 23.7 ms p99, 2 of 254 over 25 ms, 6 ms regeneration p95, 719 draws, 2,381,359 triangles. More geometry, unchanged draw count. A real-time 25-minute production session began on that build before the subsequent picker fix. Other browser verification runs overlap that session.
 
 The width and height handles project existing cut positions. They add DOM buttons only while editing, with no extra WebGL draw. The recording includes capture and encoding overhead and is not a timing benchmark.
+
+The development resource probe on the junction build plateaued at 2,297 live GL buffers and 528 geometries after the first camera sweep. Two more sweeps allocated no new buffers. Twelve insert, modify and remove cycles returned to those counts and zero retiring groups, allocating and freeing 4,812 buffers. Stable counts still involve substantial allocation churn.

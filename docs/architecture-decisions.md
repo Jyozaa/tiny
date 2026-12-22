@@ -15,3 +15,7 @@ Dragging projects onto the plane of the original contact with a preserved grab o
 ## Milestone 1 · fitting controls
 
 Generate interaction anchors only for visible door and window cuts. Project the clear width and head to screen space. Freeze each projected axis and scale at press, with a 48 px minimum travel per unit. A window grows about its centre and a door grows from its threshold. The same constraint solver drives keyboard, slider and grip. Size edits pin an automatic fitting. Clearance governs accessories independently of free pane width. Automatic neighbours can slide up to 44% of their bay width to avoid a conflict before suppression. This is local and deterministic.
+
+## Supported lean-to roofs
+
+Use the saved support ID and the host wall in the wing's local coordinates. An aligned, fully supported high edge below the plate gets a folded flashing strip instead of a free ridge. The outer verge returns at the corner. Trim against the same plane across the full overhang so the last few centimetres cannot pass the window. Keep the slab footprint intact. Misses, over-height ridges, detached roofs, angled overlaps and towers continue through the existing hull path. A cut against a wall does not solve a roof valley.

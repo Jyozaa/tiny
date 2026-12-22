@@ -1,3 +1,5 @@
+import { roofSeat } from '../src/join'
+import { wing } from '../src/design'
 import { expect, it } from 'vitest'
 import { Mesh, Raycaster, Vector3 } from 'three'
 import { make, createWorld, schema, globalPoint } from '../src/world'
@@ -100,4 +102,25 @@ it('makes a small adjustment to an automatic door before changing the entrance b
   expect(row[1].x).toBeGreaterThan(0)
   expect(row[1].x).toBeLessThan(0.2)
   expect(row.map((o) => o.kind)).toEqual(['Window', 'Door', 'Window'])
+})
+
+it('returns a flush wing verge to its rotated supporting wall, without clipping independent roofs', () => {
+  for (const side of [0, 1, 2, 3]) {
+    const a = make('Cottage', 0, 0, { angle: 37, w: 5, d: 4, h: 4.05 })
+    const p = globalPoint(a, [2, 5, -2, -5][side], [5, 2, -5, -2][side])
+    const b = wing(a, make('Cottage', 0, 0), p)
+    const seat = roofSeat(b, a, 0, 0)!
+    expect(seat.x).toBeCloseTo(-b.w / 2 + 0.24)
+    expect(seat.end - seat.start).toBeGreaterThanOrEqual(b.d)
+    expect(roofSeat({ ...b, support: undefined }, a, 0, 0)).toBeUndefined()
+    expect(roofSeat({ ...b, pitch: 6 }, a, 0, 0)).toBeUndefined()
+    const obj = architecture(b, new Field([a, b]))
+    const roof = (obj.children[1] as Mesh).geometry
+    expect(roof.userData.parts.some((p: { id: string }) => p.id === 'flashing')).toBe(true)
+    let min = Infinity
+    for (const k of roof.index!.array) min = Math.min(min, roof.attributes.position.getX(k))
+    expect(min).toBeGreaterThanOrEqual(seat.x - 0.012)
+    expect(min).toBeLessThan(seat.x + 0.03)
+    dispose(obj)
+  }
 })

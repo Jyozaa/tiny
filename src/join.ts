@@ -142,3 +142,38 @@ export function adjacent(a: Item, b: Item, clearance = 0.15) {
   }
   return !separate(a, b) && !separate(b, a)
 }
+
+// A supported shed has one high edge against a known wall. Work in
+// the shed's frame so either end can approach a parent corner. Only
+// shorten the verge, never the player's footprint or an independent roof.
+export function roofSeat(a: Item, parent: Item | undefined, level: number, floor: number) {
+  if (
+    !parent ||
+    parent.id !== a.support ||
+    a.profile !== 'Lean-to' ||
+    a.flat ||
+    parent.kind !== 'Cottage' ||
+    (parent.form && parent.form !== 'House')
+  )
+    return
+  const delta = angle(parent) - angle(a)
+  if (Math.abs(Math.sin(2 * delta)) > 0.001) return
+  const alongX = Math.abs(Math.cos(delta)) > 0.5
+  const center = local(a, parent)
+  const half = (alongX ? parent.d : parent.w) / 2
+  const x = center.x + (alongX ? parent.w : parent.d) / 2
+  const start = Math.max(-a.d / 2 - a.eaves, center.z - half - 0.035)
+  const end = Math.min(a.d / 2 + a.eaves, center.z + half + 0.035)
+  // If the wing crosses the corner, or a player has raised the high
+  // edge clear of the parent, keep the exposed ridge and use hull cuts.
+  if (
+    center.z - half > -a.d / 2 + 0.002 ||
+    center.z + half < a.d / 2 - 0.002 ||
+    x < -a.w / 2 - 0.02 ||
+    x > -a.w / 2 + 0.54 ||
+    level + a.h + a.pitch > floor + parent.h + 0.04 ||
+    (parent.lift >= 1.8 && level + a.h < floor - 0.04)
+  )
+    return
+  return { start, end, x }
+}

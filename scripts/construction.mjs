@@ -37,6 +37,36 @@ const scenarios = {
     await plant('Tree', -5.9, -2.7)
     await stroke('Flowers', [0.2, 2.3], [3, 2.35])
   },
+  wings: async ({ house, click, at, done, stroke }) => {
+    await house(-2.4, -2.1, 2.4, 1.8, { h: 4.05 }, true)
+    await click('Extend')
+    await at(5.5, 0.5)
+    await done()
+    await at(0, 0)
+    await click('Extend')
+    await at(-4.65, -1)
+    await done()
+    await stroke('Dirt', [0, 1.5], [0, 3], [-0.65, 6])
+  },
+  bower: async ({ house, stroke }) => {
+    await house(-2.2, -3.3, 2.2, -0.2, { lift: 1.04, h: 2.6 })
+    await stroke('Dirt', [0, -0.1], [0, 2.4], [0.9, 6])
+    await stroke('Wall', [-5.5, 1.6], [-3.3, 2.9], [-0.2, 3.9], [3.4, 3.3], [5.6, 1.4], { h: 2.24 })
+  },
+  ford: async ({ stroke }) => {
+    await stroke('Pond', [0, -3], [0, 3])
+    await stroke('Dirt', [-7, 2], [-5, 0.8], [-3.55, 0.25])
+    await stroke('Dirt', [3.55, -0.17], [5, 0.1], [7, 2])
+    await stroke('Dirt', [-3.55, 0.25], [0, -0.12], [3.55, -0.17], { connection: 'Bridge' })
+  },
+  terraces: async ({ house, stroke }) => {
+    await house(-6.6, -4.4, -2.5, -1.7, { angle: 8, h: 3.32 })
+    await house(-1.8, -3.8, 2.2, -0.1, { profile: 'Offset', h: 3.85 })
+    await house(3, -2, 6.7, 0.6, { profile: 'Hip', angle: -14 })
+    await house(-5.7, 0.9, -2.5, 3.6, { angle: 16, finish: 'Lime' })
+    await stroke('Stone', [-4, -1.5], [0, 1.5], [4.5, 2.1])
+    await stroke('Dirt', [0, 1.4], [0.9, 5.1], [1.8, 6])
+  },
   hillside: async ({ house, stroke, plant }) => {
     await stroke('Raise', [-4, -2.9], [2.9, -2.2])
     await house(-2.7, -2.2, 2.7, 1.4, { profile: 'Offset', pitch: 2.55 })
@@ -119,10 +149,16 @@ async function construct(name) {
     await m.up({ button })
   }
   await click('Worlds')
-  await click('New meadow')
+  const hill = name === 'hillside' || name === 'terraces'
+  if (hill) await p.getByLabel('Landscape').selectOption('Hillside')
+  await click(hill ? 'Create world' : 'New meadow')
   const dist = name === 'town' ? 49 : 32
   const tilt = 1.12
-  await drag([375, 220], [375 + 0.25 / 0.006, 220 + (tilt - 0.36) / 0.005], 'right')
+  await drag(
+    [375, 220],
+    [375 + (hill ? -0.51 : 0.25) / 0.0054, 220 + (tilt - (hill ? 0.39 : 0.37)) / 0.0044],
+    'right',
+  )
   if (dist > 32) {
     await m.wheel(0, 140)
     await p.waitForTimeout(150)
@@ -177,6 +213,10 @@ async function construct(name) {
     const base = { Stone: 'Dirt', Wall: 'Fence', Flowers: 'Tree' }[kind] ?? kind
     await click(base)
     if (kind !== base) await click(kind)
+    if (settings.connection) {
+      await p.getByLabel('Crossing', { exact: true }).selectOption(settings.connection)
+      delete settings.connection
+    }
     await m.move(...point(...path[0]))
     await m.down()
     for (const v of path.slice(1)) await m.move(...point(...v), { steps: 14 })
@@ -187,6 +227,10 @@ async function construct(name) {
     await scenarios[name]({ house, tower, stroke, plant, done, at, click })
     const [yaw, target, zoom, hour] = {
       cottage: [0.43, 0.29, -1, 'Afternoon'],
+      wings: [0.39, 0.33, -1, 'Afternoon'],
+      bower: [-0.32, 0.34, -1, 'Morning'],
+      ford: [0.46, 0.5, -1, 'Afternoon'],
+      terraces: [-0.34, 0.46, 0, 'Morning'],
       hillside: [-0.39, 0.31, -1, 'Morning'],
       gatehouse: [0.22, 0.27, -1, 'Golden hour'],
       court: [-0.46, 0.69, 0, 'Midday'],
@@ -194,7 +238,7 @@ async function construct(name) {
       towers: [0.54, 0.51, 0, 'Afternoon'],
       town: [0.28, 0.68, 0, 'Midday'],
     }[name]
-    await drag([620, 410], [620 - yaw / 0.006, 410 + (target - tilt) / 0.005], 'right')
+    await drag([620, 410], [620 - yaw / 0.0054, 410 + (target - tilt) / 0.0044], 'right')
     for (let i = 0; i < -zoom; i++) {
       await m.wheel(0, -126)
       await p.waitForTimeout(180)
@@ -210,9 +254,23 @@ async function construct(name) {
     const world = JSON.parse(readFileSync(worlds + '/' + name + '.json', 'utf8'))
     const count = world.items.filter((a) => a.kind === 'Cottage' || a.kind === 'Tower').length
     console.log(name, count, world.camera)
+    if (name === 'wings') assert.equal(world.items.filter((a) => a.support).length, 2)
+    if (name === 'ford') assert.equal(world.items.filter((a) => a.connection === 'Bridge').length, 1)
     assert.equal(
       count,
-      { cottage: 2, hillside: 1, gatehouse: 3, court: 4, village: 6, towers: 5, town: 30 }[name],
+      {
+        cottage: 2,
+        wings: 3,
+        bower: 1,
+        ford: 0,
+        terraces: 4,
+        hillside: 1,
+        gatehouse: 3,
+        court: 4,
+        village: 6,
+        towers: 5,
+        town: 30,
+      }[name],
     )
   } catch (error) {
     await p.screenshot({ path: 'test-results/failed-' + name + '.jpg' })
@@ -239,9 +297,10 @@ async function capture(name, address, folder) {
     morning: [7, -0.64, 0.19, 21],
     noon: [12, 1.54, 0.73, 22],
     gold: [17, 3.39, 0.35, 23],
-    sunset: [18, .73, .25, 23],
+    sunset: [18, 0.73, 0.25, 23],
     twilight: [19, -1.54, 0.3, 22],
     night: [23, 0.27, 0.26, 21],
+    detail: [14, 0.43, 0.17, 12],
     low: [15, 0.1, 0.14, 21],
   }[name.split('-')[1]]
   if (study) {
@@ -264,7 +323,12 @@ async function capture(name, address, folder) {
 try {
   mkdirSync(worlds, { recursive: true })
   const selected = process.argv.slice(2).filter((v) => !v.startsWith('--'))
-  const scenes = [...Object.keys(scenarios), 'meadow']
+  const scenes = [
+    ...Object.keys(scenarios).filter(
+      (k) => process.argv.includes('--construct') || !['wings', 'bower', 'ford', 'terraces'].includes(k),
+    ),
+    'meadow',
+  ]
   const art = ['benchmark', ...scenes]
     .flatMap((s) => [s, s + '-close'])
     .concat(['morning', 'noon', 'gold', 'twilight', 'night', 'low'].map((s) => 'benchmark-' + s))

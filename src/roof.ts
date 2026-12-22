@@ -30,10 +30,13 @@ export function clay(a: Item) {
 export function bow(a: Item, z: number) {
   return Math.min(0.068, a.d * 0.012) * Math.max(0, 1 - ((2 * z) / a.d) ** 2)
 }
-export function pitched(a: Item, b: Batch) {
+export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; x: number }) {
   const tile = clay(a)
   const run = a.w / 2 + a.eaves,
-    length = a.d + 2 * a.eaves
+    start = seat?.start ?? -a.d / 2 - a.eaves,
+    end = seat?.end ?? a.d / 2 + a.eaves,
+    length = end - start,
+    middle = (end + start) / 2
   const peak = ridge(a)
   if (a.profile === 'Hip') return hipRoof(a, b)
   const cols = Math.max(3, Math.round(length / 0.317)),
@@ -55,7 +58,7 @@ export function pitched(a: Item, b: Batch) {
       // Four strips approximate the shallow bow on the concealed underside.
       const strip = length / 4
       for (let k = 0; k < 4; k++) {
-        const z = k * strip - length / 2
+        const z = start + k * strip
         b.face(point(t, z), point(t, z + strip), point(u, z + strip), '#856452', point(u, z))
       }
       // A continuous timber bargeboard below the overhanging clay verge.
@@ -63,15 +66,15 @@ export function pitched(a: Item, b: Batch) {
         b.box(
           peak + sign * reach * (u + t) * 0.5,
           (y0 + y1) * 0.5 - 0.018,
-          edge * length * 0.5,
+          middle + edge * length * 0.5,
           len + 0.047,
           0.173,
           0.137,
           a.timber ?? '#77513b',
           rot,
         )
-        const start = point(t, edge * (length / 2 + 0.088), 0.139)
-        const end = point(u, edge * (length / 2 + 0.088), 0.173)
+        const start = point(t, middle + edge * (length / 2 + 0.088), 0.139)
+        const end = point(u, middle + edge * (length / 2 + 0.088), 0.173)
         const shade = tone(tile, 0.91 + 0.18 * Math.sin(i * 73 + a.seed))
         b.part('verge' + sign + ':' + edge + ':' + i, 'tile', 0.12)
         b.beam(start, end, 0.1, 0.188, shade)
@@ -89,10 +92,10 @@ export function pitched(a: Item, b: Batch) {
         // Adjacent shingles share the same perturbed joint.
         const seam = (j: number) =>
           j === 0
-            ? -length / 2
+            ? start
             : j === cols + (i % 2)
-              ? length / 2
-              : -length / 2 + step * (j - (i % 2) * 0.5 + 0.123 * Math.sin(a.seed + i * 13.5 + 4.4 * j))
+              ? end
+              : start + step * (j - (i % 2) * 0.5 + 0.123 * Math.sin(a.seed + i * 13.5 + 4.4 * j))
         const z0 = seam(k) + 0.004,
           z1 = seam(k + 1) - 0.004
         const mid = (z0 + z1) * 0.5,
@@ -120,19 +123,38 @@ export function pitched(a: Item, b: Batch) {
       }
     }
     b.part('eave' + sign, 'timber', 0.07)
-    b.box(sign * run, a.h, 0, 0.134, 0.188, length + 0.12, a.timber ?? '#704936')
-    b.box(sign * (run + 0.061), a.h + 0.058, 0, 0.046, 0.042, length + 0.164, '#a07a52')
+    b.box(sign * run, a.h, middle, 0.134, 0.188, length + 0.12, a.timber ?? '#704936')
+    b.box(sign * (run + 0.061), a.h + 0.058, middle, 0.046, 0.042, length + 0.164, '#a07a52')
     for (let k = 0; k < cols; k += 2)
       b.box(
         sign * (run - 0.135),
         a.h - 0.126,
-        (k + 0.5) * step - length / 2,
+        start + (k + 0.5) * step,
         0.28,
         0.159,
         0.124,
         '#876245',
         sign * 0.38,
       )
+  }
+  if (seat) {
+    // Fold a continuous lead apron up the host wall and down the
+    // top course. Its lower hem follows both pitch and ridge sag.
+    b.part('flashing', 'tile', 0.176)
+    const point = (z: number, dx: number, dy: number) => {
+      const x = seat.x + dx
+      return new V(x, topAt(a, x, z) - (bow(a, z) * (run - x)) / (run - peak) + dy, z)
+    }
+    for (let k = 0; k < 4; k++) {
+      const left = start + (length * k) / 4,
+        right = start + (length * (k + 1)) / 4
+      const fold = (z: number) => point(z, 0.034, 0.211)
+      const hem = (z: number) => point(z, 0.196, 0.167)
+      b.face(point(left, 0.015, 0.325), fold(left), fold(right), '#615450', point(right, 0.015, 0.325))
+      b.face(fold(left), fold(right), hem(right), '#827774', hem(left))
+      b.face(hem(left), hem(right), point(right, 0.196, 0.118), '#584c47', point(left, 0.196, 0.118))
+    }
+    return
   }
   for (let i = 0; i < cols; i++) {
     const z = i * step - length / 2

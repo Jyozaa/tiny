@@ -17,3 +17,7 @@ Recesses, stable course joints, closed dormer cheeks, roof verges, timber knees,
 ## Milestone 1 · second verified pass
 
 Added direct window and door resizing, keyboard adjustment and collision-aware entrance movement. Confirmed both independent edits in the exported joinery save. Repeated the three relevant production scenarios on all engines (9/9), including snow and grouped copying. TypeScript, lint, build and 64 unit tests passed. The earlier recording exposed a door jumping to a different bay during a moderate adjustment. The second recording and regression test confirm the fix. Next reproduce the right lean-to cap poking through the main gable in the wings capture and resolve its wall junction. The long Focus run continues on the first cottage build.
+
+## Cottage extension checkpoint
+
+Roof seat verified on all four sides of a rotated host, including the flush corner from the two-wing build. Production suite passed 33/33 on three engines. Check, lint, build, 65 unit tests and resource probe passed. Reviewed first builds across all eight sites, a three-pond export and a four-house Hillside build. Next check an edit that crosses the shutter-clearance threshold, because removing a shutter can change the random sequence used for a flower box. Also isolate the recovered optical pass cost. The full timer is still running.

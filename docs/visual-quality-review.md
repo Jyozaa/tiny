@@ -29,3 +29,14 @@ The first pass closed the dormer and inset the lights, but the front silhouette 
 [Recording](cottage/build.mp4) · [Resulting world](cottage/worlds/joinery.json) · [Handles](cottage/handles.jpg)
 
 The first run shifted the door into the right bay at about 5 seconds. After adding the local clearance adjustment the second export contains a Cross window at -0.266 and a grounded door at +0.063 on the front wall. The 25.68 s recording shows resize and move around 2–8 s, wall and roof edits, extension and history around 8–14 s, then a Focus approach. Sampled the recording at two-second intervals and listened to a 3.5 s excerpt of the quiet construction taps. The right edge of the wing is cropped early in the Focus transition. Capture using ART_DIR set to an empty folder and node scripts/gameplay.mjs --cottage.
+
+### Wing and very close studies
+
+| View | Earlier | Revised |
+| --- | --- | --- |
+| Cottage at distance 12, from recovery | ![Before](cottage/before/brook-detail.jpg) | ![After](cottage/after/brook-detail.jpg) |
+| Wings from 9767ee4 | ![Before](cottage/before/wings.jpg) | ![After](cottage/after/wings.jpg) |
+| Wing contact from 9767ee4 | ![Before](cottage/before/wings-close.jpg) | ![After](cottage/after/wings-close.jpg) |
+| Opposite side from 9767ee4 | ![Before](cottage/before/wings-gold.jpg) | ![After](cottage/after/wings-gold.jpg) |
+
+The high end of the right wing projected a finial through the gable and overlapped the top right light. A first attempt missed the case with a flush footprint and an overhanging verge. The second returns the whole assembly to the wall. The other side retains its full overhang where there is room. At distance 12 the ordinary cottage now shows visibly inset leading and a heavier rake. The lime panels still look uniformly smooth and the lattice has thin, high-contrast lines.

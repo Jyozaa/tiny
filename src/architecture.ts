@@ -4,7 +4,7 @@ import { landing, conflict } from './crossing'
 import { entrance, layout, boundFit, sillLift, type Fitting } from './context'
 import { arcade as supports } from './arch'
 import { bays as bayCount, floors } from './design'
-import { hull, trim, adjacent } from './join'
+import { hull, trim, adjacent, roofSeat } from './join'
 import { pitched, topAt, ridge, bow, clay } from './roof'
 import * as T from 'three'
 import { Batch, V, tone } from './mesh'
@@ -1121,7 +1121,15 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
     }
   } else {
     roof.place()
-    pitched(a, roof)
+    const host = a.support ? near.find(({ v }) => v.id === a.support)?.v : undefined
+    const seat = roofSeat(a, host, y, host ? f.base(host).y : 0)
+    pitched(a, roof, seat)
+    if (seat) {
+      // A projecting verge just outside the host depth must terminate
+      // on the same wall plane as the tiles within the host footprint.
+      roof.part('cut:seat', 'tile')
+      trim(roof, [[1, 0, 0, 0.011 - seat.x]])
+    }
     // A small shed dormer on the long slope, with cheeks buried into the
     // tiled bed. Keep the chimney on the other half of the gable.
     if (
