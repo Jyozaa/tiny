@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { schema, createWorld, type World } from './world'
+import { blank } from './landscape'
+import { schema, type World } from './world'
 import { clockSchema, fresh } from './clock'
 const volume = z.number().min(0).max(1)
 const options = z.object({
@@ -64,7 +65,7 @@ export class Library {
     } catch {
       this.fail()
     }
-    if (!this.worlds.length) this.worlds.push(createWorld('Briar Glen', true, true))
+    if (!this.worlds.length) this.worlds.push(blank('Open Meadow', 7139, 'Briar Glen'))
     const w = this.worlds.find((a) => a.id === this.settings.active) ?? this.worlds[0]
     this.save(w)
     return w

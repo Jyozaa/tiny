@@ -1,3 +1,4 @@
+import { entrance } from './context'
 import { angle, building, clamp, dist, inside, path, type World, type Point } from './world'
 import { Field, smooth } from './field'
 import { skyline } from './habitat'
@@ -16,23 +17,36 @@ export function safe(v: View, f: Field, aspect: number, aim = f.height(v) + 2.12
   }
   return rise
 }
-function score(v: View, f: Field, aspect: number, eye = 2.12) {
+export function score(v: View, f: Field, aspect: number, eye = 2.12) {
   const n = v.distance * clamp(1.14 / aspect, 1, 1.64) * Math.cos(v.tilt),
     start = f.height(v) + eye
   let cost = 0
-  for (let i = 2; i <= 16; i++) {
+  // Trace the centre and two shoulders of the subject. A tree near
+  // the edge can frame the shot, but a blocked central ray dominates.
+  const spread = clamp(v.distance * 0.053, 0.6, 2)
+  for (let i = 1; i <= 16; i++) {
     const p = offset(v, (n * i) / 16),
       height = start + (n * Math.tan(v.tilt) * i) / 16
     if (f.height(p) > height - 0.55) cost += 50
-    for (const a of f.near(p.x, p.z, 0.6)) {
+    const margin = spread * (1 - i / 16)
+    for (const a of f.near(p.x, p.z, margin + 0.6)) {
       const tree = a.kind === 'Tree' || a.kind === 'Blossom'
       if (tree ? dist(a, v) < 0.1 : building(a) && inside(a, v)) continue
-      if (!(tree ? dist(a, p) < a.w * 0.47 : building(a) && inside(a, p, a.eaves + 0.45))) continue
+      if (!tree && !building(a)) continue
+      const occludes = (q: Point) => (tree ? dist(a, q) < a.w * 0.54 : inside(a, q, a.eaves + 0.13))
+      const central = occludes(p)
+      if (
+        !central &&
+        ![margin, -margin].some((u) =>
+          occludes({ x: p.x + Math.cos(v.yaw) * u, z: p.z - Math.sin(v.yaw) * u }),
+        )
+      )
+        continue
       if (
         f.height(a) + (tree ? a.w * 1.5 : f.base(a).y - f.height(a) + a.h + (a.flat ? 0.5 : a.pitch)) >
         height - 0.5
       )
-        cost += i
+        cost += central ? 24 + i : 2.6
     }
   }
   return cost
@@ -67,7 +81,7 @@ export function plan(
   yaw: number,
   from?: View,
   aspect = 1.5,
-  animal?: Point,
+  garden?: Point,
   eye = 2.12,
   prior = 2.12,
   preferred?: string,
@@ -75,8 +89,10 @@ export function plan(
   const homes = f.items.filter(building),
     water = f.items.find((a) => a.kind === 'Pond'),
     lane = f.items.find(path)
+  const detail = homes.filter((a) => a.kind === 'Tower' || a.passage)
   const subject =
     homes.find((a) => a.id === preferred) ??
+    (index % 8 === 7 ? detail[Math.floor(index / 8) % Math.max(1, detail.length)] : undefined) ??
     homes[(index * 7 + Math.floor(index / 5)) % Math.max(homes.length, 1)]
   let target: Point = subject ?? water ?? lane ?? { x: 0, z: 0 },
     tilt = 0.36,
@@ -94,8 +110,8 @@ export function plan(
       break
     case 1:
       if (water) {
-        target = water
-        distance = 9.5
+        target = water.points[Math.floor(water.points.length * 0.5)] ?? water
+        distance = clamp(water.w * 3.1, 10, 17)
       }
       tilt = 0.113
       break
@@ -111,8 +127,8 @@ export function plan(
       distance = 22
       break
     case 5: {
-      if (animal) {
-        target = animal
+      if (garden) {
+        target = garden
         distance = 10
         tilt = 0.193
       }
@@ -144,6 +160,11 @@ export function plan(
   }
   let best: View = { x: target.x, z: target.z, tilt, distance, yaw },
     min = Infinity
+  const face = subject ? entrance(subject, f) : -1
+  const bearing = subject
+    ? angle(subject) +
+      (face < 0 ? 0 : (Math.floor(face / (subject.kind === 'Tower' ? 10 : 100)) * Math.PI) / 2)
+    : 0
   const sign = Math.sin(index * 2.4) > 0.25 ? -1 : 1
   const scales = tilt < 0.3 ? [1, 0.87, 0.73] : [1]
   const ratio = clamp(1.14 / aspect, 1, 1.64)
@@ -153,7 +174,7 @@ export function plan(
       const rise = safe(v, f, aspect, f.height(v) + eye, true) - v.distance * ratio * Math.sin(tilt)
       let cost = rise * 28 + (1 - scale) * 57 + Math.abs(delta) * 6 + (delta < 0 ? 1 : 0)
       if (subject && (index % 8 === 2 || index % 8 === 7)) {
-        const facing = v.yaw - angle(subject)
+        const facing = v.yaw - bearing
         // Prefer a readable passage or a three-quarter entrance view.
         cost += (subject.passage ? 1 - Math.abs(Math.cos(facing)) : Math.abs(Math.cos(facing) - 0.86)) * 12
       }
@@ -178,7 +199,6 @@ export class Director {
   private startLift = 0
   private startHeight = 2.12
   private endHeight = 2.12
-  flock: () => Point[] = () => []
   active = false
   still = false
   speed = 1
@@ -200,11 +220,13 @@ export class Director {
   next(v: View, f: Field) {
     this.from = { ...v }
     this.index++
-    const flock = this.flock()
-    const animal = flock[Math.floor(this.index / 8) % Math.max(flock.length, 1)]
+    const gardens = f.items.filter(
+      (a) => (a.kind === 'Flowers' || a.kind === 'Rose') && Math.hypot(a.x, a.z) < 14 && f.visible(a),
+    )
+    const garden = gardens[Math.floor(this.index / 8) % Math.max(1, gardens.length)]
     this.startLift = this.lift
     this.startHeight = this.eyeHeight
-    this.endHeight = [2.12, 1.28, 3.12, 1.5, 2.12, animal ? 0.72 : 2.12, 2.6, 2.22][this.index % 8]
+    this.endHeight = [2.12, 1.28, 3.12, 1.5, 2.12, garden ? 0.72 : 2.12, 2.6, 2.22][this.index % 8]
     const subject = this.index === 2 ? f.items.find((a) => a.id === this.subject) : undefined
     if (subject)
       this.endHeight =
@@ -215,7 +237,7 @@ export class Director {
       v.yaw,
       v,
       this.aspect,
-      animal,
+      garden,
       this.endHeight,
       this.startHeight,
       this.index === 2 ? this.subject : undefined,
@@ -247,6 +269,6 @@ export class Director {
     // A safety margin needed earlier in the shot must not raise the final
     // composition. The live clearance test still protects the landing point.
     this.lift *= 1 - smooth((this.elapsed - this.transit) / 5)
-    if (this.elapsed > this.transit + 24 + ((this.index * 7) % 21)) this.next(v, f)
+    if (this.elapsed > this.transit + 32 + ((this.index * 7) % 21)) this.next(v, f)
   }
 }

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { fleece } from './light'
+import { plumage } from './light'
 
 // Keep articulation in a separate transform hierarchy. Each animal submits a
 // single indexed skin, with immutable colours and topology, to all three passes.
@@ -28,7 +28,7 @@ export class Skin {
     geometry.setAttribute('position', (this.positions = stream()))
     geometry.setAttribute('normal', (this.normals = stream()))
     geometry.setIndex(indices)
-    this.mesh = new T.Mesh(geometry, fleece)
+    this.mesh = new T.Mesh(geometry, plumage)
     this.mesh.castShadow = this.mesh.receiveShadow = true
     geometry.boundingSphere = new T.Sphere(new T.Vector3(), 1.6)
   }

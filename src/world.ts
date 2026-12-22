@@ -1,6 +1,17 @@
 import { z } from 'zod'
 import { CatmullRomCurve3, Vector3 } from 'three'
 
+export const landscapes = [
+  'Open Meadow',
+  'Woodland',
+  'Snowy Forest',
+  'Castle Grounds',
+  'Hillside',
+  'Village Outskirts',
+  'Lakeside',
+  'Autumn Grove',
+] as const
+export type Landscape = (typeof landscapes)[number]
 export const kinds = [
   'Cottage',
   'Tower',
@@ -18,6 +29,8 @@ export const kinds = [
   'Pond',
   'Flowers',
   'Erase',
+  'Restore',
+  'Smooth',
 ] as const
 export type Kind = (typeof kinds)[number]
 export const groups: Kind[][] = [
@@ -25,7 +38,7 @@ export const groups: Kind[][] = [
   ['Tower'],
   ['Fence', 'Wall'],
   ['Dirt', 'Stone'],
-  ['Raise', 'Lower', 'Level'],
+  ['Raise', 'Lower', 'Level', 'Smooth', 'Restore'],
   ['Tree', 'Blossom', 'Rose', 'Flowers', 'Rock', 'Erase'],
   ['Pond'],
 ]
@@ -62,6 +75,27 @@ const item = point.extend({
   flat: z.boolean(),
   chimney: z.boolean(),
   shutters: colour,
+  timber: colour.optional(),
+  trim: colour.optional(),
+  frames: colour.optional(),
+  door: colour.optional(),
+  connection: z.enum(['Auto', 'Ground', 'Stairs', 'Bridge']).optional(),
+  form: z.enum(['House', 'Porch', 'Terrace', 'Ruin']).optional(),
+  gain: z.number().min(0.05).max(5).optional(),
+  falloff: z.number().min(0.2).max(1).optional(),
+  fittings: z
+    .record(
+      z.string().regex(/^[0-9]{1,3}$/),
+      z.object({
+        x: z.number().min(-0.6).max(0.6),
+        y: z.number().min(-0.5).max(0.5),
+        width: z.number().min(0.65).max(1.35),
+        height: z.number().min(0.65).max(1.35),
+        style: z.enum(['Auto', 'Lattice', 'Cross', 'Round', 'Segmental']),
+      }),
+    )
+    .refine((v) => Object.keys(v).length <= 64)
+    .optional(),
   points: z.array(point).max(600),
   level: z.number().min(-6).max(9),
   bays: z
@@ -77,6 +111,8 @@ const camera = point.extend({
 export const schema = z
   .object({
     version: z.literal(1),
+    environment: z.enum(landscapes).optional(),
+    seed: z.int().optional(),
     name: z.string().trim().min(1).max(32),
     id: z.string().min(1).max(80),
     items: z.array(item).max(2000),
@@ -121,7 +157,8 @@ export const building = (a: Item) => a.kind === 'Cottage' || a.kind === 'Tower'
 export const path = (a: Item) => a.kind === 'Stone' || a.kind === 'Dirt'
 export const boundary = (a: Item) => a.kind === 'Fence' || a.kind === 'Wall'
 export const line = (a: Item) => path(a) || boundary(a)
-export const sculpt = (a: Item) => ['Raise', 'Lower', 'Level', 'Pond', 'Erase'].includes(a.kind)
+export const sculpt = (a: Item) =>
+  ['Raise', 'Lower', 'Level', 'Pond', 'Erase', 'Smooth', 'Restore'].includes(a.kind)
 export const brush = (a: Item) => line(a) || sculpt(a) || a.kind === 'Flowers'
 export const radius = (a: Item) => (building(a) ? Math.hypot(a.w, a.d) / 2 + a.eaves + 0.6 : a.w)
 export const angle = (a: Item) => (a.angle * Math.PI) / 180

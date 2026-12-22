@@ -10,22 +10,40 @@ import {
   radius,
   samples,
   type Item,
+  type Landscape,
   type Point,
 } from './world'
 export function smooth(n: number) {
   n = clamp(n)
   return n * n * (3 - 2 * n)
 }
-export function relief(x: number, z: number) {
+export function relief(x: number, z: number, env?: Landscape) {
   const d = Math.hypot(x, z)
+  const ledge = (t: number) => smooth(t * 0.5 + 0.5)
+  const extra =
+    env === 'Castle Grounds'
+      ? 3.35 * (1 - smooth((d - 6.5) / 6)) - 0.86 * smooth((x - 5) / 7)
+      : env === 'Hillside'
+        ? 1.15 * (ledge((x - z * 0.38 + 4) / 2.3) + ledge((x - z * 0.38 - 3) / 2.1) - 0.94) +
+          0.077 * (x - z)
+        : env === 'Woodland'
+          ? smooth(d / 9) * (0.69 * Math.sin(z * 0.48) + 0.52 * Math.cos(x * 0.36))
+          : env === 'Snowy Forest'
+            ? smooth(d / 11) * (0.88 * Math.cos(x * 0.45 - z * 0.17))
+            : env === 'Village Outskirts'
+              ? 0.48 * Math.sin((x + z) * 0.27)
+              : env === 'Autumn Grove'
+                ? 0.66 * smooth(d / 9) * Math.sin(z * 0.45 + x * 0.3)
+                : 0
   return (
-    0.08 * Math.sin(x * 0.55) * Math.cos(z * 0.43) +
-    smooth((d - 6) / 16) *
-      (2.5 +
-        1.6 * Math.sin(0.24 * x + 0.15 * z) +
-        1.1 * Math.cos(0.33 * z) +
-        0.65 * Math.sin(0.52 * x - 0.37 * z)) +
-    smooth((d - 24) / 34) * 6
+    extra +
+    (0.08 * Math.sin(x * 0.55) * Math.cos(z * 0.43) +
+      smooth((d - 6) / 16) *
+        (2.5 +
+          1.6 * Math.sin(0.24 * x + 0.15 * z) +
+          1.1 * Math.cos(0.33 * z) +
+          0.65 * Math.sin(0.52 * x - 0.37 * z)) +
+      smooth((d - 24) / 34) * 6)
   )
 }
 type Patch = { a: Item; p: Point[] }
@@ -36,7 +54,6 @@ function distance(x: number, z: number, p: Point[]) {
 }
 export const cell = (x: number, z: number) => Math.floor(x / 4) * 1000 + Math.floor(z / 4)
 export class Field {
-  worksite?: Item
   private steps = new Map<number, Point[]>()
   reserve(centers: Point[]) {
     for (const p of centers) {
@@ -60,7 +77,10 @@ export class Field {
     const r = (building(a) ? radius(a) + (a.lift > 0 ? Math.min(4, a.lift) : 0) : radius(a)) + extent
     return this.points.get(a)!.some((p) => Math.abs(p.x - x) < r && Math.abs(p.z - z) < r)
   }
-  constructor(public items: Item[]) {
+  constructor(
+    public items: Item[],
+    public environment?: Landscape,
+  ) {
     for (const a of items) {
       this.keys.set(a, JSON.stringify(a))
       const r = radius(a) + 1
@@ -91,7 +111,7 @@ export class Field {
     return [...set]
   }
   at(x: number, z: number) {
-    let y = relief(x, z),
+    let y = relief(x, z, this.environment),
       water = -99,
       road = 0,
       stone = false,
@@ -130,14 +150,24 @@ export class Field {
         shade = Math.min(shade, 0.62 + 0.38 * smooth(d / 0.68))
         if (d < (a.kind === 'Wall' ? 0.3 : 0.105) * a.thickness) blocked = true
       } else if (d < a.w) {
-        const t = smooth(1 - d / a.w)
+        const t = smooth((1 - d / a.w) / (a.falloff ?? 1))
         switch (a.kind) {
           case 'Raise':
           case 'Lower':
-            y += t * (a.kind === 'Raise' ? 1 : -1) * Math.min(1.8, a.w * 0.53)
+            y += t * (a.gain ?? 1) * (a.kind === 'Raise' ? 1 : -1) * Math.min(1.8, a.w * 0.53)
+            break
+          case 'Smooth':
+            y += (a.level - y) * Math.min(1, a.gain ?? 0.5) * t
+            break
+          case 'Restore':
+            y += (relief(x, z, this.environment) - y) * smooth(t * 1.52) * Math.min(1, a.gain ?? 1)
+            if (t > 0.48) {
+              water = -99
+              erase = false
+            }
             break
           case 'Level':
-            y += (a.level - y) * smooth(2.1 * (1 - d / a.w))
+            y += (a.level - y) * Math.min(1, a.gain ?? 1) * smooth((2.1 * (1 - d / a.w)) / (a.falloff ?? 1))
             break
           case 'Pond': {
             const edge = 0.067 * Math.sin(x * 4.49 + z * 1.43) + 0.042 * Math.sin(z * 3.86 - x * 1.31)
@@ -149,9 +179,11 @@ export class Field {
           }
           case 'Erase':
             erase = true
+            flowers = false
             break
           case 'Flowers':
             flowers = true
+            erase = false
             break
           default:
             if (d < a.w * (a.kind === 'Tree' || a.kind === 'Blossom' ? 0.1 : 0.39)) blocked = true

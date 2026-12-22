@@ -54,9 +54,7 @@ export class Sound {
   ambience?: GainNode
   gusts: { gain: GainNode; filter: BiquadFilterNode; pan: StereoPannerNode }[] = []
   bird = 3
-  bleat = 18
   tick = 0
-  steps: number[] = []
   bank = new Map<Material, AudioBuffer[]>()
   last = -1
   constructor(public options: Settings) {}
@@ -95,13 +93,12 @@ export class Sound {
     this.tick += dt
     if (this.tick < 0.11) return
     this.bird -= this.tick
-    this.bleat -= this.tick
     this.tick = 0
     const now = this.ctx.currentTime,
       { life, aim, camera } = s,
       { wildlife, t } = life
     const wind = breeze(aim.x, aim.z, t),
-      quiet = s.director.active ? 0.56 : 1
+      quiet = (s.director.active ? 0.56 : 1) * (s.world.environment === 'Snowy Forest' ? 0.57 : 1)
     const right = camera.matrixWorld.elements
     const spatial = (p: Point) => {
       const gap = dist(p, aim),
@@ -111,16 +108,17 @@ export class Sound {
         level: quiet / (1 + gap * 0.143 + depth * 0.041),
       }
     }
-    const closest = wildlife.ponds.reduce<Point | undefined>(
-      (a, v) => (a && dist(a, aim) < dist(v, aim) ? a : v),
-      undefined,
-    )
+    const closest = s.field.items
+      .filter((a) => a.kind === 'Pond')
+      .reduce<Point | undefined>((a, v) => (a && dist(a, aim) < dist(v, aim) ? a : v), undefined)
     const pond = closest ? spatial(closest) : { level: 0, pan: 0 }
     for (const [i, { gain, filter, pan }] of this.gusts.entries()) {
       gain.gain.setTargetAtTime(
         [
           quiet * (0.066 + 0.093 * wind),
-          quiet * (0.004 + 0.018 * wind ** 2),
+          quiet *
+            (0.004 + 0.018 * wind ** 2) *
+            (['Autumn Grove', 'Woodland'].includes(s.world.environment ?? '') ? 1.46 : 1),
           pond.level * (0.041 + 0.013 * Math.sin(t * 1.47)),
         ][i],
         now,
@@ -154,47 +152,6 @@ export class Sound {
         this.bird = 13 + Math.random() * 27
       } else this.bird = 3
     }
-    for (const [i, a] of life.flock.entries()) {
-      if (!a.g.visible) continue
-      const { level, pan } = spatial(a.g.position)
-      if (this.bleat <= 0 && (a.state === 'standing' || a.state === 'looking')) {
-        this.call(nature * level * 0.12, pan, 180 / a.scale)
-        this.bleat = 45 + Math.random() * 82
-      }
-      const foot = Math.floor(a.pace * 4)
-      if (a.speed > 0.23 && this.steps[i] !== foot && level > 0.225)
-        this.sample('soil', level * nature * 0.136, 0, pan)
-      this.steps[i] = foot
-    }
-  }
-  // A brief voiced reed with pitch tremor, a nasal formant and a breathy tail.
-  private call(volume: number, pan: number, pitch: number) {
-    const c = this.ctx!
-    const signal = c.createBuffer(1, Math.floor(0.81 * c.sampleRate), c.sampleRate)
-    const samples = signal.getChannelData(0)
-    let phase = 0
-    for (let i = 0; i < samples.length; i++) {
-      const u = i / samples.length
-      const vibrato = Math.sin(u * 37 + Math.sin(u * 7))
-      phase += (Math.PI * 2 * pitch * (0.87 + 0.26 * Math.sin(u * 3.6) + 0.028 * vibrato)) / c.sampleRate
-      const voice =
-        0.37 * Math.sin(phase) +
-        0.28 * Math.sin(phase * 2) +
-        0.17 * Math.sin(phase * 3) +
-        0.34 * Math.sin(phase * 4) +
-        0.24 * Math.sin(phase * 5) +
-        0.11 * Math.sin(phase * 7)
-      samples[i] =
-        (voice + 0.029 * (Math.random() - 0.5)) * Math.sin(Math.PI * u) ** 0.73 * (0.83 + 0.16 * vibrato)
-    }
-    const source = c.createBufferSource(),
-      stereo = c.createStereoPanner(),
-      gain = c.createGain()
-    source.buffer = signal
-    gain.gain.value = volume
-    stereo.pan.value = pan
-    source.connect(gain).connect(stereo).connect(this.bus!)
-    source.start()
   }
   adjust() {
     if (!this.ctx) return

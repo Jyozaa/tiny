@@ -77,19 +77,19 @@ export function pitched(a: Item, b: Batch) {
             ? -length / 2
             : j === cols + (i % 2)
               ? length / 2
-              : -length / 2 + step * (j - (i % 2) * 0.5 + 0.074 * Math.sin(a.seed + i * 13.5 + 4.4 * j))
+              : -length / 2 + step * (j - (i % 2) * 0.5 + 0.123 * Math.sin(a.seed + i * 13.5 + 4.4 * j))
         const z0 = seam(k) + 0.004,
           z1 = seam(k + 1) - 0.004
         const mid = (z0 + z1) * 0.5,
-          v = 0.109 + r() * 0.014
+          v = 0.127 + r() * 0.021
         const c = tone(tile, 0.854 + r() * 0.31),
-          lip = tone(c, 0.68 + r() * 0.136)
+          lip = tone(c, 0.53 + r() * 0.155)
         b.part('tile' + sign + ':' + i + ':' + k, 'tile', 0.11 + 0.14 * (1 - u) + k * 0.003)
         const A = point(t, z0, 0.088),
           B = point(t, z1, 0.088),
           C = point(u + ((r() - 0.5) * 0.063) / rows, z1, v),
           D = point(u, z0, v)
-        const E = point(u + (0.028 + 0.046 * r()) / rows, mid, v + 0.001)
+        const E = point(u + (0.04 + 0.061 * r()) / rows, mid, v + 0.001)
         const normal = new V(-Math.sin(rot), Math.cos(rot), 0)
         // Consistent winding on both slopes prevents inverted lighting on double-sided tiles.
         if (sign > 0) {
@@ -99,7 +99,7 @@ export function pitched(a: Item, b: Batch) {
           b.face(B, A, D, c, C)
           b.face(C, D, E, tone(c, 1.064))
         }
-        const lower = (p: Vec) => p.clone().addScaledVector(normal, -0.038)
+        const lower = (p: Vec) => p.clone().addScaledVector(normal, -0.058)
         b.face(D, E, lower(E), lip, lower(D))
         b.face(E, C, lower(C), lip, lower(E))
       }

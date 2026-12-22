@@ -130,6 +130,10 @@ export class Assembly {
           }
           delta.fill(0, start, end)
         }
+        if (id === 'soil') {
+          delta.fill(0, start, end)
+          continue
+        }
         const amount = previous ? 0.35 : 1
         for (let j = start; j < end; j += 3) {
           const x = goal[j],
@@ -147,7 +151,7 @@ export class Assembly {
           else if (family === 'glass') delta[j + 1] = -0.056 * amount
           else {
             delta[j + 1] = -0.065 * amount
-            if (!id.startsWith('span')) delta[j] = -0.012 * x * amount
+            if (!id.startsWith('span') && !id.startsWith('tread')) delta[j] = -0.012 * x * amount
           }
         }
         parts.push({ ...p, delay: previous ? 0 : p.delay })
@@ -185,13 +189,17 @@ export class Assembly {
       const { attr, goal, delta, parts } = track
       const age = (track.age += dt)
       for (const { family, delay, start, end } of parts) {
-        const t = delay < 0 ? clamp(age / 0.107) : clamp((age - delay) / duration[family])
+        const t =
+          delay < 0
+            ? clamp(age / (family === 'tile' ? 0.082 : family === 'glass' ? 0.096 : 0.071))
+            : clamp((age - delay) / duration[family])
         if (t < 1) finished = false
         let f = (1 - t) ** 3
         if (delay >= 0) {
           if (family === 'stone' || family === 'lime')
-            f = t < 0.68 ? 1 - (t / 0.68) ** 2 : -0.093 * Math.sin(((1 - t) * Math.PI) / 0.32)
-          else if (family === 'timber' || family === 'leaf') f = (1 - t) ** 2 * Math.cos(t * 4.3)
+            f = t < 0.68 ? 1 - (t / 0.68) ** 2 : -0.033 * Math.sin(((1 - t) * Math.PI) / 0.32)
+          else if (family === 'timber' || family === 'leaf')
+            f = (1 - t) ** 2 * Math.cos(t * (family === 'leaf' ? 4.3 : 3.25))
           else if (family === 'tile') f = (1 - t) ** 2 * (1 + 2 * t)
         }
         for (let j = start; j < end; j++) attr.array[j] = goal[j] + delta[j] * f

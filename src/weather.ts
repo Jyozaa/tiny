@@ -1,5 +1,3 @@
-import { Vector4 } from 'three'
-export const wakes = { value: [new Vector4(0, 0, 0, 0), new Vector4(0, 0, 0, 0)] }
 // The same travelling fronts drive the vertex shader, smoke and sound.
 export function breeze(x: number, z: number, t: number) {
   return (

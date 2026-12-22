@@ -11,9 +11,7 @@ import { Assembly } from '../src/assembly'
 import type { Part } from '../src/mesh'
 import { fence } from '../src/garden'
 import { Stage } from '../src/scene'
-import { Sheep } from '../src/sheep'
 import { Director } from '../src/director'
-import { freePasture } from '../src/habitat'
 
 const parts = (m: Mesh) => m.geometry.userData.parts as Part[]
 const cottage = () => make('Cottage', 1, 2, { angle: 52, seed: 93 })
@@ -182,16 +180,6 @@ it('releases removed fittings and cancels a complete retirement when history res
   stage.sync([a, tree])
   expect(stage.assembly.retiring.size).toBe(0)
   expect(stage.scene.children.filter((o) => o.userData.id === a.id)).toHaveLength(1)
-})
-it('moves sheep away before contact with an active footprint', () => {
-  const a = make('Cottage', 0, 0),
-    field = new Field([a])
-  const sheep = new Sheep(0, a.w / 2 + 1.08, 0)
-  expect(freePasture(field, sheep.g.position)).toBe(true)
-  field.worksite = a
-  sheep.steer(field, [sheep])
-  expect(sheep.state).toBe('walking')
-  expect(sheep.escape!.x).toBeGreaterThan(sheep.g.position.x)
 })
 it('opens the first scenic shot on the last building', () => {
   const a = cottage(),

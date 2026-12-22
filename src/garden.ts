@@ -76,6 +76,8 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
       road,
     )
     if (h.water > y - 0.12) c.lerp(color('#c4b688'), 0.75)
+    if (f.environment === 'Snowy Forest') c.lerp(color('#ebf1ee'), (1 - road * 0.94) * (0.83 + 0.16 * bank))
+    if (f.environment === 'Autumn Grove') c.lerp(color('#b08c4a'), (1 - road) * (0.27 + 0.51 * bank))
     c.multiplyScalar(shade * (0.98 + 0.044 * Math.sin(x * 15 - z * 24)))
     b.xyz.push(x, y, z)
     b.rgb.push(c.r, c.g, c.b)
@@ -133,6 +135,8 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
         }
       }
     }
+  // Only live tiles interpolate. Static tile arrays stay immutable in the cache.
+  if (live) b.parts.push({ id: 'soil', family: 'lime', start: 0, end: b.xyz.length, delay: 0 })
   g.add(b.mesh(ground, false))
   if (lake.xyz.length) {
     const pond = lake.mesh(water, false)
@@ -175,10 +179,13 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
         }
         continue
       }
-      if (blocked || erase) continue
+      if (blocked || erase || (f.environment === 'Snowy Forest' && !flowers && pick > 0.32)) continue
       const tuft = patch(x, z)
       const bloom = patch(x * 0.69 + 4, z * 0.73 - 1)
-      if (pick < (flowers ? 0.52 : 0.58 * smooth((bloom - 0.704) * 5)) * (1 - wear * 0.64)) {
+      if (
+        (flowers || f.environment !== 'Snowy Forest') &&
+        pick < (flowers ? 0.52 : 0.58 * smooth((bloom - 0.704) * 5)) * (1 - wear * 0.64)
+      ) {
         const h = (0.135 + p * 0.215) * (0.78 + tuft * 0.58),
           u = x + Math.cos(t) * h * 0.24,
           v = z + Math.sin(t) * h * 0.24
@@ -293,7 +300,7 @@ export function fence(a: Item, f: Field) {
       const top = Math.max(f.height(left), f.height(right)) + a.h
       b.place(mid.x, top, mid.z, -Math.atan2(right.z - left.z, right.x - left.x))
       const rise = Math.min(0.85, span * 0.37, a.h - 0.19 - 1.38)
-      vault(b, 0, -0.2, span / 2 - 0.22, rise, 0.48 * a.thickness, '#c8b79a', 'portal' + i)
+      vault(b, 0, -0.2, span / 2 - 0.22, rise, 0.48 * a.thickness, a.trim ?? '#c8b79a', 'portal' + i)
       b.box(0, -0.069, 0, span, 0.174, 0.51 * a.thickness, '#b7aa94')
       for (const sign of [-1, 1]) {
         const n = Math.ceil((a.h + 0.9) / 0.29)
@@ -357,7 +364,7 @@ export function fence(a: Item, f: Field) {
         0.145 * a.thickness,
         a.h * 1.18,
         0.145 * a.thickness,
-        '#935c33',
+        a.timber ?? '#935c33',
         0.028,
       )
       b.box(v.x, v.y + a.h * 1.047, v.z, 0.16 * a.thickness, 0.062, 0.16 * a.thickness, '#c59255')
@@ -415,7 +422,7 @@ export function fence(a: Item, f: Field) {
             d.length() + 0.013,
             joint(j + 1) - joint(j) - 0.005,
             (j === n - 1 ? 0.57 : 0.44 + variation() * 0.04) * a.thickness,
-            tone('#c6b59b', 0.853 + variation() * 0.256),
+            tone(a.trim ?? '#c6b59b', 0.853 + variation() * 0.256),
             slope,
             turn,
           )
@@ -427,7 +434,7 @@ export function fence(a: Item, f: Field) {
             v.clone().add(off),
             0.094 * a.thickness,
             0.116 * a.thickness,
-            '#b17b45',
+            a.timber ?? '#b17b45',
           )
         }
     }

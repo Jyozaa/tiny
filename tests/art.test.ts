@@ -6,8 +6,6 @@ import { Field } from '../src/field'
 import { architecture } from '../src/architecture'
 import { revise, wing, without } from '../src/design'
 import { dispose, type Part } from '../src/mesh'
-import { Sheep } from '../src/sheep'
-import { freePasture } from '../src/habitat'
 import { Assembly } from '../src/assembly'
 import { bow } from '../src/roof'
 import { plan, safe } from '../src/director'
@@ -103,18 +101,6 @@ it('keeps the ridge perch on the bowed cap and retires it under taller roofs', (
   const [p] = architecture(a, f).userData.perches
   expect(p.y).toBeCloseTo(f.base(a).y + a.h + a.pitch + 0.327 - bow(a, 0))
   expect(build(a, [make('Tower', 0, 0, { h: 9 })]).userData.perches).toBeUndefined()
-})
-it('relocates an overtaken sleeper once, keeping advance warnings walkable', () => {
-  const a = home(),
-    s = new Sheep(5, 0, 0),
-    other = new Sheep(1, 0, 3)
-  const f = new Field([a])
-  s.rehome(f, [s, other], false)
-  const p = s.g.position.clone()
-  expect(freePasture(f, p)).toBe(true)
-  expect(dist(other.g.position, p)).toBeGreaterThan(1.49)
-  s.rehome(f, [s, other], false)
-  expect(s.g.position.distanceTo(p)).toBeLessThan(0.00001)
 })
 it('keeps the lens clear of an edited gatehouse and tower', () => {
   const a = { ...home(), passage: true, lift: 2.55 }

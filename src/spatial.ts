@@ -25,11 +25,11 @@ export function constrain(a: Item, key: Grip, change: number) {
   const k = key === 'left' ? 'w' : key === 'back' ? 'd' : key
   if (k === 'angle') return { ...a, angle: (a.angle + change) % 360 }
   const ranges = {
-    w: [1.9, 9],
-    d: [1.9, 9],
+    w: [1.8, 12],
+    d: [1.8, 12],
     h: [a.flat ? 0.55 : 1.9, 10],
-    lift: [0, 4],
-    pitch: [0.45, 5],
+    lift: [0, 5],
+    pitch: [0.45, 6],
     eaves: [0.08, 0.8],
     curve: [-0.32, 0.5],
     thickness: [0.55, 1.85],

@@ -1,3 +1,4 @@
+import { crossing } from './crossing'
 import { Lens } from './lens'
 import { Reflection } from './reflection'
 import { Assembly } from './assembly'
@@ -7,7 +8,7 @@ import * as T from 'three'
 import { Field, smooth } from './field'
 import { terrain, vegetation, fence } from './garden'
 import { architecture } from './architecture'
-import { boundary, brush, building, clamp, radius, type Item, type World } from './world'
+import { boundary, brush, line, path, building, clamp, radius, type Item, type World } from './world'
 import { Lighting, time, range } from './light'
 import { V, dispose } from './mesh'
 type Entry = { key: string; obj: T.Object3D }
@@ -86,7 +87,6 @@ export class Stage {
     this.view = { ...world.camera }
     this.sync()
     this.life = new Life(this)
-    this.director.flock = () => this.life.flock.filter((s) => s.g.visible).map((s) => s.g.position)
     this.resize()
     addEventListener('resize', () => this.resize())
     if (this.reduced) this.life.step(0)
@@ -108,10 +108,12 @@ export class Stage {
     const previous = this.committed
     this.lastWorld = this.world
     if (!live) this.committed = new Map(items.map((a) => [a.id, a]))
-    const f = (this.field = new Field(items)),
+    const f = (this.field = new Field(items, this.world?.environment)),
       seen = new Set<string>()
-    f.worksite = live
+
+    const environment = (this.world?.environment ?? 'legacy') + ';'
     const put = (id: string, key: string, build: () => T.Object3D) => {
+      key = key.startsWith('live;') ? 'live;' + environment + key.slice(5) : environment + key
       seen.add(id)
       const old = this.objects.get(id)
       if (old?.key === key) return
@@ -139,6 +141,8 @@ export class Stage {
               }
             }
           }
+        } else if (tile && live && !this.reduced && same && old.key.startsWith('live;')) {
+          this.assembly.bind(obj, old.obj)
         } else this.assembly.tracks.delete(old.obj)
         if (outgoing.size) this.assembly.remove(id, old.obj, outgoing)
         else dispose(old.obj)
@@ -148,7 +152,7 @@ export class Stage {
       this.objects.set(id, { obj, key })
       this.scene.add(obj)
     }
-    // Compute entrances first so boundaries, plants and wildlife share their clearance.
+    // Compute entrances first so boundaries, plants share their clearance.
     for (const a of f.items.filter(building)) {
       const key =
         f.keys.get(a) +
@@ -165,7 +169,7 @@ export class Stage {
       put(a.id, key, () => architecture(a, f))
       f.reserve(this.object(a)!.userData.treads)
     }
-    if (!live || (brush(live) && !boundary(live)))
+    if (!live || brush(live))
       for (let x = -50; x < 50; x += 10)
         for (let z = -50; z < 50; z += 10) {
           const size = Math.abs(x + 5) < 10 && Math.abs(z + 5) < 10 ? 5 : 10
@@ -178,28 +182,37 @@ export class Stage {
                 .map((a) =>
                   brush(a)
                     ? f.keys.get(a)
-                    : [a.kind, a.x, a.z, a.w, a.d, a.angle, a.lift, a.passage, JSON.stringify(a.bays)].join(
-                        ':',
-                      ),
+                    : [
+                        a.kind,
+                        a.x,
+                        a.z,
+                        a.w,
+                        a.d,
+                        a.angle,
+                        a.lift,
+                        a.passage,
+                        a.form,
+                        JSON.stringify(a.bays),
+                      ].join(':'),
                 )
                 .join()
               const id = 'tile:' + u + ',' + v
-              const changed = live && this.objects.get(id)?.key !== key
+              const changed = live && this.objects.get(id)?.key !== environment + key
               put(id, changed ? 'live;' + key : key, () => terrain(f, u, v, size, !!changed))
             }
         }
     for (const a of f.items) {
-      if (building(a) || (brush(a) && !boundary(a)) || !f.visible(a)) continue
+      if (building(a) || (brush(a) && !line(a)) || !f.visible(a)) continue
       const key =
         f.keys.get(a) +
         ';' +
-        (boundary(a)
+        (line(a)
           ? [...new Set(a.points.flatMap((p) => f.near(p.x, p.z, 2)))]
               .filter((v) => brush(v) || building(v))
               .map((v) => f.keys.get(v))
               .join()
           : f.height(a))
-      put(a.id, key, () => (boundary(a) ? fence(a, f) : vegetation(a, f)))
+      put(a.id, key, () => (boundary(a) ? fence(a, f) : path(a) ? crossing(a, f) : vegetation(a, f)))
     }
     for (const [id, { obj, key }] of this.objects)
       if (!seen.has(id) && !(live && id.startsWith('tile:'))) {
@@ -264,6 +277,7 @@ export class Stage {
       obj.visible = obj.position.distanceToSquared(this.camera.position) > (0.645 * d) ** 2
     }
     range.value = this.camera.position.distanceTo(this.aim)
+    this.light.environment = this.world.environment
     this.light.update(this.world.hour, dt, this.aim)
     this.render.toneMappingExposure = this.light.state.exposure
     let level = -100,

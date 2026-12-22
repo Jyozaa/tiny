@@ -1,8 +1,6 @@
 import { Skin } from './rig'
 import { Wildlife } from './wildlife'
 import { breeze } from './weather'
-import { Sheep } from './sheep'
-import { refuge } from './habitat'
 import * as T from 'three'
 import { V } from './mesh'
 import { random, tau, clamp, brush, building, samples, type Item } from './world'
@@ -47,8 +45,12 @@ export class Life {
     }
     this.dust.instanceColor!.needsUpdate = true
   }
-  flock: Sheep[] = []
   private world = ''
+  private drift = new T.Points(
+    new T.BufferGeometry(),
+    new T.PointsMaterial({ transparent: true, depthWrite: false }),
+  )
+  private fall = new T.BufferAttribute(new Float32Array(232 * 3), 3)
   glow = new T.BufferGeometry()
   lamps = new T.BufferAttribute(new Float32Array(2048 * 3), 3)
   smoke = new T.BufferGeometry()
@@ -60,7 +62,10 @@ export class Life {
   constructor(public stage: Stage) {
     this.dust.frustumCulled = false
     this.dust.visible = false
-    stage.scene.add(this.dust)
+    stage.scene.add(this.dust, this.drift)
+    this.drift.geometry.setAttribute('position', this.fall)
+    this.drift.frustumCulled = false
+    this.drift.visible = false
     this.reset()
     const glints = new T.Points(
       this.glow,
@@ -84,46 +89,37 @@ export class Life {
     puff.frustumCulled = false
     stage.scene.add(puff)
     const w = (this.wildlife = new Wildlife())
-    for (const animal of [...this.flock, ...w.birds, ...w.ducks, ...w.flies, w.rabbit]) {
+    for (const animal of w.birds) {
       const skin = new Skin(animal.g)
       this.skins.push(skin)
       stage.scene.add(skin.mesh)
     }
   }
   reset() {
-    const { field, world } = this.stage
+    const { world } = this.stage
     if (this.wildlife) this.wildlife.field = undefined
     this.world = world.id
-    const spots = [
-      [-6.42, 3.81],
-      [-7.48, 2.45],
-      [-9.27, 4.7],
-      [7.65, 0.31],
-      [10, -2],
-      [-3, 9],
-    ]
-    const placed: { x: number; z: number }[] = []
-    spots.forEach(([x, z], i) => {
-      const animal = this.flock[i] ?? new Sheep(i, x, z)
-      if (this.flock[i]) {
-        const { rig } = animal
-        Object.assign(animal, new Sheep(i, x, z, rig))
-        animal.g.rotation.y = animal.dir
-      } else {
-        this.flock.push(animal)
-      }
-      const q = refuge(field, { x, z }, placed)
-      animal.g.visible = !!q
-      if (q) {
-        placed.push(q)
-        animal.g.position.set(q.x, 0, q.z)
-        animal.rig.feet.forEach((foot) => foot.plant.set(0, 0, 0))
-        animal.pose(0, field)
-      }
-    })
   }
   step(dt: number) {
     this.t += dt
+    const env = this.stage.world.environment,
+      winter = env === 'Snowy Forest'
+    this.drift.visible = !this.stage.reduced && (winter || env === 'Autumn Grove')
+    if (this.drift.visible) {
+      const count = winter ? 232 : 37
+      this.drift.geometry.setDrawRange(0, count)
+      this.drift.material.color.set(winter ? '#f4fbff' : '#d89143')
+      this.drift.material.size = winter ? 0.047 : 0.084
+      this.drift.material.opacity = (winter ? 0.59 : 0.74) * (1 - night.value * 0.62)
+      for (let i = 0; i < count; i++) {
+        const t = this.t,
+          z = 14 * Math.sin(58.32 * i) + 0.38 * Math.sin(t + i),
+          x = 13 * Math.cos(23.51 * i)
+        const y = 10 - ((i * 7.382 + t * (0.45 + 0.21 * Math.sin(i))) % 10)
+        this.fall.setXYZ(i, x + breeze(x, z, t) * 1.53 + 0.34 * Math.sin(t + i), y, z)
+      }
+      this.fall.needsUpdate = true
+    }
     let active = false
     this.sparks.forEach((s, i) => {
       s.life -= dt
@@ -139,10 +135,6 @@ export class Life {
     if (active) this.dust.instanceMatrix.needsUpdate = true
     const { field, objects } = this.stage
     if (this.stage.world.id !== this.world) this.reset()
-    for (const sheep of this.flock) {
-      if (field !== this.wildlife.field) sheep.rehome(field, this.flock, this.stage.reduced)
-      if (sheep.g.visible) sheep.step(dt, field, this.flock, night.value)
-    }
     let n = 0,
       count = 0
     const bulb = new V()

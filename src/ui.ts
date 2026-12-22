@@ -1,3 +1,6 @@
+import { blank } from './landscape'
+import { defaultFit, entrance } from './context'
+import type { LineAction, Eraser } from './actions'
 import { bays, floors, address } from './design'
 import { periods } from './daylight'
 import { gripHTML, type Grip } from './grips'
@@ -9,6 +12,9 @@ import {
   clamp,
   createWorld,
   groups,
+  line,
+  landscapes,
+  type Landscape,
   home,
   path,
   type Kind,
@@ -29,6 +35,50 @@ const select = (k: string, label: string, v: string, choices: string[]) =>
   `<label>${label}<select aria-label="${label}" data-prop="${k}">${choices.map((c) => `<option ${v === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>`
 function inspector(a: Item, detail: boolean, e: Editor) {
   let html = `<header><h2>${a.kind}</h2>${btn('details', 'Details', 'settings', `aria-pressed="${detail}"`)}${btn('copy', 'Duplicate', 'copy')}${btn('delete', 'Delete', 'delete')}${btn('close', 'Deselect', 'close')}</header>`
+  if (e.group.size) html = html.replace('<h2>' + a.kind, '<h2>' + (1 + e.group.size) + ' selected')
+  if (!detail && building(a) && e.opening !== undefined) {
+    const id = e.opening,
+      fit = a.fittings?.[id] ?? defaultFit,
+      isDoor = (a.bays[id] ?? (entrance(a, e.stage.field) === id ? 'Door' : 'Window')) === 'Door'
+    return (
+      html +
+      select('bay' + id, 'Opening', a.bays[id] ?? 'Auto', [
+        'Auto',
+        'Window',
+        ...(id % 10 ? [] : ['Door']),
+        'Lantern',
+        'Blank',
+      ]) +
+      select(
+        'fit-style',
+        'Style',
+        fit.style,
+        isDoor ? ['Auto', 'Round', 'Segmental'] : ['Auto', 'Lattice', 'Cross'],
+      ) +
+      range('fit-width', 'Opening width', fit.width, 0.65, 1.35, 0.05) +
+      range('fit-height', 'Opening height', fit.height, 0.65, 1.35, 0.05) +
+      (isDoor
+        ? ''
+        : range('fit-x', 'Position', fit.x, -0.6, 0.6, 0.025) +
+          range('fit-y', 'Sill height', fit.y, -0.5, 0.5, 0.025)) +
+      btn('autoFit', 'Restore opening') +
+      btn('finishFit', 'Done')
+    )
+  }
+  if (line(a) && (detail || path(a))) {
+    html +=
+      select(
+        'node',
+        'Point',
+        String(e.node + 1),
+        a.points.map((_, i) => String(i + 1)),
+      ) +
+      '<div class="row stroke">' +
+      ['Insert', 'Remove', 'Split', 'Join', 'Extend', 'Shorten']
+        .map((s) => btn('line' + s, s + ' point', undefined, '', s))
+        .join('') +
+      '</div>'
+  }
   if (!detail && (building(a) || boundary(a))) {
     if (building(a))
       html +=
@@ -44,10 +94,10 @@ function inspector(a: Item, detail: boolean, e: Editor) {
     const tower = a.kind === 'Tower'
     html +=
       range('angle', 'Rotate', a.angle, -360, 360, 1) +
-      range('w', tower ? 'Diameter' : 'Width', a.w, 1.9, 9) +
-      (!tower ? range('d', 'Depth', a.d, 1.9, 9) : '') +
+      range('w', tower ? 'Diameter' : 'Width', a.w, 1.8, 12) +
+      (!tower ? range('d', 'Depth', a.d, 1.8, 12) : '') +
       range('h', 'Height', a.h, a.flat ? 0.55 : 1.9, 10) +
-      range('lift', 'Elevation', a.lift, 0, 4)
+      range('lift', 'Elevation', a.lift, 0, 5)
     html +=
       select('finish', 'Surface', a.finish, ['Timber', 'Lime', 'Masonry']) +
       select('profile', 'Roof', a.flat ? 'Parapet' : tower ? 'Spire' : (a.profile ?? 'Gable'), [
@@ -56,12 +106,32 @@ function inspector(a: Item, detail: boolean, e: Editor) {
       ])
     if (!a.flat)
       html +=
-        range('pitch', 'Roof rise', a.pitch, 0.45, 5) +
+        range('pitch', 'Roof rise', a.pitch, 0.45, 6) +
         range('eaves', 'Overhang', a.eaves, 0.08, 0.8) +
         range('curve', 'Bow', a.curve, -0.32, 0.5, 0.01)
     if (a.support) html += btn('detach', 'Detach wing', undefined, '', 'Detach wing')
-    if (!tower) html += toggle('chimney', 'Chimney', a.chimney) + toggle('passage', 'Archway', !!a.passage)
+    if (!tower)
+      html += select('form', 'Structure', a.form ?? 'House', ['House', 'Porch', 'Terrace', 'Ruin'])
+    if (!tower && (!a.form || a.form === 'House'))
+      html += toggle('chimney', 'Chimney', a.chimney) + toggle('passage', 'Archway', !!a.passage)
     html += `<label>Colours <span class="swatches">${(['wall', 'roof', 'shutters'] as const).map((k) => `<input type="color" title="${k}" aria-label="${k}" data-prop="${k}" value="${a[k]}">`).join('')}</span></label>`
+    html +=
+      '<label>Joinery <span class="swatches">' +
+      (['door', 'frames', 'timber', 'trim'] as const)
+        .map(
+          (k) =>
+            '<input type="color" title="' +
+            k +
+            '" aria-label="' +
+            k +
+            '" data-prop="' +
+            k +
+            '" value="' +
+            (a[k] ?? (k === 'door' ? a.shutters : k === 'trim' ? '#d8c8af' : '#896e56')) +
+            '">',
+        )
+        .join('') +
+      '</span></label>'
     html += '<details><summary>Openings</summary>'
     const levels = floors(a)
     for (let i = 0; i < 4; i++) {
@@ -82,17 +152,26 @@ function inspector(a: Item, detail: boolean, e: Editor) {
     html +=
       range('h', 'Height', a.h, 0.45, 4) +
       range('thickness', 'Thickness', a.thickness, 0.55, 1.85) +
-      select('kind', 'Material', a.kind, ['Fence', 'Wall'])
+      select('kind', 'Material', a.kind, ['Fence', 'Wall']) +
+      '<label>Colour<input type="color" aria-label="Boundary colour" data-prop="' +
+      (a.kind === 'Wall' ? 'trim' : 'timber') +
+      '" value="' +
+      (a.kind === 'Wall' ? (a.trim ?? '#c6b59b') : (a.timber ?? '#b17b45')) +
+      '"></label>'
   else {
     html += range('w', path(a) ? 'Width' : brush(a) ? 'Radius' : 'Size', a.w, path(a) ? 0.6 : 0.5, 7)
-    if (path(a)) html += select('kind', 'Surface', a.kind, ['Dirt', 'Stone'])
+    if (path(a))
+      html +=
+        select('kind', 'Surface', a.kind, ['Dirt', 'Stone']) +
+        select('connection', 'Crossing', a.connection ?? 'Auto', ['Auto', 'Ground', 'Stairs', 'Bridge']) +
+        (['Stairs', 'Bridge'].includes(a.connection ?? '') ? range('lift', 'End rise', a.lift, 0, 5) : '')
   }
   return html
 }
 function palette(e: Editor, k: Kind) {
   const options = groups.find((v) => v.includes(k))!
   const a = e.fresh({ x: 0, z: 0 })
-  return `<div class="palette surface">${options.map((v) => btn('tool' + v, v, undefined, `aria-pressed="${k === v}"`)).join('')}${brush(a) && !boundary(a) ? range('brush', path(a) ? 'Width' : 'Radius', a.w, 0.65, 6) : ''}${!['Raise', 'Lower', 'Level', 'Erase', 'Pond', 'Flowers'].includes(k) ? btn('repeat', 'Repeat', 'repeat', `aria-pressed="${e.repeat}"`) : ''}${btn('close', 'Cancel', 'close')}</div>`
+  return `<div class="palette surface">${options.map((v) => btn('tool' + v, v, undefined, `aria-pressed="${k === v}"`)).join('')}${brush(a) && !boundary(a) ? range('brush', path(a) ? 'Width' : 'Radius', a.w, 0.65, 6) : ''}${path(a) ? select('connect', 'Crossing', e.connection ?? 'Auto', ['Auto', 'Ground', 'Stairs', 'Bridge']) : k === 'Erase' ? select('eraser', 'Remove', e.eraser, ['Plants', 'Flowers', 'Grass', 'Paths', 'Boundaries']) : ['Raise', 'Lower', 'Restore', 'Smooth', 'Level'].includes(k) ? range('gain', 'Strength', e.gain, 0.05, 1, 0.05) + range('falloff', 'Falloff', e.falloff, 0.2, 1, 0.05) : ''}${!['Raise', 'Smooth', 'Restore', 'Lower', 'Level', 'Erase', 'Pond', 'Flowers'].includes(k) ? btn('repeat', 'Repeat', 'repeat', `aria-pressed="${e.repeat}"`) : ''}${btn('close', 'Cancel', 'close')}</div>`
 }
 function panel(e: Editor) {
   const o = e.options,
@@ -102,7 +181,9 @@ function panel(e: Editor) {
   let html = ''
   if (p === 'Worlds') {
     html = `<input type="text" aria-label="World name" data-prop="name" value="${escape(w.name)}" maxlength="32"><div class="worlds">${e.library.worlds.map((v, i) => btn('world' + i, escape(v.name), undefined, `aria-pressed="${w === v}"`)).join('')}</div>
- <div class="row">${btn('new', 'New meadow')}${btn('village', 'New village')}</div>
+ ${select('environment', 'Landscape', e.landscape, [...landscapes])}
+ <div class="row">${btn('new', e.landscape === 'Open Meadow' ? 'New meadow' : 'Create world', undefined, 'class="primary"')}</div>
+ <div class="row">${btn('example', 'Cottage example')}${btn('village', 'New village')}</div>
  <div class="row">${btn('export', 'Export')}${btn('import', 'Import')}${e.library.worlds.length > 1 ? btn('remove', 'Delete world', 'delete') : ''}</div>
  <input type="file" hidden accept=".json" id="file">
  ${select('quality', 'Graphics', o.quality < 1 ? 'Low' : o.quality > 1.4 ? 'High' : 'Balanced', ['Low', 'Balanced', 'High'])}
@@ -118,7 +199,7 @@ function panel(e: Editor) {
       range('build', 'Construction', o.build) +
       range('timer', 'Timer', o.timer)
   if (p === 'Controls')
-    html = `<dl><dt>Orbit</dt><dd>Drag open land or right drag</dd><dt>Pan</dt><dd>Shift + drag, middle drag or two fingers</dd><dt>Zoom</dt><dd>Scroll or pinch</dd><dt>Move</dt><dd>Drag an object or path point</dd><dt>Build</dt><dd>Click to place or drag out a footprint. Use + Wing to extend a cottage.</dd><dt>Shape</dt><dd>Select a wall, roof or base. Drag handles or use arrow keys. Double-click a bay or roof for details.</dd><dt>Cancel</dt><dd>Esc or right click</dd><dt>Rotate</dt><dd>R or select and slide</dd><dt>History</dt><dd>⌘ / Ctrl + Z, Shift to redo</dd></dl>
+    html = `<dl><dt>Orbit</dt><dd>Drag open land or right drag</dd><dt>Pan</dt><dd>Shift + drag, middle drag or two fingers</dd><dt>Zoom</dt><dd>Scroll or pinch</dd><dt>Move</dt><dd>Drag an object or path point</dd><dt>Build</dt><dd>Click to place or drag out a footprint. Use + Wing to extend a cottage.</dd><dt>Shape</dt><dd>Select a wall, roof or base. Drag handles or use arrow keys. Double-click a bay or roof for details.</dd><dt>Fittings</dt><dd>Alt-click a wall, then drag an opening</dd><dt>Group</dt><dd>⌘ / Ctrl-click to add or remove</dd><dt>Fine control</dt><dd>Alt-drag a handle</dd><dt>Cancel</dt><dd>Esc or right click</dd><dt>Rotate</dt><dd>R or select and slide</dd><dt>History</dt><dd>⌘ / Ctrl + Z, Shift to redo</dd></dl>
  <div class="row">${btn('out', 'Zoom out', 'minus')}${btn('home', 'Reset view')}${btn('in', 'Zoom in', 'plus')}</div>`
   if (p === 'Session')
     html =
@@ -146,7 +227,7 @@ function tools(e: Editor) {
  <div class="bottom left surface history">${btn('undo', 'Undo', 'undo', h.past.length ? '' : 'disabled')}${btn('redo', 'Redo', 'redo', h.future.length ? '' : 'disabled')}</div>
  <div class="bottom right surface">${btn('Controls', 'Controls', 'help')}</div>
  <div class="dock surface">${btn('close', 'Select', 'pointer', `aria-pressed="${!a}"`)}<i></i>${groups.map((ks, i) => btn('tool' + ks[0], ks[0], undefined, `aria-pressed="${!!a && ks.includes(a)}"`, `<span class="art" style="background-position:${((i % 4) * 100) / 3}% ${i < 4 ? 0 : 100}%"></span>`)).join('')}</div>
- ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${!e.detail ? gripHTML(e.item, e.region) : ''}<aside class="surface inspect ${!e.detail && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail, e)}</aside>` : ''}`
+ ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${!e.detail && e.opening === undefined ? gripHTML(e.item, e.region) : ''}<aside class="surface inspect ${!e.detail && e.opening === undefined && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail, e)}</aside>` : ''}`
 }
 function focus(e: Editor) {
   const c = e.options.clock
@@ -225,6 +306,18 @@ export function ui(e: Editor) {
     redo: () => e.undo(true),
     delete: () => e.remove(),
     copy: () => e.duplicate(),
+    autoFit: () => {
+      if (e.item && e.opening !== undefined) {
+        const bays = { ...e.item.bays },
+          fittings = { ...e.item.fittings }
+        delete bays[e.opening]
+        delete fittings[e.opening]
+        e.edit({ bays, fittings })
+      }
+    },
+    finishFit: () => {
+      e.opening = undefined
+    },
     close: () => {
       if (e.panel) e.panel = ''
       else e.tool()
@@ -234,8 +327,16 @@ export function ui(e: Editor) {
       e.save()
       e.panel = ''
     },
-    new: () => addWorld(false),
-    village: () => addWorld(true),
+    new: () =>
+      addWorld(
+        blank(
+          e.landscape,
+          undefined,
+          (e.landscape === 'Open Meadow' ? 'Meadow' : e.landscape) + ' ' + (e.library.worlds.length + 1),
+        ),
+      ),
+    village: () => addWorld(createWorld('Briar Glen ' + (e.library.worlds.length + 1), true)),
+    example: () => addWorld(createWorld('Orchard', true, true)),
     remove: () => {
       if (confirm('Delete this world?')) {
         const w = e.world
@@ -276,9 +377,9 @@ export function ui(e: Editor) {
     toggle: () => e.timer('toggle'),
     skip: () => e.timer('skip'),
   }
-  function addWorld(v: boolean) {
-    const w = createWorld((v ? 'Briar Glen ' : 'Meadow ') + (e.library.worlds.length + 1), v)
+  function addWorld(w: ReturnType<typeof createWorld>) {
     e.library.worlds.push(w)
+    e.landscape = 'Open Meadow'
     e.switch(w)
   }
   main.onclick = (ev) => {
@@ -292,6 +393,7 @@ export function ui(e: Editor) {
       return
     }
     if (actions[k]) actions[k]()
+    else if (k.startsWith('line')) e.lineAction(k.slice(4) as LineAction)
     else if (k.startsWith('tool')) e.tool(k.slice(4) as Kind)
     else if (k.startsWith('hour')) {
       e.world.auto = false
@@ -334,6 +436,14 @@ export function ui(e: Editor) {
       c = input.checked
     e.clear(e.preview)
     if (k === 'brush' && e.active) e.widths[e.active] = n
+    else if (k === 'environment') e.landscape = v as Landscape
+    else if (k === 'node') {
+      e.node = n - 1
+      e.mark()
+    } else if (k.startsWith('fit-')) e.fit({ [k.slice(4)]: k === 'fit-style' ? v : n })
+    else if (k === 'connect') e.connection = v as Item['connection']
+    else if (k === 'eraser') e.eraser = v as Eraser
+    else if (k === 'gain' || k === 'falloff') e[k] = n
     else if (k === 'hour') e.world.hour = n
     else if (k === 'cycle') e.world.auto = c
     else if (k === 'name') e.world.name = v.trim() || e.world.name
@@ -362,6 +472,13 @@ export function ui(e: Editor) {
         e.edit({ bays })
       } else if (k === 'passage') e.edit({ passage: c, lift: c ? Math.max(2.55, e.item.lift) : 0 })
       else if (k === 'lift') e.edit({ lift: n, passage: !!e.item.passage && n >= 1.8 })
+      else if (k === 'form')
+        e.edit({
+          form: v as Item['form'],
+          flat: v === 'Terrace' || v === 'Ruin',
+          passage: false,
+          h: v === 'Terrace' ? 0.8 : v === 'Ruin' ? 1.31 : Math.max(e.item.h, 2.3),
+        })
       else if (k === 'profile')
         e.edit({
           profile: v === 'Parapet' || v === 'Spire' ? e.item.profile : (v as Item['profile']),

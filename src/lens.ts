@@ -22,8 +22,8 @@ void main(){
   vec2 unit=texel*clamp(100./z,2.,9.);
   float contact=occlusion(unit*vec2(1.,0.),z)+occlusion(unit*vec2(0.,1.),z)
     +occlusion(unit*vec2(1.22,1.22),z)+occlusion(unit*vec2(1.22,-1.22),z);
-  float falloff=smoothstep(.128,z<focal?.51:.43,abs(z/focal-1.));
-  float radius=z>planes.y*.99?0.:falloff*mix(2.05,4.33,cinema);
+  float falloff=smoothstep(.108,z<focal?.43:.36,abs(z/focal-1.));
+  float radius=z>planes.y*.99?0.:falloff*mix(3.,5.6,cinema)*clamp(.00124/texel.y,.76,1.55);
   vec3 rgb=texture2D(colour,coord).rgb;
   float weight=1.;
   vec2 dir=vec2(.0,1.);
@@ -32,7 +32,8 @@ void main(){
     vec2 tap=texel*dir*sqrt((float(i)+.5)/12.);
     if(radius>.08){
       vec2 uv=coord+tap*radius;
-      float w=smoothstep(-1.38,-.2,eyeZ(uv)-z);
+      float delta=eyeZ(uv)-z;
+      float w=smoothstep(-1.14,-.11,delta)*(1.-.88*smoothstep(.6,2.,delta));
       rgb+=texture2D(colour,uv).rgb*w;
       weight+=w;
     }
@@ -43,13 +44,14 @@ void main(){
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
   }
   rgb/=weight;
-  rgb*=1.-.109*contact*(1.-falloff*.8);
+  rgb*=1.-.087*contact*(1.-falloff*.8);
   rgb+=bloom*(lamps*mix(.1,.17,cinema)/12.);
   gl_FragColor=vec4(rgb,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`
 export class Lens {
+  subject?: T.Vector3
   private target?: T.WebGLRenderTarget
   private screen = new T.Scene()
   private ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
@@ -58,7 +60,7 @@ export class Lens {
     zBuffer: { value: null as T.DepthTexture | null },
     texel: { value: new T.Vector2() },
     planes: { value: new T.Vector2() },
-    focal: range,
+    focal: { value: 0 },
     lamps: night,
     cinema: { value: 0 },
   }
@@ -101,6 +103,17 @@ export class Lens {
     this.target.setSize(width, height)
     u.texel.value.set(1 / width, 1 / height)
     u.planes.value.set(camera.near, camera.far)
+    // Bias editing focus toward the selected facade without moving the
+    // atmosphere or the camera. A bounded rack avoids focus jumps on hover.
+    const distance = range.value
+    const target = this.subject
+      ? T.MathUtils.clamp(
+          -this.subject.clone().applyMatrix4(camera.matrixWorldInverse).z - 1,
+          distance * 0.68,
+          distance * 1.23,
+        )
+      : distance
+    u.focal.value += (target - u.focal.value) * (u.focal.value ? 1 - Math.exp(-dt * 9) : 1)
     u.cinema.value += ((focus ? 1 : 0) - u.cinema.value) * (1 - Math.exp(-dt * 3))
     renderer.toneMappingExposure *= 1 + 0.043 * u.cinema.value
     renderer.setRenderTarget(this.target)

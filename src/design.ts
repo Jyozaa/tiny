@@ -14,8 +14,8 @@ export function address(a: Item, side: number, bay: number, level: number) {
 export function footprint(a: Item, start: Point, end: Point) {
   const center = { ...a, ...start },
     p = local(center, end)
-  let w = clamp(Math.abs(p.x), 1.9, 9),
-    d = clamp(Math.abs(p.z), 1.9, 9)
+  let w = clamp(Math.abs(p.x), 1.8, 12),
+    d = clamp(Math.abs(p.z), 1.8, 12)
   if (a.kind === 'Tower') w = d = Math.max(w, d)
   return {
     ...a,
@@ -49,6 +49,11 @@ export function wing(host: Item, a: Item, p: Point) {
     pitch: clamp(host.h - h - 0.25, 0.52, 1.95),
     profile: 'Lean-to' as const,
     support: host.id,
+    lift: host.lift,
+    timber: host.timber,
+    trim: host.trim,
+    frames: host.frames,
+    door: host.door,
     chimney: false,
     roof: host.roof,
     wall: host.wall,
@@ -101,6 +106,7 @@ export function revise(items: Item[], edit: Item) {
       prior.z === next.z &&
       prior.w === next.w &&
       prior.d === next.d &&
+      prior.lift === next.lift &&
       prior.angle === next.angle
     )
       continue
@@ -113,6 +119,7 @@ export function revise(items: Item[], edit: Item) {
       else p.z += (Math.sign(p.z) * (next.d - prior.d)) / 2
       changes.set(child.id, {
         ...child,
+        lift: clamp(child.lift + next.lift - prior.lift, 0, 5),
         ...globalPoint(next, p.x, p.z),
         angle: (rotation + next.angle) % 360,
       })

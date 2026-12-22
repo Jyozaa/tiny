@@ -25,13 +25,13 @@ export function reshape(a: Item, key: Grip, dx: number, dy: number, scale: numbe
   const x = dx * scale,
     y = -dy * scale
   const ranges: Record<Grip, [number, number, number]> = {
-    left: [-x, 1.9, 9],
-    back: [y, 1.9, 9],
-    w: [x * 1.6, building(a) ? 1.9 : 0.55, 9],
-    d: [-dy * scale * 1.9, 1.9, 9],
+    left: [-x, 1.8, 12],
+    back: [y, 1.8, 12],
+    w: [x * 1.6, building(a) ? 1.8 : 0.55, 12],
+    d: [-dy * scale * 1.9, 1.8, 12],
     h: [y, boundary(a) ? 0.45 : a.flat ? 0.55 : 1.9, boundary(a) ? 4 : 10],
-    lift: [y, 0, 4],
-    pitch: [y, 0.45, 5],
+    lift: [y, 0, 5],
+    pitch: [y, 0.45, 6],
     eaves: [x * 0.36, 0.08, 0.8],
     curve: [y * 0.17, -0.32, 0.5],
     thickness: [x * 0.22, 0.55, 1.85],
@@ -140,6 +140,9 @@ export function facadeSlot(a: Item, x: number, y: number, z: number) {
   const level = clamp(Math.floor((y / a.h) * levels), 0, levels - 1),
     bay = clamp(Math.floor((offset / width + 0.5) * count), 0, count - 1)
   return {
+    side,
+    bay,
+    offset: offset - ((bay + 0.5 - count / 2) * width) / count,
     id: address(a, side, bay, level),
     level,
     door: !side && !level && bay === Math.floor(count / 2),

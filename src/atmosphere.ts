@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { sampleLight, mixLight } from './daylight'
-import { clamp } from './world'
+import { clamp, type Landscape } from './world'
 import { V } from './mesh'
 
 export const time = { value: 0 },
@@ -15,10 +15,11 @@ export const air = {
   skyTint: { value: new T.Color() },
   horizonTint: { value: new T.Color() },
   haze: { value: 0 },
+  season: { value: 0 },
 }
 export const atmosphere = `
  uniform vec3 sunAxis, radiance, skyTint, horizonTint;
- uniform float haze, clock, dark, distanceToTarget;
+ uniform float season,haze, clock, dark, distanceToTarget;
  float hash(vec2 v){
  vec3 p=fract(v.xyx*.1031);
  p+=dot(p,p.yzx+33.33);
@@ -70,6 +71,7 @@ function dome() {
   return sky
 }
 export class Lighting {
+  environment?: Landscape
   lamps = Array.from({ length: 4 }, () => new T.PointLight(0xffae58, 0, 2.17, 1.6))
   sun = new T.DirectionalLight()
   sky = new T.HemisphereLight()
@@ -98,7 +100,7 @@ export class Lighting {
     air.radiance.value.copy(s.beam).multiplyScalar(s.energy)
     air.horizonTint.value.copy(s.horizon)
     air.skyTint.value.copy(s.sky).multiplyScalar(0.92 - 0.55 * s.lamps)
-    air.haze.value = s.mist
+    air.haze.value = s.mist * 0.88
     const span = clamp(Math.ceil(range.value * 0.6), 11, 32)
     const l = this.sun,
       cam = l.shadow.camera
@@ -118,7 +120,16 @@ export class Lighting {
     l.position.copy(anchor).addScaledVector(dir, 51)
     l.target.position.copy(anchor)
     l.color.copy(s.beam)
-    l.intensity = s.energy
-    l.shadow.radius = 2.4 + 2.8 * (1 - dir.y)
+    const winter = this.environment === 'Snowy Forest',
+      autumn = this.environment === 'Autumn Grove'
+    air.season.value = winter ? 1 : autumn ? -1 : 0
+    if (winter) {
+      this.sky.color.lerp(new T.Color('#cadbea'), 0.21 * (1 - s.lamps))
+      this.sky.groundColor.lerp(new T.Color('#aabad1'), 0.34 * (1 - s.lamps))
+      air.horizonTint.value.lerp(new T.Color('#e2ebef'), 0.25 * (1 - s.lamps))
+      air.haze.value *= 1.24
+    } else if (autumn) l.color.lerp(new T.Color('#ffc07d'), 0.15 * (1 - s.lamps))
+    l.intensity = s.energy * (winter ? 0.79 : 1)
+    l.shadow.radius = 3.1 + 2.45 * (1 - dir.y)
   }
 }

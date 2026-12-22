@@ -540,3 +540,17 @@ body[data-grabbing] .grip {
     padding: 4px 7px;
   }
 }
+.stroke {
+  flex-wrap: wrap;
+  justify-content: start;
+}
+.stroke button {
+  padding: 4px 10px;
+}
+.palette input {
+  max-width: min(106px, 26vw);
+}
+.palette {
+  max-height: 42dvh;
+  overflow-y: auto;
+}
