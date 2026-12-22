@@ -1,18 +1,36 @@
-import { vault } from './arch'
+import { vault, arcSegments } from './arch'
 import { trim } from './join'
 import { Batch, tone, type Tint } from './mesh'
-import type { Item } from './world'
+import { clamp, type Item } from './world'
+
+export function canCarve(a: Item) {
+  return (
+    a.kind === 'Cottage' && !a.passage && a.lift < 1.8 && (!a.form || a.form === 'House') && a.h >= 1.75
+  )
+}
+
+// Keep the first point at the centre. Drag away from it for width,
+// up or down for rise. Clamp to the available return on both sides.
+export function drawCut(a: Item, side: number, x: number, dx: number, dy: number): Item {
+  const across = !!(side % 2)
+  const span = across ? a.d : a.w
+  const cutWidth = clamp(
+    Math.abs(dx) > 0.09 ? Math.abs(dx) * 2 : (a.cutWidth ?? 1.86),
+    0.75,
+    Math.min(span - 0.65, 6),
+  )
+  const limit = (span - cutWidth) / 2 - 0.31
+  return {
+    ...a,
+    carve: across ? 'Side' : 'Front',
+    cutWidth,
+    cutOffset: clamp((side < 2 ? x : -x) / limit, -1, 1),
+    cutHeight: clamp((a.cutHeight ?? 2.14) + dy, 1.15, Math.min(6, a.h - 0.31)),
+  }
+}
 
 export function archCut(a: Item) {
-  if (
-    a.kind !== 'Cottage' ||
-    !a.carve ||
-    a.passage ||
-    a.lift >= 1.8 ||
-    (a.form && a.form !== 'House') ||
-    a.h < 1.75
-  )
-    return
+  if (!a.carve || !canCarve(a)) return
   const across = a.carve === 'Side'
   const span = across ? a.d : a.w
   const radius = Math.min((span - 0.65) / 2, (a.cutWidth ?? 1.86) / 2)
@@ -42,7 +60,7 @@ export function carve(b: Batch, l: Batch, cut: ArchCut, bottom: number, finish: 
   }
   plane(1, 0, -r)
   plane(-1, 0, -r)
-  const count = Math.max(13, Math.ceil(r * 10) * 2 + 1)
+  const count = arcSegments(r)
   for (let i = 0; i < count; i++) {
     const t = ((i + 0.5) * Math.PI) / count
     const y = Math.sin(t) / rise

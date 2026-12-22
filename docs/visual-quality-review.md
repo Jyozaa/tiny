@@ -1,5 +1,22 @@
 # Cottage review
 
+## Dragging and building in the new light
+
+[Play the 30-second recording](joinery/play.mp4) · [Selection controls](joinery/tools.jpg) · [Live ridge catch](joinery/ridge.jpg) · [Wheel preview](joinery/paint.jpg)
+
+| Same save and camera | d08420b | Drag and lighting pass |
+| --- | --- | --- |
+| Ordinary Orchard pair after Q | ![Two roof ends](joinery/before/corner.jpg) | ![Returned corners and valley](joinery/after/corner.jpg) |
+| Incoming lower gable | ![A projecting bargeboard](joinery/before/valley.jpg) | ![Valley into the main slope](joinery/after/valley.jpg) |
+| Long roof | ![Two rows of end trim](joinery/before/seam.jpg) | ![Continuous ridge](joinery/after/seam.jpg) |
+| Older cottage up close | ![Earlier materials](joinery/before/brook-detail.jpg) | ![Chipped limewash and loose masonry](joinery/after/brook-detail.jpg) |
+
+Compared at 1280 × 800 in Balanced with reduced motion. The house data, target, distance and hour are constant per pair. The first three use [the new exports](joinery/worlds). The last uses [Brook](cottage/worlds/brook.json). The initial perpendicular join had a conspicuous black strip. Narrower flashing and warmer edges reduced the contrast. The smallest corners still change shape as the roof fits or leaves its support.
+
+[Four tower structures](joinery/after/crowns.jpg) · [Sand Hills](joinery/after/dunes.jpg) · [Same site at night](joinery/after/dunes-lantern.jpg) · [Gate at night](joinery/after/arcade-lantern.jpg) · [Orchard at night](joinery/after/corner-lantern.jpg)
+
+The open watch platform and copper-coloured cupola break up the skyline. Their cylindrical shafts still share the same round-window spacing. The dune ridges hold warm shadows by day. After dark, the foreground and distant sand look quite similar. The pass-through arch is dark beside the windows. The recording shows vegetation briefly remaining at the former footprint during a drag. It also shows a small cottage losing both front windows when the arch takes most of that wall.
+
 ## Connected construction
 
 [Continuous ridge](joinery/after/seam.jpg) · [Perpendicular roofs](joinery/after/valley.jpg) · [Front view](joinery/after/valley-low.jpg) · [Carved gate](joinery/after/arcade.jpg) · [Playable saves](joinery/worlds)

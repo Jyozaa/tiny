@@ -15,7 +15,8 @@ export function dock(a: Item, items: Item[]) {
   for (const other of items) {
     if (!house(other) || other.id === a.id || other.support === a.id) continue
     const delta = angle(a) - angle(other)
-    if (Math.abs(Math.sin(delta * 2)) > 0.001) continue
+    const turn = Math.round(delta / (Math.PI / 2)) * 90
+    if (Math.abs((delta * 180) / Math.PI - turn) > 4.5) continue
     const p = local(other, a)
     const parallel = Math.abs(Math.cos(delta)) > 0.5
     const w = parallel ? a.w : a.d,
@@ -33,7 +34,7 @@ export function dock(a: Item, items: Item[]) {
       if (target !== undefined) q[along] = target
       const rank = Math.abs(gap + 0.14) + Math.abs(p[along]) * 0.035
       if (rank >= score) continue
-      best = { ...a, ...globalPoint(other, q.x, q.z) }
+      best = { ...a, angle: (other.angle + turn) % 360, ...globalPoint(other, q.x, q.z) }
       score = rank
     }
   }
@@ -62,7 +63,8 @@ export function roofEnds(a: Item, level: number, neighbours: { v: Item; base: nu
       // verge when it would project beyond the supporting gable.
       const edge = q.z - Math.sin(delta) * ridge(v)
       if (
-        Math.abs(q.x) + a.w / 2 + a.eaves > v.d / 2 + v.eaves + 0.03 ||
+        Math.abs(q.x) + a.w / 2 + a.eaves > v.d / 2 + v.eaves + 0.51 ||
+        Math.abs(ridge(a) - q.x) > v.d / 2 - 0.38 ||
         height + a.pitch > v.pitch + 0.08 ||
         height + a.pitch < 0.16 ||
         Math.abs(edge) < a.d / 2 + 0.08
@@ -103,12 +105,29 @@ export function valleys(a: Item, b: Batch, ends: RoofEnds) {
       const q = local(v, globalPoint(a, x, z))
       return base + surface(v, q.x, q.z)
     }
+    // A short transverse house may be slightly narrower than the
+    // incoming eaves. Fold the two exposed corners back at its verge.
+    const centre = local(a, v).x
+    const half = v.d / 2 + v.eaves
+    for (const side of [-1, 1]) {
+      const reach = half + side * centre - 0.03
+      if (reach >= a.w / 2 + a.eaves) continue
+      const stop = sign * (a.d / 2 + 0.095)
+      b.part('cut:shoulder:' + side + v.id, 'tile')
+      trim(b, [
+        [-side, 0, 0, reach],
+        [0, 0, -sign, sign * stop],
+      ])
+      const at = (x: number) => new V(side * x, surface(a, side * x, stop) + 0.037, stop)
+      b.part('shoulder:' + side + v.id, 'timber')
+      b.beam(at(reach), at(a.w / 2 + a.eaves), 0.148, 0.155, a.timber ?? '#876044')
+    }
     b.part('valley:' + v.id, 'tile', 0.17)
     for (const side of [-1, 1]) {
       let last: Vec[] | undefined
       for (let i = 0; i <= 32; i++) {
         const x = ridge(a) + ((side * (a.w / 2 + a.eaves) - ridge(a)) * i) / 32
-        if (surface(a, x, wall) < host(x, wall) - 0.01) break
+        if (Math.abs(x - centre) > half || surface(a, x, wall) < host(x, wall) - 0.01) break
         let lo = wall,
           hi = edge
         for (let j = 0; j < 12; j++) {
@@ -117,15 +136,15 @@ export function valleys(a: Item, b: Batch, ends: RoofEnds) {
           else hi = mid
         }
         const z = (lo + hi) / 2
-        const strip = [-0.12, 0, 0.12].map((t) => {
+        const strip = [-0.081, 0, 0.081].map((t) => {
           const X = x + side * t,
             Z = z + sign * t
           return new V(X, Math.max(surface(a, X, Z), host(X, Z)) + (t ? 0.16 : 0.186), Z)
         })
         if (last) {
           for (let j = 0; j < 2; j++)
-            b.face(last[j], strip[j], strip[j + 1], j ? '#89746a' : '#69564e', last[j + 1])
-          b.beam(last[1], strip[1], 0.05, 0.05, '#5c4a40')
+            b.face(last[j], strip[j], strip[j + 1], j ? '#b89478' : '#a58169', last[j + 1])
+          b.beam(last[1], strip[1], 0.034, 0.038, '#856655')
         }
         last = strip
       }
@@ -162,5 +181,44 @@ export function gutters(a: Item, y: number, neighbours: { v: Item; base: number 
     b.box(x, low, (start + end) / 2, 0.27, 0.15, end - start, '#6f5544')
     b.box(x, low + 0.134, (start + end) / 2, 0.122, 0.177, end - start + 0.045, '#52453c')
     for (const z of [start, end]) b.box(x, low + 0.04, z, 0.24, Math.abs(h - k) + 0.31, 0.09, '#866d56')
+  }
+}
+
+// A skirt following a round tower closes the cut tile lips. Stop where
+// the roof runs out or the cone starts rather than circling open air.
+export function towerFlashing(a: Item, y: number, near: { v: Item; base: number }[], b: Batch) {
+  if (!house(a) || a.flat || a.profile === 'Lean-to') return
+  const height = (x: number, z: number) => (a.profile === 'Hip' ? topAt(a, x, z) : surface(a, x, z))
+  for (const { v, base } of near) {
+    if (v.kind !== 'Tower' || base + v.h < y + a.h) continue
+    const n = Math.ceil(14 * Math.max(v.w, v.d))
+    let last: Vec[] | undefined
+    b.part('collar:' + v.id, 'tile', 0.18)
+    for (let i = 0; i <= n; i++) {
+      const t = (i * 2 * Math.PI) / n
+      const at = (pad: number, rise: number) => {
+        const { x, z } = local(
+          a,
+          globalPoint(v, Math.sin(t) * (v.w / 2 + pad), Math.cos(t) * (v.d / 2 + pad)),
+        )
+        return new V(x, height(x, z) + rise, z)
+      }
+      const section = [at(0.035, 0.36), at(0.14, 0.21), at(0.255, 0.145)]
+      if (
+        section.some(
+          (p) =>
+            Math.abs(p.x) > a.w / 2 + a.eaves ||
+            Math.abs(p.z) > a.d / 2 + a.eaves ||
+            p.y >= base + v.h - y - 0.14,
+        )
+      ) {
+        last = undefined
+        continue
+      }
+      if (last)
+        for (let k = 0; k < 2; k++)
+          b.face(last[k], section[k], section[k + 1], k ? '#84705e' : '#584840', last[k + 1])
+      last = section
+    }
   }
 }

@@ -2,6 +2,10 @@
 
 Start at bf78833d8b972a881eb2e8b6a71ffcdf9b7b1db1 on origin/main. Fetch found no newer commits. The initial checkout included 836 additions and 179 deletions across 27 files. bcc1ad8 preserves that exact working state. Use it for comparisons. No changes to the tree generator since its restoration in 9c0d77a.
 
+## Towers and direct carving · after e63f746
+
+Carve a wall directly from its centre, change its dimensions in Details and adjust the Weathering slider. Try a Watchtower and Belfry in Sand Hills. See [the recording and matched captures](visual-quality-review.md). The first arch implementation concealed its stone edge. The carved wall now forgoes its projecting upper storey. The first tower test clicked the canvas before the reloaded interface was ready in two engines. The test now waits for the right world name and an actionable canvas. Check, lint, build, 78 unit cases and all 51 gameplay cases across three browsers passed on the revised build. Chromium round-tripped all 41 world files. No performance tests. Next address arch lighting, the disappearance of facade detail around a cut, and coherent roof adjustments across a continuous ridge.
+
 ## Connected construction · after d08420b
 
 Matching ridges, perpendicular valleys, shared gutters, a through-arch, Windows and Paint are playable. See [the new captures](visual-quality-review.md) and [geometry decisions](architecture-decisions.md). Type checking, lint, the build, 75 unit cases and nine new browser cases passed. On Chromium, Firefox and WebKit the tests separated and rejoined the same pair, reversed that move, reloaded it, dragged a pane without Alt, carved a gate and undid a wheel gesture. The arch is limited to one axis per ordinary cottage. Newer priorities supersede the stairs backlog below. Next build the tower and sand studies and compare worn wall finishes and light.

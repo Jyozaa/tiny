@@ -20,6 +20,16 @@ export function smooth(n: number) {
 }
 export function relief(x: number, z: number, env?: Landscape) {
   const d = Math.hypot(x, z)
+  if (env === 'Sand Hills') {
+    const wind = x * 0.35 - z * 0.19 + 1.15 * Math.sin(0.24 * z + 0.12 * x)
+    const dune = (1 - Math.cos(wind)) * 0.98 + 0.39 * Math.sin(wind * 2 - 0.49)
+    const drift = Math.sin(z * 0.46 + Math.cos(x * 0.32)) * 0.51
+    return (
+      0.09 * Math.sin(0.64 * x + 0.27 * z) +
+      smooth((d - 2.6) / 7.3) * (dune + drift + 0.52) +
+      smooth((d - 13) / 22) * (4.4 + 1.29 * Math.sin(z * 0.34 + x * 0.23))
+    )
+  }
   const ledge = (t: number) => smooth(t * 0.5 + 0.5)
   const extra =
     env === 'Castle Grounds'
@@ -124,6 +134,7 @@ export class Field {
       erase = false,
       fringe = 0,
       garden = 0,
+      debris = 0,
       wear = 0
     const pos = { x, z }
     for (const { a, p } of this.bins.get(cell(x, z)) ?? []) {
@@ -139,6 +150,11 @@ export class Field {
           // at the wall itself and let steps and painted paths break it.
           if (!a.passage && a.lift < 1.8)
             garden = Math.max(garden, smooth((edge - 0.11) / 0.24) * smooth((1.07 - edge) / 0.58))
+          if (!a.passage && a.lift < 1.8)
+            debris = Math.max(
+              debris,
+              (a.wear ?? 0.52) * smooth((edge - 0.17) / 0.22) * smooth((1.24 - edge) / 0.73),
+            )
           wear = Math.max(wear, 0.84 * (1 - smooth((edge + 0.07 * Math.sin(x * 6 + z * 5)) / 0.98)))
           shade = Math.min(shade, 0.49 + 0.51 * smooth((edge + 0.08) / 1.16))
         }
@@ -214,6 +230,7 @@ export class Field {
       stone,
       blocked: blocked || this.onSteps(pos),
       garden,
+      debris,
       flowers,
       shade,
       fringe,

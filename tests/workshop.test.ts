@@ -100,7 +100,7 @@ it('starts each seeded landscape with a free central site and stable saved terra
     expect(saved).toEqual(world)
     fingerprints.add(JSON.stringify(saved.items))
   }
-  expect(fingerprints.size).toBe(8)
+  expect(fingerprints.size).toBe(landscapes.length)
   expect(schema.parse(createWorld()).environment).toBeUndefined()
 })
 it('preserves the rounded tree generator from the reviewed commit', () => {

@@ -1,5 +1,6 @@
+import { gallery } from './tower'
 import { archCut, carve, inMouth } from './carve'
-import { roofEnds, valleys, gutters } from './docking'
+import { roofEnds, valleys, gutters, towerFlashing } from './docking'
 import type { OpeningAnchor } from './grips'
 import { dimensions, skin, courseBlocks, type Reveal } from './facade'
 import { landing, conflict } from './crossing'
@@ -332,6 +333,8 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
     .map((v) => ({ v, base: f.base(v).y, top: f.base(v).y + v.h + (v.flat ? 0 : v.pitch) }))
   const cut = archCut(a)
   const ends = roofEnds(a, y, near)
+  const connection = ends.start ?? ends.end
+  if (connection) g.userData.join = connection.cross ? 'Roof valley' : 'Shared ridge'
   const covered = (x: number, z: number, height: number, pad = 0.25) => {
     const pos = globalPoint(a, x, z)
     return near.some(({ v, top }) => {
@@ -605,7 +608,7 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
             }
             b.box(0, high(0) - 0.06, z, width, 0.095, 0.119, oak)
           }
-        } else if (!(i === 0 ? ends.end : ends.start)) {
+        } else if ((i === 0 ? ends.end : ends.start)?.cross !== false) {
           b.part('infill' + i, masonry ? 'stone' : 'lime', 0.115)
           for (const m of [b, l]) m.place(jetty * Math.sin(t), 0, jetty * Math.cos(t), t)
           b.box(0, h - 0.028, z, width + 0.035, 0.11, 0.112, tone(oak, 0.8))
@@ -944,6 +947,42 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
           inset,
         )
       }
+      // Small patches of exposed brick, staggered and kept clear of
+      // jambs and the stone courses. The same chips return after undo.
+      if (!masonry && (a.wear ?? 0.52) > 0) {
+        const age = a.wear ?? 0.52
+        const rng = random(a.seed + 291 * i)
+        for (let patch = 0; patch < Math.ceil(width / 2.9); patch++) {
+          const mid = (rng() - 0.5) * (width - 0.71)
+          b.part('brick:' + i + ':' + patch, 'stone', 0.064)
+          for (let row = 0; row < 4; row++) {
+            for (let j = -2; j <= 2; j++) {
+              const x = mid + 0.245 * (j + 0.5 * (row % 2))
+              const v = 0.46 + row * 0.126
+              const exposed = age * 2.92 - 0.68 * row - 0.76 * Math.abs(j)
+              const tint = rng(),
+                crack = rng()
+              if (
+                crack > exposed ||
+                Math.abs(x) > width / 2 - 0.29 ||
+                holes.some((o) => Math.abs(o.x - x) < o.half + 0.17 && o.bottom < v + 0.14)
+              )
+                continue
+              b.stone(
+                a.seed + j + row * 14,
+                x,
+                v,
+                z + 0.008,
+                0.215 + 0.026 * tint,
+                0.114,
+                0.055 + 0.024 * crack,
+                tone(sand, 0.82 + 0.2 * crack).lerp(new T.Color('#b46c43'), 0.21 + 0.46 * tint),
+                0.065 * (crack - 0.5),
+              )
+            }
+          }
+        }
+      }
       holes.sort((a, b) => a.x - b.x)
       const high = masonry ? h : 0.38
       // Grow the footing down from a fixed datum so terrain changes
@@ -975,14 +1014,14 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
             along,
             v,
             z,
-            bw - 0.009,
+            bw - 0.009 - (a.wear ?? 0.52) * 0.015 * stone(),
             row - 0.006,
             0.127 + stone() * 0.063,
             tone(masonry ? a.wall : sand, (0.76 + 0.34 * stone()) * (1 - damp)).lerp(
               new T.Color('#778057'),
               damp,
             ),
-            (stone() - 0.5) * 0.022,
+            (stone() - 0.5) * (0.022 + 0.064 * (a.wear ?? 0.52)),
           )
         }
       }
@@ -1110,6 +1149,8 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
           )
       }
     }
+  } else if (tower && a.crown) {
+    gallery(a, roof)
   } else if (tower) {
     const rows = Math.ceil(p / 0.24)
     for (let j = 0; j < rows; j++) {
@@ -1176,6 +1217,9 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
     pitched(a, roof, seat, ends)
     valleys(a, roof, ends)
     gutters(a, y, near, roof)
+    if (!connection && roof.parts.some((p) => p.id.startsWith('cut:gutter:')))
+      g.userData.join = 'Shared gutter'
+    towerFlashing(a, y, near, roof)
     if (seat) {
       // A projecting verge just outside the host depth must terminate
       // on the same wall plane as the tiles within the host footprint.
@@ -1344,8 +1388,8 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
       trim(roof, over)
     }
   }
-  g.add(b.mesh(solid))
-  if (roof.xyz.length) g.add(roof.mesh(solid))
+  g.add(b.mesh(solid, true, a))
+  if (roof.xyz.length) g.add(roof.mesh(solid, true, a))
   if (l.xyz.length) g.add(l.mesh(glass))
   if (cloth.xyz.length) g.add(cloth.mesh(flag))
   if (!tower && !a.flat && a.profile !== 'Lean-to') {

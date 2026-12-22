@@ -142,6 +142,13 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
     if (h.water > y - 0.12) c.lerp(color('#c4b688'), 0.75)
     if (f.environment === 'Snowy Forest') c.lerp(color('#ebf1ee'), (1 - road * 0.94) * (0.83 + 0.16 * bank))
     if (f.environment === 'Autumn Grove') c.lerp(color('#b08c4a'), (1 - road) * (0.27 + 0.51 * bank))
+    if (f.environment === 'Sand Hills') {
+      c.copy(color('#e7bf87'))
+        .lerp(color('#f8dca3'), 0.14 + 0.59 * bank)
+        .lerp(color('#be8859'), 0.42 * smooth(Math.hypot(dx, dz)))
+      c.lerp(color('#b3955d'), h.wear * 0.38).lerp(color(stone ? '#a79482' : '#b77a48'), road)
+      if (h.water > y - 0.32) c.lerp(color('#998763'), 0.48)
+    }
     c.multiplyScalar(shade * (0.98 + 0.044 * Math.sin(x * 15 - z * 24)))
     b.xyz.push(x, y, z)
     b.rgb.push(c.r, c.g, c.b)
@@ -227,6 +234,7 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
         wear,
         shade,
         garden,
+        debris,
       } = f.at(x, z)
       const pick = r(),
         p = r(),
@@ -257,6 +265,18 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
       }
       if (blocked || erase || (f.environment === 'Snowy Forest' && !flowers && pick > 0.32)) continue
       const tuft = patch(x, z)
+      const dunes = f.environment === 'Sand Hills'
+      if (!live && road < 0.02 && pick < debris * (0.08 + 0.47 * tuft)) {
+        const size = 0.048 + p * 0.106
+        const c = q < 0.29 ? '#ae6e48' : q < 0.7 ? '#bfaa85' : '#8b816d'
+        rocks.stone(i, x, y + 0.009, z, size * 1.5, size * 0.72, size, c, 0.41 * Math.sin(t), t)
+        rocks.blob(x + 0.109, y, z + 0.042, size * 0.46, size * 0.37, size * 0.57, tone(c, 0.8), true)
+        continue
+      }
+      if (dunes && !flowers && garden < 0.06) {
+        if (pick < 0.012) rocks.blob(x, y, z, 0.085, 0.065, 0.116, q < 0.54 ? '#ca986d' : '#b48962', true)
+        if (tuft < 0.66 || p < 0.65) continue
+      }
       const bloom = patch(x * 0.69 + 4, z * 0.73 - 1)
       const sheltered = garden * (0.43 + 0.72 * smooth((tuft - 0.23) * 2.3))
       if (
@@ -298,7 +318,10 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
           for (let j = 1; j < 4; j++) blossom(flora, u, y + h + j * 0.043, v, 0.051 - j * 0.008, c)
         }
       } else if (pick < 0.046 + tuft * 1.06 + 0.38 * fringe) {
-        const c = tone(greens[Math.floor(q * greens.length)], shade * (0.93 + tuft * 0.15))
+        const c = tone(
+          dunes ? (q < 0.53 ? '#c09959' : '#a6a062') : greens[Math.floor(q * greens.length)],
+          shade * (0.93 + tuft * 0.15),
+        )
         const h = (0.072 + p * 0.201) * (0.58 + tuft * 0.94 + fringe * 0.87) * (1 - 0.71 * wear)
         const n = 2 + Math.floor(2.4 * tuft + fringe * 2)
         for (let j = 0; j < n; j++) {

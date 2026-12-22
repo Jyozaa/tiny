@@ -34,6 +34,7 @@ export function blank(
   const hill = environment === 'Hillside',
     castle = environment === 'Castle Grounds',
     lake = environment === 'Lakeside'
+  const dunes = environment === 'Sand Hills'
   const meadow = environment === 'Open Meadow'
   if (lake)
     add('Pond', 8, 6, 5.2, {
@@ -69,6 +70,7 @@ export function blank(
       (lake && x > 2 && d < 16)
     )
       continue
+    if (dunes && (d < 14 || Math.sin(4 * t + 0.9) < 0.76 || rng() < 0.46)) continue
     // Leave deliberate vistas instead of planting a complete ring.
     if (meadow && (Math.sin(3 * t + 0.4) < -0.05 || d < 16)) continue
     if (woods && x > 2 && z < -3 && Math.abs(x + z * 0.59) < 3.1) continue
@@ -90,7 +92,12 @@ export function blank(
       z = Math.sin(t) * d
     if (z > 2 && Math.abs(x) < 6 && d < 14) continue
     if (items.some((o) => dist(o, { x, z }) < o.w * 0.32 + 0.75)) continue
-    add(snow || castle || rng() < 0.45 ? 'Rock' : 'Rose', x, z, 0.54 + rng() * (castle ? 2.5 : 1.4))
+    add(
+      snow || castle || dunes || rng() < 0.45 ? 'Rock' : 'Rose',
+      x,
+      z,
+      0.54 + rng() * (castle ? 2.5 : 1.4),
+    )
   }
   if (castle)
     for (let i = 0; i < 17; i++) {
@@ -119,7 +126,7 @@ export function blank(
       [6, 6],
     ])
       add('Flowers', x, z, 1.53)
-  if (!snow && !meadow)
+  if (!snow && !meadow && !dunes)
     for (let i = 0; i < (woods ? 12 : 5); i++) {
       const t = i * 2.47,
         d = 5.7 + rng() * 4
@@ -132,7 +139,7 @@ export function blank(
     items,
     seed,
     environment,
-    hour: snow ? 10 : autumn ? 16 : hill ? 8 : woods ? 9 : lake ? 15.7 : castle ? 16.3 : 14,
+    hour: dunes ? 15.8 : snow ? 10 : autumn ? 16 : hill ? 8 : woods ? 9 : lake ? 15.7 : castle ? 16.3 : 14,
     auto: false,
     camera: {
       ...home,

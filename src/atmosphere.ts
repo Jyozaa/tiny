@@ -124,6 +124,13 @@ export class Lighting {
     const winter = this.environment === 'Snowy Forest',
       autumn = this.environment === 'Autumn Grove'
     air.season.value = winter ? 1 : autumn ? -1 : 0
+    if (this.environment === 'Sand Hills') {
+      const light = 1 - s.lamps
+      this.sky.groundColor.lerp(new T.Color('#e9b083'), 0.58 * light)
+      air.horizonTint.value.lerp(new T.Color('#ffe5bd'), 0.43 * light)
+      air.haze.value *= 1.24
+      air.season.value = -2
+    }
     if (winter) {
       this.sky.color.lerp(new T.Color('#cadbea'), 0.21 * (1 - s.lamps))
       this.sky.groundColor.lerp(new T.Color('#aabad1'), 0.34 * (1 - s.lamps))

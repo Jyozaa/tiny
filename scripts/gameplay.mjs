@@ -47,6 +47,71 @@ async function adjust(key, dx, dy) {
   await drag(x + width * 0.5, y + height * 0.5, x + width * 0.5 + dx, y + height * 0.5 + dy)
 }
 const esc = () => p.keyboard.press('Escape')
+async function joineryTour() {
+  const load = async (name) => {
+    await click('Worlds')
+    const [dialog] = await Promise.all([p.waitForEvent('filechooser'), click('Import')])
+    await dialog.setFiles('docs/joinery/worlds/' + name + '.json')
+    await m.move(30, 270)
+    await wait(1250)
+  }
+  const photo = async (name) => {
+    const output = process.env.ART_DIR ?? 'docs/joinery'
+    mkdirSync(output, { recursive: true })
+    await p.screenshot({ path: join(output, name + '.jpg'), quality: 94 })
+  }
+  await load('seam')
+  await drag(540, 340, 374, 405, 27)
+  await click('Deselect')
+  await wait(750)
+  await m.move(374, 405)
+  await m.down()
+  await m.move(533, 345, { steps: 37 })
+  await wait(790)
+  await photo('ridge')
+  await m.up()
+  await click('Deselect')
+  await wait(690)
+  await load('corner')
+  await drag(490, 325, 368, 257, 29, 'right')
+  await wait(1020)
+  await click('Worlds')
+  await click('New meadow')
+  await click('Cottage')
+  await m.move(640, 425)
+  await wait(640)
+  await m.click(640, 425)
+  await wait(530)
+  await photo('tools')
+  await click('Move or place windows')
+  await drag(558, 395, 572, 382, 20)
+  await wait(580)
+  await click('Done')
+  await click('Carve wall')
+  await drag(617, 423, 662, 409, 33)
+  await wait(590)
+  await click('Paint building')
+  await click('roof')
+  const box = await p.getByLabel('Colour wheel').boundingBox()
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2
+  await drag(x + 31, y - 48, x - 41, y + 29, 36)
+  await wait(850)
+  await photo('paint')
+  await click('Close')
+  await click('Deselect')
+  await m.move(0, 0)
+  await wait(820)
+  await load('crowns')
+  await drag(400, 360, 469, 353, 17, 'right')
+  await wait(710)
+  await load('dunes')
+  await click('Daylight')
+  await click('Golden hour')
+  await click('Close')
+  await m.move(0, 0)
+  await wait(2350)
+}
 async function cottageTour() {
   await click('Cottage')
   for (const name of ['Rose house', 'Mill house', 'Orchard cottage']) {
@@ -217,7 +282,8 @@ async function workshopTour() {
 }
 try {
   await p.goto(server.resolvedUrls.local[0])
-  if (process.argv.includes('--cottage')) await cottageTour()
+  if (process.argv.includes('--joins')) await joineryTour()
+  else if (process.argv.includes('--cottage')) await cottageTour()
   else await workshopTour()
   const { data, offset } = await p.evaluate(async () => {
     await new Promise((resolve) => {

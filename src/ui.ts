@@ -1,3 +1,5 @@
+import { canCarve } from './carve'
+import { towers, type TowerStyle } from './tower'
 import { paints, bindWheel } from './paint'
 import { blank } from './landscape'
 import { defaultFit, entrance } from './context'
@@ -95,12 +97,26 @@ function inspector(a: Item, detail: boolean, e: Editor) {
           .map((r) => btn(r, r + ' controls', undefined, `aria-pressed="${e.region === r}"`, r))
           .join('') +
         (a.kind === 'Cottage'
-          ? btn('windows', 'Move or place windows', undefined, `aria-pressed="${e.windowTool}"`, 'Windows')
+          ? btn(
+              'windows',
+              'Move or place windows',
+              undefined,
+              `aria-pressed="${e.facadeTool === 'Windows'}"`,
+              'Windows',
+            )
+          : '') +
+        (canCarve(a)
+          ? btn('carveTool', 'Carve wall', undefined, `aria-pressed="${e.facadeTool === 'Carve'}"`, 'Carve')
           : '') +
         btn('paint', 'Paint building', undefined, '', 'Paint') +
         (a.kind === 'Cottage' ? btn('extend', 'Extend', undefined, '', '+ Wing') : '') +
         '</div>' +
-        (e.windowTool ? '<small>Drag an opening or click a bare wall to place a window.</small>' : '')
+        (e.facadeTool === 'Carve'
+          ? '<small>Click a wall to cut an arch. Drag out for width and up for height.</small>'
+          : '') +
+        (e.facadeTool === 'Windows'
+          ? '<small>Drag an opening or click a bare wall to place a window.</small>'
+          : '')
     return html
   }
   if (building(a)) {
@@ -113,21 +129,24 @@ function inspector(a: Item, detail: boolean, e: Editor) {
       range('lift', 'Elevation', a.lift, 0, 5)
     html +=
       select('finish', 'Surface', a.finish, ['Timber', 'Lime', 'Masonry']) +
-      select('profile', 'Roof', a.flat ? 'Parapet' : tower ? 'Spire' : (a.profile ?? 'Gable'), [
-        ...(tower ? ['Spire'] : ['Gable', 'Hip', 'Offset', 'Lean-to']),
-        'Parapet',
-      ])
+      select(
+        'profile',
+        'Roof',
+        a.flat ? 'Parapet' : tower ? (a.crown ?? 'Spire') : (a.profile ?? 'Gable'),
+        [...(tower ? ['Spire', 'Watchtower', 'Belfry'] : ['Gable', 'Hip', 'Offset', 'Lean-to']), 'Parapet'],
+      )
     if (!a.flat)
       html +=
         range('pitch', 'Roof rise', a.pitch, 0.45, 6) +
         range('eaves', 'Overhang', a.eaves, 0.08, 0.8) +
         range('curve', 'Bow', a.curve, -0.32, 0.5, 0.01)
+    html += range('wear', 'Weathering', a.wear ?? 0.52, 0, 1, 0.01)
     if (a.support) html += btn('detach', 'Detach wing', undefined, '', 'Detach wing')
     if (!tower)
       html += select('form', 'Structure', a.form ?? 'House', ['House', 'Porch', 'Terrace', 'Ruin'])
     if (!tower && (!a.form || a.form === 'House'))
       html += toggle('chimney', 'Chimney', a.chimney) + toggle('passage', 'Archway', !!a.passage)
-    if (!tower && (!a.form || a.form === 'House') && a.lift < 1.8 && !a.passage && a.h >= 1.75) {
+    if (canCarve(a)) {
       html += select('carve', 'Carve through', a.carve ?? 'None', ['None', 'Front', 'Side'])
       if (a.carve)
         html +=
@@ -239,7 +258,7 @@ function cottagePalette(e: Editor) {
 function palette(e: Editor, k: Kind) {
   const options = groups.find((v) => v.includes(k))!
   const a = e.fresh({ x: 0, z: 0 })
-  return `<div class="palette surface">${k === 'Cottage' && !e.host ? cottagePalette(e) : options.map((v) => btn('tool' + v, v, undefined, `aria-pressed="${k === v}"`)).join('')}${brush(a) && !boundary(a) ? range('brush', path(a) ? 'Width' : 'Radius', a.w, 0.65, 6) : ''}${path(a) ? select('connect', 'Crossing', e.connection ?? 'Auto', ['Auto', 'Ground', 'Stairs', 'Bridge']) : k === 'Erase' ? select('eraser', 'Remove', e.eraser, ['Plants', 'Flowers', 'Grass', 'Paths', 'Boundaries']) : ['Raise', 'Lower', 'Restore', 'Smooth', 'Level'].includes(k) ? range('gain', 'Strength', e.gain, 0.05, 1, 0.05) + range('falloff', 'Falloff', e.falloff, 0.2, 1, 0.05) : ''}${!['Raise', 'Smooth', 'Restore', 'Lower', 'Level', 'Erase', 'Pond', 'Flowers'].includes(k) ? btn('repeat', 'Repeat', 'repeat', `aria-pressed="${e.repeat}"`) : ''}${btn('close', 'Cancel', 'close')}</div>`
+  return `<div class="palette surface">${k === 'Tower' ? select('towerStyle', 'Tower style', e.tower, [...towers]) : k === 'Cottage' && !e.host ? cottagePalette(e) : options.map((v) => btn('tool' + v, v, undefined, `aria-pressed="${k === v}"`)).join('')}${brush(a) && !boundary(a) ? range('brush', path(a) ? 'Width' : 'Radius', a.w, 0.65, 6) : ''}${path(a) ? select('connect', 'Crossing', e.connection ?? 'Auto', ['Auto', 'Ground', 'Stairs', 'Bridge']) : k === 'Erase' ? select('eraser', 'Remove', e.eraser, ['Plants', 'Flowers', 'Grass', 'Paths', 'Boundaries']) : ['Raise', 'Lower', 'Restore', 'Smooth', 'Level'].includes(k) ? range('gain', 'Strength', e.gain, 0.05, 1, 0.05) + range('falloff', 'Falloff', e.falloff, 0.2, 1, 0.05) : ''}${!['Raise', 'Smooth', 'Restore', 'Lower', 'Level', 'Erase', 'Pond', 'Flowers'].includes(k) ? btn('repeat', 'Repeat', 'repeat', `aria-pressed="${e.repeat}"`) : ''}${btn('close', 'Cancel', 'close')}</div>`
 }
 function panel(e: Editor) {
   const o = e.options,
@@ -268,7 +287,7 @@ function panel(e: Editor) {
       range('build', 'Construction', o.build) +
       range('timer', 'Timer', o.timer)
   if (p === 'Controls')
-    html = `<dl><dt>Orbit</dt><dd>Drag open land or right drag</dd><dt>Pan</dt><dd>Shift + drag, middle drag or two fingers</dd><dt>Zoom</dt><dd>Scroll or pinch</dd><dt>Move</dt><dd>Drag an object or path point</dd><dt>Build</dt><dd>Click to place or drag out a footprint. Use + Wing to extend a cottage.</dd><dt>Shape</dt><dd>Select a wall, roof or base. Drag handles or use arrow keys. Double-click a bay or roof for details.</dd><dt>Fittings</dt><dd>Alt-click a wall, then drag an opening. Hold Shift while dragging to align.</dd><dt>Group</dt><dd>⌘ / Ctrl-click to add or remove</dd><dt>Fine control</dt><dd>Alt-drag a handle</dd><dt>Cancel</dt><dd>Esc or right click</dd><dt>Rotate</dt><dd>R or select and slide</dd><dt>History</dt><dd>⌘ / Ctrl + Z, Shift to redo</dd></dl>
+    html = `<dl><dt>Orbit</dt><dd>Drag open land or right drag</dd><dt>Pan</dt><dd>Shift + drag, middle drag or two fingers</dd><dt>Zoom</dt><dd>Scroll or pinch</dd><dt>Move</dt><dd>Drag an object or path point</dd><dt>Build</dt><dd>Click to place or drag out a footprint. Move walls together to join roofs. Q turns a quarter. Hold Shift after starting a move to skip alignment. Use + Wing for a linked extension.</dd><dt>Shape</dt><dd>Select a wall, roof or base. Drag handles or use arrow keys. Double-click a bay or roof for details.</dd><dt>Fittings</dt><dd>Choose Windows to drag an opening or add one to a bare wall. Hold Shift while dragging to align.</dd><dt>Carve</dt><dd>Choose Carve and drag from the centre of the arch. Adjust or remove it in Details.</dd><dt>Paint</dt><dd>Select a building, choose Paint, then pick a finish and drag the wheel.</dd><dt>Group</dt><dd>⌘ / Ctrl-click to add or remove</dd><dt>Fine control</dt><dd>Alt-drag a handle</dd><dt>Cancel</dt><dd>Esc or right click</dd><dt>Rotate</dt><dd>R or select and slide</dd><dt>History</dt><dd>⌘ / Ctrl + Z, Shift to redo</dd></dl>
  <div class="row">${btn('out', 'Zoom out', 'minus')}${btn('home', 'Reset view')}${btn('in', 'Zoom in', 'plus')}</div>`
   if (p === 'Session')
     html =
@@ -296,7 +315,7 @@ function tools(e: Editor) {
  <div class="bottom left surface history">${btn('undo', 'Undo', 'undo', h.past.length ? '' : 'disabled')}${btn('redo', 'Redo', 'redo', h.future.length ? '' : 'disabled')}</div>
  <div class="bottom right surface">${btn('Controls', 'Controls', 'help')}</div>
  <div class="dock surface">${btn('close', 'Select', 'pointer', `aria-pressed="${!a}"`)}<i></i>${groups.map((ks, i) => btn('tool' + ks[0], ks[0], undefined, `aria-pressed="${!!a && ks.includes(a)}"`, `<span class="art" style="background-position:${((i % 4) * 100) / 3}% ${i < 4 ? 0 : 100}%"></span>`)).join('')}</div>
- ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${e.detail || e.windowTool ? '' : e.opening === undefined ? gripHTML(e.item, e.region) : e.item.kind === 'Cottage' ? fittingHTML() : ''}<aside class="surface inspect ${!e.detail && e.opening === undefined && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail, e)}</aside>` : ''}`
+ ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${e.detail || e.facadeTool ? '' : e.opening === undefined ? gripHTML(e.item, e.region) : e.item.kind === 'Cottage' ? fittingHTML() : ''}<aside class="surface inspect ${!e.detail && e.opening === undefined && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail, e)}</aside>` : ''}`
 }
 function focus(e: Editor) {
   const c = e.options.clock
@@ -360,23 +379,26 @@ export function ui(e: Editor) {
   }
   const actions: Record<string, () => void> = {
     paint: () => {
-      e.windowTool = false
+      e.facadeTool = undefined
       e.paintKey = e.region === 'Roof' ? 'roof' : 'wall'
       e.panel = 'Paint'
     },
     windows: () => {
-      e.windowTool = !e.windowTool
+      e.facadeTool = e.facadeTool === 'Windows' ? undefined : 'Windows'
+    },
+    carveTool: () => {
+      e.facadeTool = e.facadeTool === 'Carve' ? undefined : 'Carve'
     },
     Shape: () => {
-      e.windowTool = false
+      e.facadeTool = undefined
       e.region = 'Shape'
     },
     Roof: () => {
-      e.windowTool = false
+      e.facadeTool = undefined
       e.region = 'Roof'
     },
     Base: () => {
-      e.windowTool = false
+      e.facadeTool = undefined
       e.region = 'Base'
     },
     detach: () => e.edit({ support: undefined }),
@@ -386,6 +408,7 @@ export function ui(e: Editor) {
       e.repeat = !e.repeat
     },
     details: () => {
+      e.facadeTool = undefined
       e.detail = !e.detail
     },
     hide: () => {
@@ -525,6 +548,7 @@ export function ui(e: Editor) {
         'thickness',
         'cutOffset',
         'cutWidth',
+        'wear',
         'cutHeight',
       ].includes(k)
     ) {
@@ -543,7 +567,10 @@ export function ui(e: Editor) {
       c = input.checked
     e.clear(e.preview)
     if (k === 'brush' && e.active) e.widths[e.active] = n
-    else if (k === 'environment') e.landscape = v as Landscape
+    else if (k === 'towerStyle') {
+      e.tower = v as TowerStyle
+      e.cancel()
+    } else if (k === 'environment') e.landscape = v as Landscape
     else if (k === 'node') {
       e.node = n - 1
       e.mark()
@@ -587,6 +614,13 @@ export function ui(e: Editor) {
           flat: v === 'Terrace' || v === 'Ruin',
           passage: false,
           h: v === 'Terrace' ? 0.8 : v === 'Ruin' ? 1.31 : Math.max(e.item.h, 2.3),
+        })
+      else if (k === 'profile' && e.item.kind === 'Tower')
+        e.edit({
+          flat: v === 'Parapet',
+          crown: v === 'Watchtower' || v === 'Belfry' ? v : undefined,
+          h: Math.max(1.9, e.item.h),
+          pitch: v === 'Watchtower' || v === 'Belfry' ? Math.max(2.75, e.item.pitch) : e.item.pitch,
         })
       else if (k === 'profile')
         e.edit({

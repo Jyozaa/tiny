@@ -179,7 +179,7 @@ export class Batch {
     this.index.push(start, start + 1, start + 2)
     if (d) this.index.push(start, start + 2, start + 3)
   }
-  mesh(material: T.Material, shadows = true) {
+  mesh(material: T.Material, shadows = true, building?: { h: number; wear?: number }) {
     const g = new T.BufferGeometry()
     for (const [name, v] of [
       ['position', this.xyz],
@@ -204,6 +204,14 @@ export class Batch {
         )
       // A cut can itself be clipped again. Resolve parent vertices in order.
       for (let i = 0; i < this.cuts.length; i += 4) finish[this.cuts[i]] = finish[this.cuts[i + 1]]
+      const shelter = new Uint8Array(finish.length * 2)
+      if (building) {
+        for (let i = 0; i < finish.length; i++) {
+          shelter[2 * i] = Math.round((building.wear ?? 0.52) * 255)
+          shelter[2 * i + 1] = Math.round(building.h * 20)
+        }
+      }
+      g.setAttribute('shelter', new T.BufferAttribute(shelter, 2))
       g.setAttribute('finish', new T.BufferAttribute(finish, 1))
     }
     const obj = new T.Mesh(g, material)

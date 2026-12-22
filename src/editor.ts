@@ -1,5 +1,6 @@
+import { towerStyle, type TowerStyle } from './tower'
 import type { PaintKey } from './paint'
-import { archCut, inMouth } from './carve'
+import { drawCut, canCarve, archCut, inMouth } from './carve'
 import { dock } from './docking'
 import { conflict } from './crossing'
 import { glass } from './light'
@@ -42,7 +43,7 @@ type Drag = {
   slot?: number
   projectFit?: (ray: T.Ray, snap: boolean) => Item | undefined
   snap?: boolean
-  mode: 'fit' | 'orbit' | 'pan' | 'move' | 'draw' | 'place'
+  mode: 'carve' | 'fit' | 'orbit' | 'pan' | 'move' | 'draw' | 'place'
   sx: number
   sy: number
   start: Point
@@ -70,7 +71,7 @@ export class Editor {
   group = new Set<string>()
   placing?: Item[]
   paintKey: PaintKey = 'wall'
-  windowTool = false
+  facadeTool?: 'Windows' | 'Carve'
   opening?: number
   node = 0
   eraser: Eraser = 'Plants'
@@ -178,6 +179,7 @@ export class Editor {
   landscape: Landscape = 'Open Meadow'
   panel = ''
   widths: Partial<Record<Kind, number>> = {}
+  tower: TowerStyle = 'Spire'
   cottageStyle?: number
   variant = 314159
   rotation = 0
@@ -252,6 +254,8 @@ export class Editor {
     document.querySelector<HTMLElement>('[data-grip="' + key + '"]')?.focus()
   }
   restore() {
+    const hint = document.querySelector<HTMLElement>('#crossing-hint')
+    if (hint) hint.hidden = true
     this.pending = undefined
     this.grip = undefined
     delete document.body.dataset.grabbing
@@ -302,6 +306,13 @@ export class Editor {
     this.draft = a
     const exists = this.world.items.some((v) => v.id === a.id)
     this.stage.sync(a.kind === 'Erase' ? erase(this.world.items, a, this.eraser) : this.changes(a), a)
+    if (a.kind === 'Cottage' && (this.drag?.mode === 'place' || this.drag?.mode === 'move' || this.grip)) {
+      const hint = document.querySelector<HTMLElement>('#crossing-hint')
+      if (hint) {
+        hint.textContent = this.stage.object(a)?.userData.join ?? ''
+        hint.hidden = !hint.textContent
+      }
+    }
     if (path(a) && (this.drag || this.grip)) {
       const hint = document.querySelector<HTMLElement>('#crossing-hint')
       if (hint) {
@@ -429,6 +440,7 @@ export class Editor {
   }
   focus() {
     this.cancel()
+    this.facadeTool = undefined
     this.group.clear()
     this.opening = undefined
     this.selected = this.active = undefined
@@ -482,7 +494,7 @@ export class Editor {
     this.midpoint = undefined
   }
   tool(k?: Kind) {
-    this.windowTool = false
+    this.facadeTool = undefined
     this.cancel()
     this.panel = ''
     this.detail = false
@@ -504,7 +516,7 @@ export class Editor {
     this.redraw()
   }
   select(a?: Item, region: Region = 'Shape') {
-    this.windowTool = false
+    this.facadeTool = undefined
     this.group.clear()
     this.opening = undefined
     this.node = 0
@@ -618,6 +630,7 @@ export class Editor {
   }
   undo(redo = false) {
     this.cancel()
+    this.facadeTool = undefined
     this.group.clear()
     this.opening = undefined
     this.selected = undefined
@@ -768,6 +781,7 @@ export class Editor {
     }
     if (!building(a)) return a
     if (this.host) return wing(this.host, a, p)
+    if (k === 'Tower') return towerStyle(style(a), this.tower)
     return dock(style(a, this.cottageStyle), this.world.items)
   }
   private regionAt(a?: Item): Region {
@@ -840,12 +854,14 @@ export class Editor {
           (e.altKey ||
             (this.item === item &&
               (this.opening !== undefined ||
-                this.windowTool ||
+                this.facadeTool ||
                 (item.kind === 'Cottage' && (this.hit.object as T.Mesh).material === glass))))
         )
           mode = 'fit'
       }
     }
+    if (mode === 'fit' && this.facadeTool === 'Carve' && item === this.item && item && canCarve(item))
+      mode = 'carve'
     const region = mode === 'move' ? this.regionAt(item) : 'Shape'
     const plane = mode === 'move' && item && building(item) ? this.hit?.point.y : undefined
     if (plane !== undefined && this.hit) {
@@ -865,10 +881,28 @@ export class Editor {
       node,
       field: this.stage.field,
     }
+    if (mode === 'carve' && item && this.hit) {
+      const p = this.hit.point
+      const height = p.y - this.stage.field.base(item).y
+      if (height > item.h || height < 0) {
+        this.drag = undefined
+        return
+      }
+      const slot = facadeSlot(item, p.x, height, p.z)
+      const t = angle(item) + (slot.side * Math.PI) / 2
+      const plane = new T.Plane().setFromNormalAndCoplanarPoint(new V(Math.sin(t), 0, Math.cos(t)), p)
+      const axis = new V(Math.cos(t), 0, -Math.sin(t))
+      const x = slot.along * (slot.side % 2 ? item.d : item.w)
+      this.drag.projectFit = (ray) => {
+        const delta = ray.intersectPlane(plane, new V())?.sub(p) ?? new V()
+        return drawCut(item, slot.side, x, delta.dot(axis), delta.y)
+      }
+      this.show(drawCut(item, slot.side, x, 0, 0))
+    }
     if (mode === 'fit' && item && this.hit) {
       const p = this.hit.point
       const slot = facadeSlot(item, p.x, p.y - this.stage.field.base(item).y, p.z)
-      if (this.windowTool && item === this.item && item.kind === 'Cottage') {
+      if (this.facadeTool && item === this.item && item.kind === 'Cottage') {
         const y = p.y - this.stage.field.base(item).y
         if (y < 0 || y > item.h) {
           this.drag = undefined
@@ -893,7 +927,7 @@ export class Editor {
           this.drag = undefined
           if (key === undefined) return
           this.opening = key
-          this.windowTool = false
+          this.facadeTool = undefined
           const floor = item.h / floors(item)
           const next = this.fitted(
             { ...item, bays: { ...item.bays, [key]: 'Window' } },
@@ -947,6 +981,7 @@ export class Editor {
   }
   movedItem(d: Drag, p: Point): Item {
     const a = d.item!
+    if (d.mode === 'carve') return d.projectFit!(this.ray.ray, false) ?? a
     if (d.mode === 'fit' && d.slot !== undefined) {
       const obj = this.stage.object(a)
       const hit = obj && this.ray.intersectObject(obj, true)[0]
@@ -1112,6 +1147,11 @@ export class Editor {
       return
     }
     if (d.mode === 'pan') return
+    if (d.mode === 'carve') {
+      this.facadeTool = undefined
+      this.replace(this.movedItem(d, p))
+      return
+    }
     if (d.mode === 'fit') {
       const next = this.movedItem(d, p),
         slot = this.opening
@@ -1217,7 +1257,10 @@ export class Editor {
     if (!e.metaKey && !e.ctrlKey && ['r', 'q'].includes(e.key.toLowerCase())) {
       const step = e.key.toLowerCase() === 'q' ? 90 : 15
       if (this.item && building(this.item)) this.edit({ angle: (this.item.angle + step) % 360 })
-      else this.rotation = (this.rotation + step) % 360
+      else {
+        this.rotation = (this.rotation + step) % 360
+        if (this.active && this.placement && building(this.placement)) this.show(this.fresh(this.placement))
+      }
     }
     if (e.key === '+' || e.key === '=') this.zoom(-0.15)
     if (e.key === '-') this.zoom(0.15)

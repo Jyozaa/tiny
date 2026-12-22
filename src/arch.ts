@@ -1,5 +1,8 @@
 import { Batch, V, tone, type Tint } from './mesh'
 
+// Keep two free bits for the jambs in the clipping mask.
+export const arcSegments = (r: number) => Math.min(29, Math.max(13, Math.ceil(r * 10) * 2 + 1))
+
 // Local X spans the opening. Each strip has two spandrels, a soffit and
 // a pair of radial voussoirs. Nothing spans the clear part of the bore.
 export function vault(
@@ -13,7 +16,7 @@ export function vault(
   id: string,
   spandrel = true,
 ) {
-  const n = Math.max(13, Math.ceil(r * 10) * 2 + 1)
+  const n = arcSegments(r)
   const arc = (i: number, side: number, outer = 0, front = 0) => {
     const t = (Math.PI * i) / n
     return new V(

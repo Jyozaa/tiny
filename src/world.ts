@@ -10,6 +10,7 @@ export const landscapes = [
   'Village Outskirts',
   'Lakeside',
   'Autumn Grove',
+  'Sand Hills',
 ] as const
 export type Landscape = (typeof landscapes)[number]
 export const kinds = [
@@ -71,6 +72,8 @@ const item = point.extend({
   finish: z.enum(['Timber', 'Lime', 'Masonry']),
   profile: z.enum(['Gable', 'Hip', 'Offset', 'Lean-to']).optional(),
   support: z.string().min(1).max(80).optional(),
+  wear: z.number().min(0).max(1).optional(),
+  crown: z.enum(['Watchtower', 'Belfry']).optional(),
   carve: z.enum(['Front', 'Side']).optional(),
   cutOffset: z.number().min(-1).max(1).optional(),
   cutWidth: z.number().min(0.75).max(6).optional(),

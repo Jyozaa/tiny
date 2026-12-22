@@ -44,12 +44,20 @@ const surfaceColor: Record<string, string> = {
  float timber=step(.5,vFinish)*(1.-step(1.5,vFinish));
  float lime=step(2.5,vFinish);
  float tile=step(1.5,vFinish)-lime;
+ float age=vWeather.x;
  float grit=mottling(vSurface*14.);
  float patina=mottling(vSurface*3.6);
  float fibre=mottling(vSurface*vec3(32.,3.5,32.)+patina*1.4);
  diffuseColor.rgb*=mix(.871+.186*patina+.071*grit,.96+.08*patina,lime);
  diffuseColor.rgb*=mix(vec3(1.),vec3(.99,1.,1.04)*(.84+.31*fibre),timber);
  diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.89,.89,.95),vec3(1.09,1.08,1.02),patina),tile);
+ // Break up the broad paint on sheltered slopes. Let water streaks run
+ // vertically and collect below the roof plate, retaining the local seed.
+ float runoff=mottling(vSurface*vec3(5.7,.68,5.7)+.17*patina);
+ float chips=smoothstep(.566,.62,patina*.54+grit*.22+runoff*.24);
+ float splash=1.-smoothstep(.12,1.19,vSurface.y+.71*(runoff-.5));
+ diffuseColor.rgb*=1.-age*vec3(.19,.25,.31)*chips*(.61+splash);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.205,.218,.103),age*tile*.64*smoothstep(.61,.81,runoff*.43+patina*.4+grit*.17));
  float wash=mottling(vSurface*1.42+patina*.26);
  diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.79,.69,.55),vec3(1.114,1.116,1.094),wash)
    *(.71+.29*smoothstep(.28,1.13,vSurface.y+wash*.33)),lime);
@@ -57,7 +65,7 @@ const surfaceColor: Record<string, string> = {
  // margins follow the same wall-space patches through a rotation.
  float plaster=wash*.69+patina*.24+grit*.07;
  float flakes=smoothstep(.39,.414,plaster)-smoothstep(.418,.44,plaster);
- diffuseColor.rgb*=mix(vec3(1.),vec3(1.-.046*flakes)
+ diffuseColor.rgb*=mix(vec3(1.),vec3(1.-(.046+.145*age)*flakes)
    *mix(vec3(.92,.91,.89),vec3(1.),smoothstep(.415,.436,plaster)),lime);
  `,
   canopy: `
@@ -69,6 +77,10 @@ const surfaceColor: Record<string, string> = {
  diffuseColor.rgb*=.803+.193*leaf+.146*fleck;
  `,
   ground: `
+ if(season < -1.5){
+   float ripple=sin(vPlace.x*9.-vPlace.z*12.+4.*noise(vPlace.xz*1.1));
+   diffuseColor.rgb*=1.+.072*ripple*smoothstep(.2,.71,noise(vPlace.xz*.51));
+ }
  float meadow=noise(p*1.7);
  diffuseColor.rgb*=.82+.28*meadow+.075*noise(p*18.);
  `,
@@ -110,10 +122,17 @@ const response: Record<string, string> = {
  outgoingLight=mix(outgoingLight,mix(vec3(.043,.045,.059),vec3(2.06,1.28,.45),warmth),pow(dark,2.2));
  `,
   solid: `
- outgoingLight+=diffuseColor.rgb*skyTint*vec3(.309,.284,.277)*(.43+.57*(1.-sunlight))*(1.-.72*dark);
+ outgoingLight+=diffuseColor.rgb*skyTint*vec3(.274,.291,.343)*(.43+.57*(1.-sunlight))*(1.-.72*dark);
  // Diffuse ground return, strongest on vertical faces near the meadow.
  outgoingLight+=diffuseColor.rgb*vec3(.27,.25,.151)*skyTint*(1.-dark)
-   *(1.-abs(worldN.y))*exp(-max(0.,vPlace.y)*.6);
+   *(1.-abs(worldN.y))*exp(-max(0.,vSurface.y)*.6);
+ // Soft occlusion beneath the eaves and warm bounce from the ground.
+ float plate=vWeather.y-vSurface.y;
+ float overhang=step(.01,vWeather.y)*smoothstep(-.06,.06,plate)*(1.-smoothstep(.04,.72,plate));
+ float contact=step(.01,vWeather.y)*(1.-smoothstep(-.17,.53,vSurface.y));
+ outgoingLight*=1.-(overhang*.24+contact*.25)*(1.-.76*sunlight);
+ outgoingLight+=diffuseColor.rgb*skyTint*vec3(.139,.082,.042)*(1.-dark)*(1.-abs(worldN.y))*(1.-sunlight);
+
  `,
   canopy: `
  float rim=pow(1.-abs(dot(ray,worldN)),2.);
@@ -172,13 +191,15 @@ function surface(kind = 'solid') {
       common +
       'uniform float distanceToTarget,clock;' +
       (kind === 'wind' ? 'attribute float flex;' : '') +
-      (kind === 'solid' ? 'attribute float finish; varying float vFinish;' : '') +
+      (kind === 'solid'
+        ? 'attribute float finish; attribute vec2 shelter; varying vec2 vWeather; varying float vFinish;'
+        : '') +
       '\n' +
       s.vertexShader.replace(
         '#include <begin_vertex>',
         `
  #include <begin_vertex>
- ${kind === 'solid' ? 'vFinish=mod(finish,4.);vSheltered=step(4.,finish);' : ''}
+ ${kind === 'solid' ? 'vWeather=shelter/vec2(255.,20.);vFinish=mod(finish,4.);vSheltered=step(4.,finish);' : ''}
  treeVisibility=smoothstep(.645,.755,length((modelViewMatrix*vec4(0.,0.,0.,1.)).xyz)/distanceToTarget);
  vSurface=position;
  ${kind === 'solid' ? '' : 'vSheltered=0.;'}
@@ -223,7 +244,7 @@ function surface(kind = 'solid') {
       (kind === 'water'
         ? 'uniform sampler2D pool;uniform mat4 poolProjection;uniform float poolLevel;uniform sampler2D pool2;uniform mat4 poolProjection2;uniform float poolLevel2;'
         : kind === 'solid'
-          ? 'varying float vFinish;'
+          ? 'varying vec2 vWeather; varying float vFinish;'
           : '') +
       '\n' +
       s.fragmentShader
@@ -253,7 +274,7 @@ function surface(kind = 'solid') {
   float upward=inverseTransformDirection(normalize(vNormal),viewMatrix).y;
   float cover=${kind === 'wind' ? '0.78' : kind === 'canopy' ? 'smoothstep(-.12,.47,upward+.29*(noise(p*3.)-.5))' : 'smoothstep(.26,.69,upward+.34*(patina-.5))'};
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.895,.94),cover*(1.-vSheltered)*(.69+.3*noise(p*2.6)));
- }else if(season<-.5){
+ }else if(season<-.5 && season> -1.5){
   float value=dot(diffuseColor.rgb,vec3(.24,.67,.09));
   ${kind === 'canopy' ? 'diffuseColor.rgb=value*mix(vec3(1.43,.28,.09),vec3(2.36,1.23,.21),smoothstep(.29,.79,.54*noise(p*.103)+.46*noise(p*.32)+.067*leaf));' : kind === 'wind' ? 'diffuseColor.rgb=mix(diffuseColor.rgb,value*vec3(1.43,.89,.29),.57);' : ''}
  }`
@@ -274,7 +295,7 @@ function surface(kind = 'solid') {
  ${vegetation ? 'normal*=faceDirection;' : ''}
  ${
    kind === 'solid'
-     ? `float relief=(.00064*grit+.00196*patina)*(1.-.86*lime)+.00092*timber*fibre+.0043*lime*wash+.0013*lime*flakes;
+     ? `float relief=(.00064*grit+.00196*patina)*(1.-.86*lime)+.00092*timber*fibre+.0043*lime*wash+.0013*lime*flakes + age*(.0047*chips+.0028*grit+.0022*lime*flakes);
  vec3 dx=dFdx(vViewPosition),dy=dFdy(vViewPosition);
  vec3 tilt=dx*(dFdx(relief)/max(dot(dx,dx),.00001))+dy*(dFdy(relief)/max(dot(dy,dy),.00001));
  normal=normalize(normal+tilt);`
@@ -299,7 +320,7 @@ function surface(kind = 'solid') {
  }
  // Slow moving sun breaks in the same world space as the wind.
  float cloud=noise(vPlace.xz*.056-clock*vec2(.014,.008));
- outgoingLight*=1.-.126*(1.-dark)*sunlight*smoothstep(.48,.84,cloud);
+ outgoingLight*=1.-.196*(1.-dark)*sunlight*smoothstep(.41,.85,cloud);
  ${perspective}
  #include <opaque_fragment>`,
         )

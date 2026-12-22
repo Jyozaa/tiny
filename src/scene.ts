@@ -134,7 +134,8 @@ export class Stage {
         if (!this.reduced && !tile && same) {
           // Position the active shell, glazed panes and cuts together.
           // Interpolating unequal course topologies tears the wall on a drag.
-          if (live && building(live) && id === live.id) this.assembly.tracks.delete(old.obj)
+          if (live && building(live) && (id === live.id || old.obj.userData.join || obj.userData.join))
+            this.assembly.tracks.delete(old.obj)
           else this.assembly.bind(obj, old.obj)
           const a = previous?.get(id),
             b = this.committed?.get(id)
@@ -205,6 +206,7 @@ export class Stage {
                         a.angle,
                         a.lift,
                         a.passage,
+                        a.wear,
                         a.carve,
                         a.cutOffset,
                         a.cutWidth,

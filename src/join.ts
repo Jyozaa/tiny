@@ -26,7 +26,7 @@ export function hull(a: Item, y: number, other: Item, base: number, canopy = fal
   // Keep adjoining walls intact beneath an elevated arcade.
   if (!tower && other.lift >= 1.8) planes.push([0, -1, 0, base - y - 0.05])
   if (canopy) planes.push([0, -1, 0, base + other.h - y - 0.045])
-  if (tower && canopy && !other.flat) {
+  if (tower && canopy && !other.flat && !other.crown) {
     // Conservative taper inside the tiled cone.
     const p = other.pitch
     for (let j = 0; j < 12; j++) {
