@@ -117,6 +117,11 @@ export function revise(items: Item[], edit: Item) {
       const side = Math.abs(Math.cos((rotation * Math.PI) / 180)) > 0.5
       if (side) p.x += (Math.sign(p.x) * (next.w - prior.w)) / 2
       else p.z += (Math.sign(p.z) * (next.d - prior.d)) / 2
+      // Keep the seat within the new facade after shortening the host.
+      const along = side ? 'z' : 'x',
+        span = side ? next.d : next.w
+      const limit = Math.max(0, (span - child.d) * 0.5)
+      if (span < (side ? prior.d : prior.w)) p[along] = clamp(p[along], -limit, limit)
       changes.set(child.id, {
         ...child,
         lift: clamp(child.lift + next.lift - prior.lift, 0, 5),

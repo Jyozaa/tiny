@@ -92,7 +92,7 @@ export class Lighting {
     if (this.target.hour !== hour % 24) this.target = sampleLight(hour)
     const s = mixLight(this.state, this.state, this.target, 1 - Math.exp(-dt * 4.5))
     night.value = s.lamps
-    for (const lamp of this.lamps) lamp.intensity = s.lamps * 1.48
+    for (const lamp of this.lamps) lamp.intensity = s.lamps * 1.77
     this.sky.color.copy(s.sky)
     this.sky.groundColor.copy(s.earth)
     this.sky.intensity = s.fill
@@ -100,7 +100,8 @@ export class Lighting {
     air.radiance.value.copy(s.beam).multiplyScalar(s.energy)
     air.horizonTint.value.copy(s.horizon)
     air.skyTint.value.copy(s.sky).multiplyScalar(0.92 - 0.55 * s.lamps)
-    air.haze.value = s.mist * 0.88
+    air.haze.value =
+      s.mist * (this.environment === 'Woodland' ? 1.07 : this.environment === 'Lakeside' ? 0.99 : 0.9)
     const span = clamp(Math.ceil(range.value * 0.6), 11, 32)
     const l = this.sun,
       cam = l.shadow.camera
@@ -130,6 +131,6 @@ export class Lighting {
       air.haze.value *= 1.24
     } else if (autumn) l.color.lerp(new T.Color('#ffc07d'), 0.15 * (1 - s.lamps))
     l.intensity = s.energy * (winter ? 0.79 : 1)
-    l.shadow.radius = 3.1 + 2.45 * (1 - dir.y)
+    l.shadow.radius = 3.48 + 2.68 * (1 - dir.y)
   }
 }

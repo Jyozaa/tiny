@@ -10,7 +10,19 @@ export class Wildlife {
   refresh(f: Field, perches: Vec[]) {
     const fresh = !this.field
     this.field = f
-    this.posts = perches.filter((q) => q.y > skyline(f, q, true) + 0.255)
+    this.posts = perches.filter(
+      (q) =>
+        q.y > skyline(f, q, true) + 0.252 &&
+        !f
+          .near(q.x, q.z, 0.46)
+          .some(
+            (a) =>
+              (a.kind === 'Wall' || a.kind === 'Fence') &&
+              a.points.some(
+                (p) => Math.hypot(p.x - q.x, p.z - q.z) < 0.38 && f.height(p) + a.h > q.y + 0.07,
+              ),
+          ),
+    )
     if (fresh) this.birds.forEach((b) => b.reset(f, this.posts))
   }
   step(f: Field, dt: number, t: number, dark: number, perches: () => Vec[]) {

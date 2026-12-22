@@ -1,6 +1,8 @@
+import { entrance } from './context'
+import { adjacent } from './join'
 import { crossing } from './crossing'
 import { Lens } from './lens'
-import { Reflection } from './reflection'
+import { Reflection, second } from './reflection'
 import { Assembly } from './assembly'
 import { Life } from './life'
 import { Director, safe } from './director'
@@ -52,6 +54,8 @@ export class Stage {
   camera = new T.PerspectiveCamera(29, 1, 0.08, 170)
   lens = new Lens()
   reflection = new Reflection()
+  secondary = new Reflection(second)
+  private pondLevels: number[] = []
   light: Lighting
   render: T.WebGLRenderer
   objects = new Map<string, Entry>()
@@ -154,19 +158,23 @@ export class Stage {
     }
     // Compute entrances first so boundaries, plants share their clearance.
     for (const a of f.items.filter(building)) {
+      const door = entrance(a, f)
       const key =
         f.keys.get(a) +
+        ':' +
+        door +
+        ':' +
         f
           .near(a.x, a.z, radius(a) + 4.5)
           .filter((v) =>
             building(v)
-              ? Math.hypot(v.x - a.x, v.z - a.z) < radius(a) + radius(v)
+              ? v === a || adjacent(a, v, 0.18) || (a.lift > 0 && adjacent(a, v, a.lift + 1))
               : (brush(v) || ['Tree', 'Blossom', 'Rose', 'Rock'].includes(v.kind)) &&
                 f.overlaps(v, a.x, a.z, radius(a) + 4),
           )
           .map((v) => f.keys.get(v))
           .join()
-      put(a.id, key, () => architecture(a, f))
+      put(a.id, key, () => architecture(a, f, door))
       f.reserve(this.object(a)!.userData.treads)
     }
     if (!live || brush(live))
@@ -192,6 +200,7 @@ export class Stage {
                         a.lift,
                         a.passage,
                         a.form,
+                        JSON.stringify(a.fittings),
                         JSON.stringify(a.bays),
                       ].join(':'),
                 )
@@ -208,7 +217,7 @@ export class Stage {
         ';' +
         (line(a)
           ? [...new Set(a.points.flatMap((p) => f.near(p.x, p.z, 2)))]
-              .filter((v) => brush(v) || building(v))
+              .filter((v) => brush(v) || (building(v) && f.overlaps(a, v.x, v.z, radius(v) + v.lift + 1)))
               .map((v) => f.keys.get(v))
               .join()
           : f.height(a))
@@ -229,6 +238,11 @@ export class Stage {
         }
         this.objects.delete(id)
       }
+    // Stable elevation slots prevent a visible switch during an orbit.
+    this.pondLevels = [...new Set(items.filter((a) => a.kind === 'Pond').map((a) => a.level - 0.2))].slice(
+      0,
+      2,
+    )
     if (this.reduced && this.life) this.life.step(0)
     performance.measure('regenerate', { start: begin })
     if (performance.getEntriesByName('regenerate').length > 600) performance.clearMeasures('regenerate')
@@ -280,18 +294,12 @@ export class Stage {
     this.light.environment = this.world.environment
     this.light.update(this.world.hour, dt, this.aim)
     this.render.toneMappingExposure = this.light.state.exposure
-    let level = -100,
-      best = Infinity
-    for (const item of this.field.items)
-      if (item.kind === 'Pond') {
-        const cost = (item.x - c.x) ** 2 + (item.z - c.z) ** 2
-        if (cost < best) {
-          best = cost
-          level = item.level - 0.2
-        }
-      }
-    if (this.light.sun.shadow.map)
-      this.reflection.update(this.render, this.scene, this.camera, level, this.quality < 1)
+    if (this.light.sun.shadow.map) {
+      const [one = -100, two = -100] = this.pondLevels
+      this.reflection.update(this.render, this.scene, this.camera, one, this.quality < 1)
+      if (two === -100 || this.reflection.last < now)
+        this.secondary.update(this.render, this.scene, this.camera, two, this.quality < 1)
+    }
     this.lens.draw(this.render, this.scene, this.camera, this.quality < 1, this.director.active, dt)
     this.after?.()
   }

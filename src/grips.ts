@@ -1,3 +1,4 @@
+import { layout } from './context'
 import { bays, floors, address } from './design'
 import { anchor, constrain } from './spatial'
 export type Region = 'Shape' | 'Roof' | 'Base'
@@ -139,11 +140,21 @@ export function facadeSlot(a: Item, x: number, y: number, z: number) {
     levels = floors(a)
   const level = clamp(Math.floor((y / a.h) * levels), 0, levels - 1),
     bay = clamp(Math.floor((offset / width + 0.5) * count), 0, count - 1)
+  const owner =
+    a.kind !== 'Tower' && a.fittings
+      ? layout(a, side, level, -1).find(
+          (o) =>
+            o.kind !== 'Blank' &&
+            a.fittings?.[o.id]?.along !== undefined &&
+            Math.abs(offset - o.x) < o.half + 0.08,
+        )
+      : undefined
   return {
     side,
+    along: clamp(offset / width, -0.5, 0.5),
     bay,
     offset: offset - ((bay + 0.5 - count / 2) * width) / count,
-    id: address(a, side, bay, level),
+    id: owner ? owner.id : address(a, side, bay, level),
     level,
     door: !side && !level && bay === Math.floor(count / 2),
   }

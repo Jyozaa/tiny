@@ -10,7 +10,7 @@ type Track = {
   parts: Part[]
   age: number
 }
-const duration = { lime: 0.24, stone: 0.225, timber: 0.32, tile: 0.26, leaf: 0.56, glass: 0.27 }
+const duration = { lime: 0.208, stone: 0.183, timber: 0.245, tile: 0.208, leaf: 0.56, glass: 0.27 }
 function meshes(o: Object3D) {
   const result: Mesh[] = []
   o.traverse((m) => {
@@ -191,7 +191,7 @@ export class Assembly {
       for (const { family, delay, start, end } of parts) {
         const t =
           delay < 0
-            ? clamp(age / (family === 'tile' ? 0.082 : family === 'glass' ? 0.096 : 0.071))
+            ? clamp(age / (family === 'tile' ? 0.055 : family === 'glass' ? 0.068 : 0.048))
             : clamp((age - delay) / duration[family])
         if (t < 1) finished = false
         let f = (1 - t) ** 3

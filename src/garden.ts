@@ -57,10 +57,10 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
       { y, road, stone, shade } = h
     const dx = (grid[i + 1][j].y - grid[i - 1][j].y) / (2 * step)
     const dz = (grid[i][j + 1].y - grid[i][j - 1].y) / (2 * step)
-    const c = color('#9eb468')
+    const c = color('#98ac69')
       .clone()
       .lerp(
-        color('#799d5e'),
+        color('#749461'),
         clamp(
           0.46 +
             0.25 * Math.sin(x * 1.61 + z) +
@@ -75,6 +75,7 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
       color(stone ? '#b5aa94' : '#d6bc90'),
       road,
     )
+    if (h.water > y - 0.35) c.lerp(color('#8b896d'), 0.43)
     if (h.water > y - 0.12) c.lerp(color('#c4b688'), 0.75)
     if (f.environment === 'Snowy Forest') c.lerp(color('#ebf1ee'), (1 - road * 0.94) * (0.83 + 0.16 * bank))
     if (f.environment === 'Autumn Grove') c.lerp(color('#b08c4a'), (1 - road) * (0.27 + 0.51 * bank))
@@ -128,9 +129,9 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
           new V(x, t, z - step),
         )
         for (const [j, q] of [u - 1, u, k, k - 1].entries()) {
-          const shade = color('#477b79')
+          const shade = color('#386d6d')
             .clone()
-            .lerp(color('#92af85'), clamp(1 - (t - values[q].y) * 2.1))
+            .lerp(color('#99b288'), clamp(1 - (t - values[q].y) * 2.1))
           shade.toArray(lake.rgb, lake.rgb.length - 12 + 3 * j)
         }
       }
@@ -146,7 +147,7 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
   if (!far) {
     for (
       let i = 0;
-      i < size * size * (live ? 8 : Math.hypot(X + size / 2, Z + size / 2) < 21 ? 29 : 11);
+      i < size * size * (live ? 5 : Math.hypot(X + size / 2, Z + size / 2) < 21 ? 29 : 11);
       i++
     ) {
       const x = X + r() * size,
@@ -172,7 +173,7 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
           flex.push(Math.max(0, flora.xyz[flex.length * 3 + 1] - y))
         continue
       }
-      if (road > 0.2) {
+      if (road > 0.34 || (road > 0.06 && pick < road * 2.8)) {
         if ((stonePath && pick < 0.58) || pick < 0.037) {
           const m = stonePath ? 0.13 + p * 0.085 : 0.025 + 0.04 * p
           rocks.blob(x, y, z, m, m * 0.26, m * 0.8, tone(stone[i % 4], 1.44), true)
@@ -183,8 +184,9 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
       const tuft = patch(x, z)
       const bloom = patch(x * 0.69 + 4, z * 0.73 - 1)
       if (
+        (!live || flowers) &&
         (flowers || f.environment !== 'Snowy Forest') &&
-        pick < (flowers ? 0.52 : 0.58 * smooth((bloom - 0.704) * 5)) * (1 - wear * 0.64)
+        pick < (flowers ? 0.52 : 0.64 * smooth((bloom - 0.73) * 5.7)) * (1 - wear * 0.64)
       ) {
         const h = (0.135 + p * 0.215) * (0.78 + tuft * 0.58),
           u = x + Math.cos(t) * h * 0.24,
@@ -211,7 +213,7 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
           )
           for (let j = 1; j < 4; j++) blossom(flora, u, y + h + j * 0.043, v, 0.051 - j * 0.008, c)
         }
-      } else if (pick < 0.12 + tuft * 0.89 + 0.38 * fringe) {
+      } else if (pick < 0.046 + tuft * 1.06 + 0.38 * fringe) {
         const c = tone(greens[Math.floor(q * greens.length)], shade * (0.93 + tuft * 0.15))
         const h = (0.052 + p * 0.136) * (0.49 + tuft * 0.86 + fringe * 0.87) * (1 - 0.71 * wear)
         const n = 2 + Math.floor(2.4 * tuft + fringe * 2)
@@ -230,7 +232,7 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
             .lerp(tip, 0.57)
             .add(new V(-dx * rise * 0.123, rise * 0.118, -dz * rise * 0.13))
           const start = flora.xyz.length / 3
-          if (h > 0.144) {
+          if (!live && h > 0.144) {
             const mid = side.clone().multiplyScalar(0.63)
             flora.face(
               root.clone().sub(side),
@@ -247,7 +249,7 @@ export function terrain(f: Field, X: number, Z: number, size = 10, live = false)
             for (let l = 0; l < 3; l++) flora.rgb[k * 3 + l] *= lum
           }
         }
-      } else if (fringe > 0.18 && p < 0.19) {
+      } else if ((fringe > 0.18 && p < 0.19) || (f.environment === 'Autumn Grove' && p < 0.47)) {
         const v = new V(x, y + 0.012, z),
           d = new V(Math.cos(t) * 0.066, 0.006, Math.sin(t) * 0.066),
           edge = new V(-d.z * 0.4, 0.01, d.x * 0.4)
@@ -278,7 +280,7 @@ export function fence(a: Item, f: Field) {
   let prev: T.Vector3 | undefined
   // Detect the complete path crossing before laying the wall, including
   // its far abutment. A low wall keeps a simple open gap.
-  const roads = pts.map((p) => f.at(p.x, p.z).road > 0.42)
+  const roads = pts.map((p) => !a.closed && f.at(p.x, p.z).road > 0.42)
   const abutments = new Set<number>()
   if (wall && a.h >= 2.15)
     for (let i = 1; i < pts.length - 1; i++) {
@@ -349,7 +351,7 @@ export function fence(a: Item, f: Field) {
       }
     }
     const sample = f.at(p.x, p.z)
-    if (f.onSteps(p, 0.36) || roads[index] || sample.water > sample.y) {
+    if ((!a.closed && f.onSteps(p, 0.36)) || roads[index] || sample.water > sample.y) {
       prev = undefined
       continue
     }

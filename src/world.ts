@@ -79,6 +79,8 @@ const item = point.extend({
   trim: colour.optional(),
   frames: colour.optional(),
   door: colour.optional(),
+  closed: z.boolean().optional(),
+  arch: z.number().min(0).max(1.2).optional(),
   connection: z.enum(['Auto', 'Ground', 'Stairs', 'Bridge']).optional(),
   form: z.enum(['House', 'Porch', 'Terrace', 'Ruin']).optional(),
   gain: z.number().min(0.05).max(5).optional(),
@@ -87,6 +89,7 @@ const item = point.extend({
     .record(
       z.string().regex(/^[0-9]{1,3}$/),
       z.object({
+        along: z.number().min(-0.5).max(0.5).optional(),
         x: z.number().min(-0.6).max(0.6),
         y: z.number().min(-0.5).max(0.5),
         width: z.number().min(0.65).max(1.35),

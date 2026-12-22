@@ -1,5 +1,7 @@
+import { conflict } from './crossing'
+import { Field } from './field'
 import { family, duplicate, transform, alter, erase, type Eraser, type LineAction } from './actions'
-import { defaultFit, entrance, type Fitting } from './context'
+import { defaultFit, entrance, layout, type Fitting } from './context'
 import { footprint, wing, style, revise, without } from './design'
 import { spatialDrag, constrain } from './spatial'
 import type { Region } from './grips'
@@ -90,11 +92,13 @@ export class Editor {
         : v,
     )
   }
-  fit(change: Partial<Fitting>) {
+  fit(change: Partial<Fitting>, preview = false) {
     const a = this.item,
       id = this.opening
     if (!a || id === undefined) return
-    this.edit({ fittings: { ...a.fittings, [id]: { ...(a.fittings?.[id] ?? defaultFit), ...change } } })
+    const fittings = { ...a.fittings, [id]: { ...(a.fittings?.[id] ?? defaultFit), ...change } }
+    if (preview) this.show({ ...a, fittings })
+    else this.edit({ fittings })
   }
   lineAction(op: LineAction) {
     const a = this.item
@@ -229,6 +233,13 @@ export class Editor {
     this.draft = a
     const exists = this.world.items.some((v) => v.id === a.id)
     this.stage.sync(a.kind === 'Erase' ? erase(this.world.items, a, this.eraser) : this.changes(a), a)
+    if (path(a) && (this.drag || this.grip)) {
+      const hint = document.querySelector<HTMLElement>('#crossing-hint')
+      if (hint) {
+        hint.textContent = this.stage.object(a)?.userData.warning ?? ''
+        hint.hidden = !hint.textContent
+      }
+    }
     this.clear(this.marker)
     if (this.group.size || this.placing) {
       const ids = new Set((this.placing ?? this.selectedItems()).map((o) => o.id))
@@ -311,7 +322,7 @@ export class Editor {
     canvas.onwheel = (e) => {
       e.preventDefault()
       if (!options.focus && !this.drag && !this.grip)
-        this.zoom(clamp(e.deltaY, -140, 140) * 0.0018, this.point(e))
+        this.zoom(clamp(e.deltaY * (e.deltaMode === 1 ? 16 : 1), -140, 140) * 0.0018, this.point(e))
     }
     window.addEventListener('keydown', (e) => this.key(e))
     window.addEventListener('pagehide', () => this.save())
@@ -440,6 +451,24 @@ export class Editor {
     this.redraw()
   }
   commit(items: Item[], chosen?: Item, animate = false) {
+    let problem = ''
+    if (chosen && path(chosen) && (chosen.connection === 'Bridge' || chosen.connection === 'Stairs'))
+      problem = conflict(chosen, new Field(items, this.world.environment))
+    if (chosen?.kind === 'Cottage' && this.opening !== undefined && chosen.fittings?.[this.opening]) {
+      const row = layout(
+        chosen,
+        Math.floor(this.opening / 100),
+        this.opening % 10,
+        entrance(chosen, new Field(items, this.world.environment)),
+      )
+      if (row.some((o) => o.priority >= 3 && o.kind === 'Blank')) problem = 'Leave space between openings.'
+    }
+    if (problem) {
+      this.restore()
+      this.message = problem
+      this.redraw()
+      return
+    }
     if (!schema.safeParse({ ...this.world, items }).success) {
       this.restore()
       this.mark()
@@ -540,6 +569,16 @@ export class Editor {
     const field = this.drag?.field ?? this.stage.field
     const p = new V(),
       ray = this.ray.ray
+    // Project a bridge stroke onto its first bank. Following the bed
+    // instead folds an otherwise straight deck at the shoreline.
+    const drag = this.drag
+    if (
+      drag?.mode === 'draw' &&
+      drag.item?.connection === 'Bridge' &&
+      path(drag.item) &&
+      ray.intersectPlane(new T.Plane(new V(0, 1, 0), -field.height(drag.start)), p)
+    )
+      return { x: clamp(p.x, -24, 24), z: clamp(p.z, -24, 24) }
     let t = 0
     for (; t < 140; t += 0.32) {
       ray.at(t, p)
@@ -764,7 +803,8 @@ export class Editor {
         return a
       const fit = {
         ...(a.fittings?.[d.slot] ?? defaultFit),
-        x: clamp(slot.offset, -0.6, 0.6),
+        along: a.kind === 'Tower' ? undefined : slot.along,
+        x: 0,
         y: clamp(h - (slot.level * a.h) / Math.max(1, Math.floor(a.h / 1.8)) - 1.04, -0.5, 0.5),
       }
       this.opening = slot.id
@@ -845,8 +885,8 @@ export class Editor {
     const c = this.world.camera,
       i = d.initial
     if (d.mode === 'orbit') {
-      c.yaw = i.yaw - dx * 0.006
-      c.tilt = clamp(i.tilt + dy * 0.005, 0.17, 1.42)
+      c.yaw = i.yaw - dx * 0.0054
+      c.tilt = clamp(i.tilt + dy * 0.0044, 0.118, 1.42)
       this.later()
     } else if (d.mode === 'pan') {
       this.pan(i, dx, dy)

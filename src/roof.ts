@@ -36,12 +36,12 @@ export function pitched(a: Item, b: Batch) {
     length = a.d + 2 * a.eaves
   const peak = ridge(a)
   if (a.profile === 'Hip') return hipRoof(a, b)
-  const cols = Math.max(3, Math.round(length / 0.356)),
+  const cols = Math.max(3, Math.round(length / 0.317)),
     step = length / cols
   for (const sign of [-1, 1]) {
     const reach = run - sign * peak
     if (reach < 0.001) continue
-    const rows = Math.max(4, Math.round(Math.hypot(reach, a.pitch) / 0.288))
+    const rows = Math.max(4, Math.round(Math.hypot(reach, a.pitch) / 0.265))
     for (let i = 0; i < rows; i++) {
       const t = i / rows,
         u = (i + 1) / rows
@@ -64,8 +64,8 @@ export function pitched(a: Item, b: Batch) {
           (y0 + y1) * 0.5 + 0.04,
           edge * length * 0.5,
           len + 0.047,
-          0.151,
-          0.092,
+          0.173,
+          0.137,
           '#96765c',
           rot,
         )
@@ -81,15 +81,15 @@ export function pitched(a: Item, b: Batch) {
         const z0 = seam(k) + 0.004,
           z1 = seam(k + 1) - 0.004
         const mid = (z0 + z1) * 0.5,
-          v = 0.127 + r() * 0.021
-        const c = tone(tile, 0.854 + r() * 0.31),
+          v = 0.135 + r() * 0.028
+        const c = tone(tile, 0.765 + r() * 0.443),
           lip = tone(c, 0.53 + r() * 0.155)
         b.part('tile' + sign + ':' + i + ':' + k, 'tile', 0.11 + 0.14 * (1 - u) + k * 0.003)
         const A = point(t, z0, 0.088),
           B = point(t, z1, 0.088),
           C = point(u + ((r() - 0.5) * 0.063) / rows, z1, v),
           D = point(u, z0, v)
-        const E = point(u + (0.04 + 0.061 * r()) / rows, mid, v + 0.001)
+        const E = point(u + (0.071 + 0.085 * r()) / rows, mid, v + 0.001)
         const normal = new V(-Math.sin(rot), Math.cos(rot), 0)
         // Consistent winding on both slopes prevents inverted lighting on double-sided tiles.
         if (sign > 0) {
@@ -120,6 +120,11 @@ export function pitched(a: Item, b: Batch) {
   }
   for (let i = 0; i < cols; i++) {
     const z = i * step - length / 2
+    if (!i || i === cols - 1) {
+      const end = (i ? 1 : -1) * length * 0.5
+      b.box(peak, a.h + a.pitch + 0.14, end, 0.115, 0.53, 0.116, '#856544')
+      b.blob(peak, a.h + a.pitch + 0.418, end, 0.085, 0.11, 0.085, tone(tile, 1.29), true)
+    }
     b.part('cap' + i, 'tile', 0.28 + i * 0.006)
     b.beam(
       new V(peak, a.h + a.pitch + 0.092 - bow(a, z), z - 0.018),

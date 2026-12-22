@@ -9,6 +9,7 @@ import {
   path,
   radius,
   samples,
+  sculpt,
   type Item,
   type Landscape,
   type Point,
@@ -54,6 +55,7 @@ function distance(x: number, z: number, p: Point[]) {
 }
 export const cell = (x: number, z: number) => Math.floor(x / 4) * 1000 + Math.floor(z / 4)
 export class Field {
+  private modified = new Set<number>()
   private steps = new Map<number, Point[]>()
   reserve(centers: Point[]) {
     for (const p of centers) {
@@ -94,6 +96,7 @@ export class Field {
             let patch = patches.get(key)
             if (!patch) {
               patch = { a, p: [] }
+              if (sculpt(a)) this.modified.add(key)
               patches.set(key, patch)
               if (!this.bins.has(key)) this.bins.set(key, [])
               this.bins.get(key)!.push(patch)
@@ -138,13 +141,20 @@ export class Field {
       }
       const d = distance(x, z, p)
       if (path(a)) {
-        const f = smooth((a.w * 0.5 + 0.16 - d + 0.052 * Math.sin(6 * x + z) * Math.sin(9 * z)) / 0.28)
-        if (f > road) {
+        const f = smooth(
+          (a.w * 0.5 +
+            0.195 -
+            d +
+            0.066 * Math.cos(x * 1.9 + z * 2.1) +
+            0.043 * Math.sin(6 * x + z) * Math.sin(9 * z)) /
+            0.41,
+        )
+        if (f > road || (f === road && a.kind === 'Stone')) {
           road = f
           stone = a.kind === 'Stone'
         }
         wear = Math.max(wear, 1 - smooth((d - 0.47 * a.w) / 0.69))
-        if (d < a.w * 0.52 + 0.04) blocked = true
+        if (d < a.w * 0.45 + 0.025) blocked = true
       } else if (boundary(a)) {
         fringe = Math.max(fringe, 1 - smooth(d / 1.18))
         shade = Math.min(shade, 0.62 + 0.38 * smooth(d / 0.68))
@@ -207,12 +217,17 @@ export class Field {
   }
   wallAt(p: Point, y: number) {
     for (const { a, p: points } of this.bins.get(cell(p.x, p.z)) ?? []) {
-      if (a.kind !== 'Wall' || distance(p.x, p.z, points) > 0.44 + a.thickness * 0.24) continue
+      if (
+        (a.kind !== 'Wall' && !(a.kind === 'Fence' && a.closed)) ||
+        distance(p.x, p.z, points) > 0.44 + a.thickness * 0.24
+      )
+        continue
       if (this.height(p) + a.h > y) return true
     }
     return false
   }
   height(p: Point) {
+    if (!this.modified.has(cell(p.x, p.z))) return clamp(relief(p.x, p.z, this.environment), -5, 12)
     return this.at(p.x, p.z).y
   }
   base(a: Item) {
@@ -230,6 +245,13 @@ export class Field {
         high = Math.max(high, y)
         low = Math.min(low, y)
       }
+    // A wing sits on its parent's finished floor when the change in
+    // grade is modest. Preserve headroom on a steep uphill bank.
+    const host = a.support && this.items.find((v) => v.id === a.support)
+    if (host && host.id !== a.id) {
+      const seat = this.base(host).y - host.lift
+      if (seat > high && seat - high < 0.74) high = seat
+    }
     const base = { y: high + a.lift, depth: high - low + a.lift + 0.28 }
     this.bases.set(a, base)
     return base

@@ -1,5 +1,5 @@
 import { bow, ridge } from './roof'
-import { angle, type Item } from './world'
+import { angle, local, type Item } from './world'
 import type { Batch } from './mesh'
 
 // Planes in the target building's local space. Positive distances lie outside.
@@ -42,6 +42,19 @@ export function hull(a: Item, y: number, other: Item, base: number, canopy = fal
       peak = ridge(other)
     const slope = (t: number, run: number, offset: number) => {
       if (run < 0.001) return
+      // A raised bow is concave. The intersection of three chords stays
+      // within the roof while cutting closer to the actual tile beds.
+      if (other.curve < -0.025) {
+        const drop = other.profile === 'Hip' ? 0 : bow(other, 0)
+        for (let i = 0; i < 3; i++) {
+          const u = i / 3,
+            v = (i + 1) / 3
+          const k = run / (other.pitch * (1 + other.curve * (1 - u - v)))
+          const high = other.h + other.pitch * (1 - u - other.curve * u * (1 - u))
+          side(t, offset + u * run + (high - drop - 0.037) * k, k)
+        }
+        return
+      }
       const k = run / other.pitch
       // Positive bow dips below its chord. Only remove fully buried material.
       const drop =
@@ -112,4 +125,20 @@ export function trim(batch: Batch, planes: Plane[]) {
     }
   }
   batch.index = indices
+}
+
+// Separating axes of both footprints, including their projecting eaves.
+// A long diagonal alone is a poor proxy for contact in a crowded street.
+export function adjacent(a: Item, b: Item, clearance = 0.15) {
+  const delta = angle(a) - angle(b)
+  const c = Math.abs(Math.cos(delta)),
+    s = Math.abs(Math.sin(delta))
+  const separate = (u: Item, v: Item) => {
+    const p = local(u, v)
+    const m = u.eaves + clearance
+    const w = v.w / 2 + v.eaves,
+      d = v.d / 2 + v.eaves
+    return Math.abs(p.x) > u.w / 2 + m + w * c + d * s || Math.abs(p.z) > u.d / 2 + m + d * c + w * s
+  }
+  return !separate(a, b) && !separate(b, a)
 }

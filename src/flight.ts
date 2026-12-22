@@ -63,9 +63,9 @@ export class Bird {
           ? p.clone()
           : leaving
             ? p.clone().addScaledVector(new V(Math.sin(a), 0, Math.cos(a)), 5 + this.r() * 4)
-            : new V(13 * Math.sin(a), 0, 13 * Math.cos(a))
+            : new V((9 + this.r() * 7) * Math.sin(a), 0, (10 + this.r() * 6) * Math.cos(a))
       if (!land)
-        q.y = j === 13 ? Math.max(21, p.y + 1) : Math.max(6.5 + this.r() * 4.2, skyline(f, q) + 1.3)
+        q.y = j === 13 ? Math.max(21, p.y + 1) : Math.max(6.1 + this.r() * 4.9, skyline(f, q) + 1.3)
       const d = p.distanceTo(q)
       const a1 = p.clone().addScaledVector(bend, j === 13 ? 0 : leaving ? 0.09 : Math.min(d * 0.26, 4))
       const a2 = q.clone().lerp(p, 0.23)
@@ -150,8 +150,15 @@ export class Bird {
       bank = clamp(tangent.x * ahead.z - tangent.z * ahead.x, -0.47, 0.47)
       pitch = -0.37 * tangent.y
     }
-    const fidget = still ? 0.21 * Math.sin(t * 1.6 + this.i) : 0
-    this.g.rotation.set(pitch, this.heading + fidget, bank, 'YXZ')
+    const fidget = still
+      ? 0.29 * Math.sin(t * 1.26 + this.i) * smooth(Math.sin(t * 0.81 + 2 * this.i) + 0.22)
+      : 0
+    this.g.rotation.set(
+      pitch + (still ? 0.046 * Math.cos(this.i + t * 2.5) : 0),
+      this.heading + fidget,
+      bank,
+      'YXZ',
+    )
     const fold = still
       ? 1
       : this.state === 'landing'
@@ -159,7 +166,7 @@ export class Bird {
         : this.state === 'takeoff'
           ? 1 - smooth(u * 8)
           : 0
-    const flap = this.state === 'flight' ? smooth(0.59 + Math.sin(t * 1.9 + this.i)) : 1
+    const flap = this.state === 'flight' ? smooth(0.42 + Math.sin(t * (1.47 + 0.11 * this.i) + this.i)) : 1
     this.rig.feet.rotation.x = (1 - fold) * 1.38
     this.wing += dt * (24 + this.i * 0.56)
     this.rig.wings.forEach((wing, k) => {

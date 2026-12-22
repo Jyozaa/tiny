@@ -163,14 +163,14 @@ export class Life {
           n,
           at.x +
             t * (0.41 + 1.54 * breeze(at.x, at.z, this.t - t * 3)) +
-            t * 0.19 * Math.sin(t * 10 + this.t + at.z),
-          at.y + t * 2.23,
+            t * 0.25 * Math.sin(t * 10 + this.t + at.z),
+          at.y + t * (2.35 + 0.25 * Math.sin(this.t * 0.73 + at.z - t * 2)),
           at.z + t * 0.33 * Math.cos(t * 9 + at.x - this.t * 0.68),
         )
         this.fade.setX(n++, t)
       }
     }
-    pool.forEach((l, i) => (l.distance = Number.isFinite(distances[i]) ? 2.17 : 0.001))
+    pool.forEach((l, i) => (l.distance = Number.isFinite(distances[i]) ? 2.64 : 0.001))
     this.lamps.needsUpdate = true
     this.glow.setDrawRange(0, count)
     this.pos.needsUpdate = this.fade.needsUpdate = true

@@ -88,7 +88,9 @@ export function plan(
 ): View {
   const homes = f.items.filter(building),
     water = f.items.find((a) => a.kind === 'Pond'),
-    lane = f.items.find(path)
+    lane =
+      f.items.find((a) => path(a) && (a.connection === 'Bridge' || a.connection === 'Stairs')) ??
+      f.items.find(path)
   const detail = homes.filter((a) => a.kind === 'Tower' || a.passage)
   const subject =
     homes.find((a) => a.id === preferred) ??
@@ -122,9 +124,15 @@ export function plan(
       tilt = 0.055
       break
     case 3:
-      if (lane) target = lane.points[Math.floor(lane.points.length * 0.36)]
+      if (lane) {
+        const mid = Math.floor((lane.points.length - 1) * 0.5)
+        const a = lane.points[mid],
+          b = lane.points[Math.ceil((lane.points.length - 1) * 0.5)]
+        target = { x: (a.x + b.x) * 0.5, z: (a.z + b.z) * 0.5 }
+        if (lane.connection === 'Bridge') distance = 17
+      }
       tilt = 0.46
-      distance = 22
+      if (distance !== 17) distance = 22
       break
     case 5: {
       if (garden) {
@@ -138,7 +146,11 @@ export function plan(
       const woods = f.items.filter(
         (a) => (a.kind === 'Tree' || a.kind === 'Blossom') && dist(a, { x: 0, z: 0 }) < 16 && f.visible(a),
       )
-      if (woods.length) target = woods[Math.floor(index / 8) % woods.length]
+      if (woods.length) {
+        const edge = woods[Math.floor(index / 8) % woods.length]
+        // Look along the open margin, not into the trunk.
+        target = { x: edge.x * 0.69, z: edge.z * 0.69 }
+      }
       tilt = 0.209
       distance = 13
       break
@@ -180,11 +192,51 @@ export function plan(
       }
       if (cost >= min) continue
       cost += score(v, f, aspect, eye) * 2
+      // Test the projected corners and the door as well as the centre ray.
+      if (subject && target === subject && cost < min) {
+        const radius = Math.min(subject.w * 0.39, distance * 0.168)
+        for (const side of [-1, 1]) {
+          const edge = {
+            ...v,
+            x: v.x + side * radius * Math.cos(v.yaw),
+            z: v.z - side * radius * Math.sin(v.yaw),
+          }
+          for (const height of [0.86, subject.h + 0.22]) {
+            const base = f.base(subject).y + height
+            const d = v.distance * ratio * Math.cos(tilt)
+            const end = f.height(v) + eye + v.distance * ratio * Math.sin(tilt)
+            for (let j = 2; j < 14; j++) {
+              const t = j / 14,
+                p = offset(v, d * t)
+              p.x += (edge.x - v.x) * (1 - t)
+              p.z += (edge.z - v.z) * (1 - t)
+              if (
+                f
+                  .near(p.x, p.z, 0.4)
+                  .some(
+                    (a) =>
+                      a !== subject &&
+                      (((a.kind === 'Tree' || a.kind === 'Blossom') &&
+                        dist(p, a) < a.w * 0.57 &&
+                        f.height(a) + 1.37 * a.w > base + (end - base) * t) ||
+                        (building(a) &&
+                          inside(a, p, a.eaves) &&
+                          f.base(a).y + a.h + a.pitch > base + (end - base) * t)),
+                  )
+              ) {
+                cost += 14
+                break
+              }
+            }
+          }
+        }
+      }
       if (cost >= min) continue
       if (from) {
         const heights = route(from, v, f, aspect, prior, eye)
         cost += Math.max(...heights) * 4 + heights.at(-1)! * 21 + heights[0] * 13
-        for (let i = 1; i < 5; i++) cost += score(between(from, v, i / 5), f, aspect) * 0.11
+        for (let i = 1; i < 7; i++)
+          cost += score(between(from, v, i / 7), f, aspect, prior + (eye - prior) * smooth(i / 7)) * 0.115
       }
       if (cost < min) {
         min = cost
@@ -245,7 +297,7 @@ export class Director {
     this.elevations = route(v, this.to, f, this.aspect, this.startHeight, this.endHeight)
     this.elapsed = 0
     this.transit =
-      (this.index ? 11 : 6) +
+      (this.index ? 13 : 8) +
       Math.abs(this.to.yaw - v.yaw) * 5 +
       dist(this.to, v) * 0.43 +
       Math.max(...this.elevations) * 0.41

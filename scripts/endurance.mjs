@@ -19,12 +19,18 @@ try {
     if (m.type() === 'error' || m.text().includes('GL_INVALID')) errors.push(m.text())
   })
   await page.addInitScript(() => {
+    window.__THREE_DEVTOOLS__ = new EventTarget()
+    window.__THREE_DEVTOOLS__.addEventListener('observe', (e) => {
+      if (e.detail.isWebGLRenderer) window.renderer = e.detail
+    })
     const gl = WebGL2RenderingContext.prototype
     let draws = 0,
       tri = 0,
       screen = true,
       last = 0
     const stats = (window.stats = {
+      framebuffers: 0,
+      renderbuffers: 0,
       buffers: 0,
       textures: 0,
       lost: 0,
@@ -41,6 +47,10 @@ try {
         return fn.apply(this, args)
       }
     }
+    intercept('createFramebuffer', () => stats.framebuffers++)
+    intercept('deleteFramebuffer', () => stats.framebuffers--)
+    intercept('createRenderbuffer', () => stats.renderbuffers++)
+    intercept('deleteRenderbuffer', () => stats.renderbuffers--)
     intercept('createBuffer', () => stats.buffers++)
     intercept('deleteBuffer', () => stats.buffers--)
     intercept('createTexture', () => stats.textures++)
@@ -109,6 +119,7 @@ try {
         mid = Math.floor(s.frames.length / 2)
       return {
         ...s,
+        geometries: window.renderer?.info.memory.geometries,
         frames: s.frames.splice(0),
         monotonic: performance.now(),
         wall: Date.now(),
@@ -119,7 +130,7 @@ try {
       }
     })
     if (minute) all.push(...frames)
-    if (captures && minute % 5 === 0)
+    if (captures && (minute % 3 === 0 || minute === total))
       await page.screenshot({
         path: captures + '/focus-' + String(minute).padStart(2, '0') + '.jpg',
         quality: 87,

@@ -4,16 +4,28 @@ import { V } from './mesh'
 export const mirror = { value: null as T.Texture | null },
   project = { value: new T.Matrix4() },
   level = { value: -100 }
-// A second view beneath the nearest pool. Its projection stays paired with
+export const second = {
+  mirror: { value: null as T.Texture | null },
+  project: { value: new T.Matrix4() },
+  level: { value: -100 },
+}
+export const first = { mirror, project, level }
+// Each persistent slot owns one projection and texture. Its projection stays paired with
 // the last texture, even when the camera moves between refreshes.
 export class Reflection {
   target = new T.WebGLRenderTarget(448, 288)
+  constructor(private slot = first) {}
   eye = new T.PerspectiveCamera()
   last = -1
   location = new V()
   rotation = new T.Quaternion()
   update(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera, y: number, low: boolean) {
+    const { level, project, mirror } = this.slot
     if (y === -100 || low || camera.position.y <= y + 0.01) {
+      if (level.value !== -100) {
+        this.target.dispose()
+        mirror.value = null
+      }
       level.value = -100
       return
     }
@@ -21,7 +33,7 @@ export class Reflection {
     const moving =
       camera.position.distanceToSquared(this.location) > 0.002 ||
       1 - Math.abs(camera.quaternion.dot(this.rotation)) > 0.000002
-    if (y === level.value && now - this.last < (moving ? 34 : 112)) return
+    if (y === level.value && now - this.last < (moving ? 32 : 118)) return
     this.location.copy(camera.position)
     this.rotation.copy(camera.quaternion)
     this.last = now

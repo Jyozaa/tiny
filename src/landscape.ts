@@ -69,8 +69,18 @@ export function blank(
       (lake && x > 2 && d < 16)
     )
       continue
-    const w = 3.26 + rng() * (woods ? 4.9 : 3.54)
-    if (items.some((a) => a.kind === 'Tree' && dist(a, { x, z }) < (a.w + w) * 0.29)) continue
+    // Leave deliberate vistas instead of planting a complete ring.
+    if (meadow && (Math.sin(3 * t + 0.4) < -0.05 || d < 16)) continue
+    if (woods && x > 2 && z < -3 && Math.abs(x + z * 0.59) < 3.1) continue
+    if (snow && Math.abs(x + 0.34 * z) < 3.7) continue
+    if (autumn && z < 0 && Math.abs(x + Math.sin(z * 0.23) * 3) < 2.7) continue
+    const w = 3.26 + rng() * (woods ? 4.9 : snow ? 5.1 : 3.54)
+    if (
+      items.some(
+        (a) => ['Tree', 'Blossom', 'Rose'].includes(a.kind) && dist(a, { x, z }) < (a.w + w) * 0.346,
+      )
+    )
+      continue
     add(!snow && !autumn && rng() < 0.055 ? 'Blossom' : 'Tree', x, z, w)
   }
   for (let i = 0; i < (castle ? 92 : 55); i++) {
@@ -79,8 +89,36 @@ export function blank(
     const x = Math.cos(t) * d,
       z = Math.sin(t) * d
     if (z > 2 && Math.abs(x) < 6 && d < 14) continue
+    if (items.some((o) => dist(o, { x, z }) < o.w * 0.32 + 0.75)) continue
     add(snow || castle || rng() < 0.45 ? 'Rock' : 'Rose', x, z, 0.54 + rng() * (castle ? 2.5 : 1.4))
   }
+  if (castle)
+    for (let i = 0; i < 17; i++) {
+      const a = i * 0.139 - 0.34,
+        d = 9.66 + 0.34 * Math.sin(i)
+      add('Rock', Math.cos(a) * d, Math.sin(a) * d, 1.61 + rng() * 1.52)
+    }
+  if (lake)
+    for (let i = 0; i < 11; i++) add('Rock', 4.1 + 0.24 * Math.sin(i), 2.3 - i * 0.71, 0.46 + rng() * 0.82)
+  if (environment === 'Village Outskirts')
+    add('Dirt', -13, 7, 1.36, {
+      points: [
+        { x: -13, z: 7 },
+        { x: -8, z: 1 },
+        { x: -7, z: -4.8 },
+        { x: 2, z: -7.25 },
+        { x: 2.7, z: -14 },
+      ],
+      connection: 'Ground',
+    })
+  if (meadow)
+    for (const [x, z] of [
+      [-8, 1],
+      [8, -3],
+      [-4, -8],
+      [6, 6],
+    ])
+      add('Flowers', x, z, 1.53)
   if (!snow && !meadow)
     for (let i = 0; i < (woods ? 12 : 5); i++) {
       const t = i * 2.47,
@@ -94,7 +132,7 @@ export function blank(
     items,
     seed,
     environment,
-    hour: snow ? 10 : autumn ? 16 : hill ? 8 : 14,
+    hour: snow ? 10 : autumn ? 16 : hill ? 8 : woods ? 9 : lake ? 15.7 : castle ? 16.3 : 14,
     auto: false,
     camera: {
       ...home,

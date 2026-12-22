@@ -98,7 +98,7 @@ export class Sound {
       { life, aim, camera } = s,
       { wildlife, t } = life
     const wind = breeze(aim.x, aim.z, t),
-      quiet = (s.director.active ? 0.56 : 1) * (s.world.environment === 'Snowy Forest' ? 0.57 : 1)
+      quiet = (s.director.active ? 0.47 : 1) * (s.world.environment === 'Snowy Forest' ? 0.57 : 1)
     const right = camera.matrixWorld.elements
     const spatial = (p: Point) => {
       const gap = dist(p, aim),
@@ -119,7 +119,7 @@ export class Sound {
           quiet *
             (0.004 + 0.018 * wind ** 2) *
             (['Autumn Grove', 'Woodland'].includes(s.world.environment ?? '') ? 1.46 : 1),
-          pond.level * (0.041 + 0.013 * Math.sin(t * 1.47)),
+          pond.level * (0.036 + 0.009 * Math.sin(t * 1.47) + 0.014 * wind),
         ][i],
         now,
         0.31,
@@ -149,7 +149,7 @@ export class Sound {
             pan,
           )
         }
-        this.bird = 13 + Math.random() * 27
+        this.bird = (s.director.active ? 28 : 13) + Math.random() * 31
       } else this.bird = 3
     }
   }
@@ -196,7 +196,7 @@ export class Sound {
     if (!this.ctx || this.options.mute || !this.options.build) return
     if (drag && this.ctx.currentTime - this.last < 0.209) return
     this.last = this.ctx.currentTime
-    const gain = this.options.build * (drag ? 0.052 : 0.24)
+    const gain = this.options.build * (drag ? 0.036 : 0.211)
     if (!kind) {
       this.sample('wood', gain * 0.23)
       return

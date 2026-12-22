@@ -57,10 +57,17 @@ function inspector(a: Item, detail: boolean, e: Editor) {
       ) +
       range('fit-width', 'Opening width', fit.width, 0.65, 1.35, 0.05) +
       range('fit-height', 'Opening height', fit.height, 0.65, 1.35, 0.05) +
-      (isDoor
+      (a.kind === 'Tower'
         ? ''
-        : range('fit-x', 'Position', fit.x, -0.6, 0.6, 0.025) +
-          range('fit-y', 'Sill height', fit.y, -0.5, 0.5, 0.025)) +
+        : range(
+            'fit-along',
+            'Position',
+            fit.along ?? (Math.floor((id % 100) / 10) + 0.5) / bays(a, Math.floor(id / 100)) - 0.5,
+            -0.5,
+            0.5,
+            0.005,
+          )) +
+      (isDoor ? '' : range('fit-y', 'Sill height', fit.y, -0.5, 0.5, 0.025)) +
       btn('autoFit', 'Restore opening') +
       btn('finishFit', 'Done')
     )
@@ -153,6 +160,7 @@ function inspector(a: Item, detail: boolean, e: Editor) {
       range('h', 'Height', a.h, 0.45, 4) +
       range('thickness', 'Thickness', a.thickness, 0.55, 1.85) +
       select('kind', 'Material', a.kind, ['Fence', 'Wall']) +
+      toggle('closed', 'Keep closed', !!a.closed) +
       '<label>Colour<input type="color" aria-label="Boundary colour" data-prop="' +
       (a.kind === 'Wall' ? 'trim' : 'timber') +
       '" value="' +
@@ -164,6 +172,7 @@ function inspector(a: Item, detail: boolean, e: Editor) {
       html +=
         select('kind', 'Surface', a.kind, ['Dirt', 'Stone']) +
         select('connection', 'Crossing', a.connection ?? 'Auto', ['Auto', 'Ground', 'Stairs', 'Bridge']) +
+        (a.connection === 'Bridge' ? range('arch', 'Camber', a.arch ?? 0.32, 0, 1.2, 0.04) : '') +
         (['Stairs', 'Bridge'].includes(a.connection ?? '') ? range('lift', 'End rise', a.lift, 0, 5) : '')
   }
   return html
@@ -248,6 +257,7 @@ export function ui(e: Editor) {
     main.innerHTML =
       (o.focus ? focus(e) : tools(e)) +
       (e.panel ? panel(e) : '') +
+      '<output id="crossing-hint" class="surface" hidden></output>' +
       (message ? `<output class="surface">${escape(message)}</output>` : '')
     // Place new handles synchronously so a quick second gesture hits its target.
     e.controls()
@@ -409,6 +419,7 @@ export function ui(e: Editor) {
   main.oninput = (ev) => {
     const input = ev.target as HTMLInputElement,
       k = input.dataset.prop
+    if (k?.startsWith('fit-') && input.type === 'range') e.fit({ [k.slice(4)]: +input.value }, true)
     if (k === 'hour') {
       e.world.hour = +input.value
       for (const [i, [, h]] of periods.entries())
@@ -470,7 +481,8 @@ export function ui(e: Editor) {
         if (v === 'Auto') delete bays[k.slice(3)]
         else bays[k.slice(3)] = v as 'Window'
         e.edit({ bays })
-      } else if (k === 'passage') e.edit({ passage: c, lift: c ? Math.max(2.55, e.item.lift) : 0 })
+      } else if (k === 'closed') e.edit({ closed: c })
+      else if (k === 'passage') e.edit({ passage: c, lift: c ? Math.max(2.55, e.item.lift) : 0 })
       else if (k === 'lift') e.edit({ lift: n, passage: !!e.item.passage && n >= 1.8 })
       else if (k === 'form')
         e.edit({

@@ -1,5 +1,5 @@
 import { windField } from './weather'
-import { mirror, project, level } from './reflection'
+import { mirror, project, level, second } from './reflection'
 import * as T from 'three'
 import { air, atmosphere } from './atmosphere'
 export { Lighting, time, night, range } from './atmosphere'
@@ -9,6 +9,7 @@ const common = `
  varying vec3 vSurface;
  ${windField}
  varying float treeVisibility;
+ varying float vSheltered;
 `
 // Reuse Three's PCF result for transmission and glints. Only the sun is
 // shadowed. Lamp irradiance is evaluated separately by the standard chunks.
@@ -59,11 +60,11 @@ const surfaceColor: Record<string, string> = {
  // Break up the outer contour without moving tree anchors or leaf cards.
  float grazing=abs(dot(normalize(vNormal),normalize(vViewPosition)));
  if(leaf<.535-.94*grazing) discard;
- diffuseColor.rgb*=.747+.274*leaf+.208*fleck;
+ diffuseColor.rgb*=.803+.193*leaf+.146*fleck;
  `,
   ground: `
  float meadow=noise(p*1.7);
- diffuseColor.rgb*=.76+.32*meadow+.13*noise(p*18.);
+ diffuseColor.rgb*=.82+.28*meadow+.075*noise(p*18.);
  `,
   wind: `diffuseColor.rgb*=.89+.26*noise(p*1.7);`,
 }
@@ -72,18 +73,19 @@ const pond = `
  float gust=breeze(w,clock);
  float swell=noise(w*vec2(1.1,4.9)+clock*vec2(.18,.32))+ .13*sin(dot(w,vec2(6.,3.))-clock*1.23);
  float ripple=noise(w*vec2(3.,14.)+vec2(-.39,.61)*clock+1.7*swell);
- vec4 screen=poolProjection*vec4(vPlace,1.);
+ bool other=abs(poolLevel2-vPlace.y)<.018;
+ vec4 screen=(other?poolProjection2:poolProjection)*vec4(vPlace,1.);
  vec2 uv=screen.xy/max(.01,screen.w)*.5+.5;
  vec3 wave=normalize(vec3(.072*(swell-.5),1.,(.07+.08*gust)*(ripple-.5)));
  vec3 reflectedRay=reflect(ray,wave);
  vec3 reflected=skyAt(reflectedRay);
- if(abs(poolLevel-vPlace.y)<.03){
+ if(other||abs(poolLevel-vPlace.y)<.018){
    uv+=wave.xz*.106;
    float edge=max(abs(uv.x-.5),abs(uv.y-.5));
-   reflected=mix(texture2D(pool,uv).rgb,reflected,smoothstep(.46,.5,edge));
+   reflected=mix(other?texture2D(pool2,uv).rgb:texture2D(pool,uv).rgb,reflected,smoothstep(.46,.5,edge));
  }
  float fresnel=.025+.975*pow(1.-clamp(dot(-ray,wave),0.,1.),5.);
- outgoingLight=mix(outgoingLight*.76,reflected,.237+.734*fresnel);
+ outgoingLight=mix(outgoingLight*.8,reflected,.205+.741*fresnel);
  outgoingLight+=radiance*sunlight*(1.6*pow(max(0.,dot(reflectedRay,sunAxis)),180.)
       +.026*smoothstep(.82,1.,ripple+.13*swell));
 `
@@ -93,18 +95,18 @@ const response: Record<string, string> = {
  float velvet=pow(1.-abs(dot(ray,worldN)),2.);
  outgoingLight+=diffuseColor.rgb*(.067*skyTint+.046*radiance*sunlight*velvet);`,
   glass: `
- float warmth=(.46+.49*mottling(vSurface*.61)+.14*fract(vSurface.y*.52))*smoothstep(.02,.096,diffuseColor.g);
+ float warmth=(.26+.67*mottling(vSurface*.64)+.17*fract(vSurface.y*.52))*smoothstep(.02,.096,diffuseColor.g);
  float glint=pow(1.-abs(dot(worldN,ray)),3.);
  vec3 reflected=reflect(ray,worldN);
  float horizon=smoothstep(-.36,.28,reflected.y+.21*(mottling(vSurface*2.)-.5));
  vec3 scenery=mix(vec3(.048,.076,.064)*skyTint,skyAt(reflected)*.23,horizon);
- outgoingLight=outgoingLight*.54+scenery*(.78+glint+.36*mottling(vSurface*4.))*(1.-dark);
- outgoingLight=mix(outgoingLight,mix(vec3(.043,.045,.059),vec3(2.62,1.21,.32),warmth),pow(dark,2.2));
+ outgoingLight=outgoingLight*.68+scenery*(.96+glint+.36*mottling(vSurface*4.))*(1.-dark);
+ outgoingLight=mix(outgoingLight,mix(vec3(.043,.045,.059),vec3(2.52,1.29,.38),warmth),pow(dark,2.2));
  `,
   solid: `
- outgoingLight+=diffuseColor.rgb*skyTint*vec3(.151,.145,.138)*(.43+.57*(1.-sunlight))*(1.-.72*dark);
+ outgoingLight+=diffuseColor.rgb*skyTint*vec3(.186,.18,.174)*(.43+.57*(1.-sunlight))*(1.-.72*dark);
  // Diffuse ground return, strongest on vertical faces near the meadow.
- outgoingLight+=diffuseColor.rgb*vec3(.11,.12,.06)*skyTint*(1.-dark)
+ outgoingLight+=diffuseColor.rgb*vec3(.149,.167,.087)*skyTint*(1.-dark)
    *(1.-abs(worldN.y))*exp(-max(0.,vPlace.y)*.6);
  `,
   canopy: `
@@ -125,7 +127,7 @@ const response: Record<string, string> = {
 // keeps the material at the cursor clear at both ends of the zoom range.
 const perspective = `
  float depth=max(0.,vViewPosition.z-distanceToTarget+1.5);
- float veil=1.-exp(-haze*(.017*depth+.0013*depth*depth));
+ float veil=1.-exp(-haze*(.022*depth+.00126*depth*depth));
  vec3 airLight=mix(skyTint,horizonTint,.55);
  float forwardScatter=pow(max(0.,dot(ray,sunAxis)),3.);
  airLight+=radiance*(.024+.195*forwardScatter)*haze;
@@ -151,7 +153,14 @@ function surface(kind = 'solid') {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, air)
     if (kind === 'water')
-      Object.assign(s.uniforms, { pool: mirror, poolProjection: project, poolLevel: level })
+      Object.assign(s.uniforms, {
+        pool: mirror,
+        poolProjection: project,
+        poolLevel: level,
+        pool2: second.mirror,
+        poolProjection2: second.project,
+        poolLevel2: second.level,
+      })
 
     s.vertexShader =
       common +
@@ -163,9 +172,10 @@ function surface(kind = 'solid') {
         '#include <begin_vertex>',
         `
  #include <begin_vertex>
- ${kind === 'solid' ? 'vFinish=finish;' : ''}
+ ${kind === 'solid' ? 'vFinish=mod(finish,4.);vSheltered=step(4.,finish);' : ''}
  treeVisibility=smoothstep(.645,.755,length((modelViewMatrix*vec4(0.,0.,0.,1.)).xyz)/distanceToTarget);
  vSurface=position;
+ ${kind === 'solid' ? '' : 'vSheltered=0.;'}
  vPlace=(modelMatrix*vec4(position,1.)).xyz;
  ${
    ['wind', 'canopy', 'trunk', 'flag'].includes(kind)
@@ -205,7 +215,7 @@ function surface(kind = 'solid') {
       atmosphere +
       volume +
       (kind === 'water'
-        ? 'uniform sampler2D pool;uniform mat4 poolProjection;uniform float poolLevel;'
+        ? 'uniform sampler2D pool;uniform mat4 poolProjection;uniform float poolLevel;uniform sampler2D pool2;uniform mat4 poolProjection2;uniform float poolLevel2;'
         : kind === 'solid'
           ? 'varying float vFinish;'
           : '') +
@@ -235,16 +245,16 @@ function surface(kind = 'solid') {
      ? `
  if(season>.5){
   float upward=inverseTransformDirection(normalize(vNormal),viewMatrix).y;
-  float cover=${kind === 'wind' ? '0.78' : kind === 'canopy' ? 'smoothstep(-.12,.47,upward+.29*(noise(p*3.)-.5))' : 'smoothstep(.18,.65,upward+.15*(patina-.5))'};
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.895,.94),cover*.92);
+  float cover=${kind === 'wind' ? '0.78' : kind === 'canopy' ? 'smoothstep(-.12,.47,upward+.29*(noise(p*3.)-.5))' : 'smoothstep(.26,.69,upward+.34*(patina-.5))'};
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.895,.94),cover*(1.-vSheltered)*(.69+.3*noise(p*2.6)));
  }else if(season<-.5){
   float value=dot(diffuseColor.rgb,vec3(.24,.67,.09));
-  ${kind === 'canopy' ? 'diffuseColor.rgb=value*mix(vec3(1.43,.28,.09),vec3(2.36,1.23,.21),smoothstep(.23,.82,noise(p*.18)+.13*leaf));' : kind === 'wind' ? 'diffuseColor.rgb=mix(diffuseColor.rgb,value*vec3(1.43,.89,.29),.57);' : ''}
+  ${kind === 'canopy' ? 'diffuseColor.rgb=value*mix(vec3(1.43,.28,.09),vec3(2.36,1.23,.21),smoothstep(.29,.79,.54*noise(p*.103)+.46*noise(p*.32)+.067*leaf));' : kind === 'wind' ? 'diffuseColor.rgb=mix(diffuseColor.rgb,value*vec3(1.43,.89,.29),.57);' : ''}
  }`
      : ''
  }
  // Reduced chroma sensitivity under moonlight, before warm local lighting.
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.29,.57,.14))),smoothstep(.49,1.,dark)*.62);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.29,.57,.14))),smoothstep(.49,1.,dark)*.39);
  `,
         )
         .replace(
@@ -281,6 +291,9 @@ function surface(kind = 'solid') {
  `
      : ''
  }
+ // Slow moving sun breaks in the same world space as the wind.
+ float cloud=noise(vPlace.xz*.056-clock*vec2(.014,.008));
+ outgoingLight*=1.-.126*(1.-dark)*sunlight*smoothstep(.48,.84,cloud);
  ${perspective}
  #include <opaque_fragment>`,
         )

@@ -22,30 +22,37 @@ void main(){
   vec2 unit=texel*clamp(100./z,2.,9.);
   float contact=occlusion(unit*vec2(1.,0.),z)+occlusion(unit*vec2(0.,1.),z)
     +occlusion(unit*vec2(1.22,1.22),z)+occlusion(unit*vec2(1.22,-1.22),z);
-  float falloff=smoothstep(.108,z<focal?.43:.36,abs(z/focal-1.));
-  float radius=z>planes.y*.99?0.:falloff*mix(3.,5.6,cinema)*clamp(.00124/texel.y,.76,1.55);
+  // Defocus follows the difference in reciprocal eye distance. Hold a
+  // broader in-focus region for editing and for very close views.
+  float nearField=1.-smoothstep(7.,20.,focal);
+  float coc=abs(1.-focal/max(.1,z));
+  float falloff=smoothstep(mix(.118,.091,cinema)+nearField*.055,z<focal?.61:.33,coc);
+  if(z>planes.y*.99)falloff=0.;
+  float radius=z>planes.y*.99?0.:falloff*mix(3.65,6.2,cinema)*clamp(.00124/texel.y,.76,1.55);
   vec3 rgb=texture2D(colour,coord).rgb;
   float weight=1.;
   vec2 dir=vec2(.0,1.);
   vec3 bloom=vec3(0.);
+  float taps=radius>3.4?12.:radius>1.45?8.:4.;
   for(int i=0;i<12;i++){
-    vec2 tap=texel*dir*sqrt((float(i)+.5)/12.);
-    if(radius>.08){
+    if(float(i)>=taps && (lamps<=.32||i>=6))break;
+    vec2 tap=texel*dir*sqrt((float(i)+.5)/taps);
+    if(radius>.36 && float(i)<taps){
       vec2 uv=coord+tap*radius;
       float delta=eyeZ(uv)-z;
       float w=smoothstep(-1.14,-.11,delta)*(1.-.88*smoothstep(.6,2.,delta));
       rgb+=texture2D(colour,uv).rgb*w;
       weight+=w;
     }
-    if(lamps>.32){
-      vec3 hot=texture2D(colour,coord+tap*mix(8.,13.,cinema)).rgb;
+    if(lamps>.32&&i<6){
+      vec3 hot=texture2D(colour,coord+texel*dir*sqrt((float(i)+.5)/6.)*mix(7.,12.,cinema)).rgb;
       bloom+=max(hot-vec3(.96,.4,.11),vec3(0.))*smoothstep(1.,1.85,hot.r);
     }
     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
   }
   rgb/=weight;
-  rgb*=1.-.087*contact*(1.-falloff*.8);
-  rgb+=bloom*(lamps*mix(.1,.17,cinema)/12.);
+  rgb*=1.-.095*contact*(1.-falloff*.92);
+  rgb+=bloom*(lamps*mix(.094,.143,cinema)/6.);
   gl_FragColor=vec4(rgb,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -86,6 +93,8 @@ export class Lens {
     if (low || !renderer.extensions.has('EXT_color_buffer_float')) {
       this.target?.dispose()
       this.target = undefined
+      this.uniforms.colour.value = null
+      this.uniforms.zBuffer.value = null
       renderer.render(scene, camera)
       return
     }
@@ -113,7 +122,7 @@ export class Lens {
           distance * 1.23,
         )
       : distance
-    u.focal.value += (target - u.focal.value) * (u.focal.value ? 1 - Math.exp(-dt * 9) : 1)
+    u.focal.value += (target - u.focal.value) * (u.focal.value ? 1 - Math.exp(-dt * (focus ? 3.5 : 8)) : 1)
     u.cinema.value += ((focus ? 1 : 0) - u.cinema.value) * (1 - Math.exp(-dt * 3))
     renderer.toneMappingExposure *= 1 + 0.043 * u.cinema.value
     renderer.setRenderTarget(this.target)
