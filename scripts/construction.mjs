@@ -239,6 +239,7 @@ async function capture(name, address, folder) {
     morning: [7, -0.64, 0.19, 21],
     noon: [12, 1.54, 0.73, 22],
     gold: [17, 3.39, 0.35, 23],
+    sunset: [18, .73, .25, 23],
     twilight: [19, -1.54, 0.3, 22],
     night: [23, 0.27, 0.26, 21],
     low: [15, 0.1, 0.14, 21],

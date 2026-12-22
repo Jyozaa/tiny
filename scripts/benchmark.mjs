@@ -96,7 +96,7 @@ async function workloads() {
     await click('Worlds')
     await click(name)
   }
-  await sample('wildlife', 12000)
+  await sample('garden', 12000)
   const town = JSON.parse(readFileSync('docs/environment/settlement.json', 'utf8'))
   town.name = 'Settlement'
   await click('Worlds')
@@ -117,7 +117,7 @@ async function workloads() {
   await memory()
   await sample('eight world changes', 250, async () => {
     for (let i = 0; i < 4; i++) {
-      await open('Briar Glen')
+      await open('Orchard')
       await open('Settlement')
     }
   })
@@ -154,7 +154,7 @@ async function workloads() {
     await mouse.up()
   })
   await p.keyboard.press('Escape')
-  await open('Briar Glen')
+  await open('Orchard')
   await click('Focus')
   await click('Start')
   await sample('moving', 4000)
@@ -179,7 +179,44 @@ try {
       ]
     }),
   )
-  if (process.argv[2] === '--scenes') {
+  if (process.argv[2] === '--sites') {
+    await sample('fresh', 4000)
+    for (const site of [
+      'Woodland',
+      'Snowy Forest',
+      'Castle Grounds',
+      'Hillside',
+      'Village Outskirts',
+      'Lakeside',
+      'Autumn Grove',
+    ]) {
+      await click('Worlds')
+      await p.getByLabel('Landscape').selectOption(site)
+      await click('Create world')
+      await sample(site, 3000)
+    }
+  } else if (process.argv[2] === '--dense') {
+    await click('Worlds')
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), click('Import')])
+    await chooser.setFiles('docs/construction/worlds/town.json')
+    await p.locator('aside').waitFor({ state: 'hidden' })
+    await wait(1200)
+    // Front limestone house in the saved town view at 1440 × 900.
+    await p.mouse.click(536, 620)
+    const grip = p.locator('[data-grip=w]')
+    await grip.waitFor()
+    await sample('town width', 100, async () => {
+      for (let i = 0; i < 4; i++) {
+        const box = await grip.boundingBox()
+        const x = box.x + box.width / 2
+        const y = box.y + box.height / 2
+        await p.mouse.move(x, y)
+        await p.mouse.down()
+        for (let j = 1; j <= 60; j++) await p.mouse.move(x + Math.sin(j * Math.PI / 30) * 24, y)
+        await p.mouse.up()
+      }
+    })
+  } else if (process.argv[2] === '--scenes') {
     for (const name of ['cottage', 'hillside', 'gatehouse', 'court', 'village', 'towers', 'town']) {
       await click('Worlds')
       const [chooser] = await Promise.all([p.waitForEvent('filechooser'), click('Import')])
@@ -187,20 +224,24 @@ try {
       await p.locator('aside').waitFor({ state: 'hidden' })
       await sample(name, 2000)
     }
-  } else if (process.argv[2] === '--workloads') await workloads()
-  else {
-    await sample('build', 5000)
-    await click('Daylight')
-    await click('Night')
-    await click('Close')
-    await sample('night', 5000)
-    await click('Focus')
-    await click('Start')
-    await sample('cinema', 30000)
-    await click('Session')
-    await p.getByLabel('Low power').check()
-    await click('Close')
-    await sample('low', 5000)
+  } else {
+    await click('Worlds')
+    await click('Cottage example')
+    if (process.argv[2] === '--workloads') await workloads()
+    else {
+      await sample('build', 5000)
+      await click('Daylight')
+      await click('Night')
+      await click('Close')
+      await sample('night', 5000)
+      await click('Focus')
+      await click('Start')
+      await sample('cinema', 30000)
+      await click('Session')
+      await p.getByLabel('Low power').check()
+      await click('Close')
+      await sample('low', 5000)
+    }
   }
 } finally {
   await b.close()

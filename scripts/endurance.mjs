@@ -74,6 +74,8 @@ try {
   })
   await page.goto(server.resolvedUrls.local[0])
   const click = (name) => page.getByRole('button', { name, exact: true }).first().click()
+  await click('Worlds')
+  await click('Cottage example')
   await click('Daylight')
   await page.getByLabel('Day cycle').check()
   await click('Close')
