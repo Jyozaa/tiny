@@ -1,7 +1,7 @@
 import { towerStyle, type TowerStyle } from './tower'
 import type { PaintKey } from './paint'
 import { drawCut, canCarve, archCut, inMouth } from './carve'
-import { dock } from './docking'
+import { dock, sharedRidge } from './docking'
 import { conflict } from './crossing'
 import { glass } from './light'
 import { Field } from './field'
@@ -82,10 +82,33 @@ export class Editor {
   private selectedItems() {
     return family(this.world.items, new Set([...this.group, ...(this.selected ? [this.selected] : [])]))
   }
+  shapeTogether = true
   private changes(a: Item) {
     const items = this.world.items
     if (this.placing) return [...items, ...transform(this.placing, this.placing[0], a)]
     const old = items.find((v) => v.id === a.id)
+    if (
+      this.shapeTogether &&
+      old?.kind === 'Cottage' &&
+      !this.group.size &&
+      !a.flat &&
+      (a.pitch !== old.pitch || a.curve !== old.curve || a.eaves !== old.eaves)
+    ) {
+      const ridge = sharedRidge(old, new Field(items, this.world.environment))
+      if (ridge.size > 1)
+        return items.map((v) =>
+          v === old
+            ? a
+            : !ridge.has(v.id)
+              ? v
+              : {
+                  ...v,
+                  pitch: old.pitch === a.pitch ? v.pitch : a.pitch,
+                  curve: old.curve === a.curve ? v.curve : a.curve,
+                  eaves: old.eaves === a.eaves ? v.eaves : a.eaves,
+                },
+        )
+    }
     if (!old || !this.group.size || (!this.group.has(a.id) && a.id !== this.selected))
       return revise(items, a)
     const members = this.selectedItems()

@@ -222,3 +222,25 @@ export function towerFlashing(a: Item, y: number, near: { v: Item; base: number 
     }
   }
 }
+
+// Traverse only reciprocal end-to-end seams. The graph is derived from
+// the committed shells so a live pitch change cannot sever its own link.
+export function sharedRidge(a: Item, f: import('./field').Field) {
+  const ids = new Set([a.id])
+  const queue = [a]
+  const neighbors = (home: Item) => {
+    const nearby = f
+      .near(home.x, home.z, Math.max(home.w, home.d))
+      .filter((v) => v.id !== home.id && gable(v))
+      .map((v) => ({ v, base: f.base(v).y }))
+    const ends = roofEnds(home, f.base(home).y, nearby)
+    return [ends.start, ends.end].flatMap((edge) => (edge && !edge.cross ? [edge.other] : []))
+  }
+  for (const home of queue)
+    for (const other of neighbors(home)) {
+      if (ids.has(other.id) || !neighbors(other).some((v) => v.id === home.id)) continue
+      ids.add(other.id)
+      queue.push(other)
+    }
+  return ids
+}

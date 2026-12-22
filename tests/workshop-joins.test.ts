@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest'
 import { Raycaster, Vector3, Mesh } from 'three'
-import { dock, roofEnds } from '../src/docking'
+import { layout } from '../src/context'
+import { dock, roofEnds, sharedRidge } from '../src/docking'
 import { architecture } from '../src/architecture'
 import { archCut } from '../src/carve'
 import { Field } from '../src/field'
@@ -117,4 +118,51 @@ it('does not leave a strip of plaster across the widest vault', () => {
     expect(new Raycaster(origin, new Vector3(0, 0, -1)).intersectObject(m, true)).toHaveLength(0)
   }
   dispose(m)
+})
+
+it('fits narrower automatic windows beside a passage, and restores the original bays when filled', () => {
+  const a = make('Cottage', 0, 0, { carve: 'Front', cutWidth: 1.86 })
+  const row = layout(a, 0, 0, -1)
+  expect(row.map((o) => o.kind)).toEqual(['Window', 'Blank', 'Window'])
+  expect(row[0].span).toBeLessThan(1)
+  expect(row[2].x).toBeCloseTo(-row[0].x)
+  expect(layout({ ...a, carve: undefined }, 0, 0, -1).every((o) => o.kind === 'Window')).toBe(true)
+})
+
+it('stops a recessed gate at its chosen depth on all four faces', () => {
+  for (const [i, side] of ['Front', 'Side', 'Front', 'Side'].entries()) {
+    const a = make('Cottage', 0, 0, {
+      w: 5,
+      d: 5,
+      h: 3.1,
+      carve: side as 'Front' | 'Side',
+      cutDepth: 0.96,
+      cutBack: i >= 2,
+    })
+    const m = architecture(a, new Field([a]))
+    m.updateMatrixWorld()
+    const direction = new Vector3(Math.sin((i * Math.PI) / 2), 0, Math.cos((i * Math.PI) / 2))
+    const origin = m.position
+      .clone()
+      .addScaledVector(direction, 6)
+      .add(new Vector3(0, 0.72, 0))
+    const ray = new Raycaster(origin, direction.clone().negate())
+    const hit = ray.intersectObject(m, true)[0]
+    expect(hit.distance).toBeGreaterThan(4.22)
+    expect(hit.distance).toBeLessThan(4.5)
+    expect(archCut(a)!.reach).toBeCloseTo(0.96)
+    expect(m.userData.lights.length).toBeGreaterThan(0)
+    dispose(m)
+  }
+})
+
+it('traces every continuous section without carrying a crossing gable or a nearby free house', () => {
+  const a = make('Cottage', 0, -3.86, { d: 4 })
+  const homes = [
+    a,
+    ...[1, 2].map((k) => ({ ...a, id: 'house' + k, z: (k - 1) * 3.86 })),
+    make('Cottage', 4, 0, { angle: 90 }),
+    make('Cottage', 0, -8.2),
+  ]
+  expect([...sharedRidge(a, new Field(homes))]).toEqual([a.id, 'house1', 'house2'])
 })

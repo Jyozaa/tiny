@@ -1,4 +1,4 @@
-import { archCut, inMouth } from './carve'
+import { archCut, carvedSide, inMouth } from './carve'
 import { address, bays, floors } from './design'
 import type { Field } from './field'
 import { building, clamp, globalPoint, inside, path, type Item } from './world'
@@ -166,6 +166,22 @@ export function layout(a: Item, side: number, level: number, auto: number) {
               : 1,
     }
   })
+  const cut = archCut(a)
+  if (cut && carvedSide(cut, side) && (level * a.h) / floors(a) < cut.crown + 0.18) {
+    const middle = (side < 2 ? 1 : -1) * cut.center
+    for (const o of row) {
+      if (o.kind !== 'Window' || o.priority > 1 || !inMouth(cut, side, o.x, o.half + 0.29)) continue
+      // On a small house, trade shutters for a narrow light in the
+      // remaining pier. Leave pinned openings alone and never cross the cut.
+      const dir = Math.sign(o.x - middle)
+      const gap = width / 2 - dir * middle - cut.radius
+      if (dir && gap >= 1.065 && Math.abs(o.x - middle) > cut.radius * 0.7) {
+        o.half = Math.min(o.half, (gap - 0.46) / 2)
+        o.x = dir * (width / 2 - 0.15 - o.half)
+        o.span = Math.min(o.span, 2 * o.half)
+      } else o.kind = 'Blank'
+    }
+  }
   const kept: typeof row = []
   for (const slot of [...row].sort((a, b) => b.priority - a.priority)) {
     if (!slot.priority) continue
@@ -185,7 +201,7 @@ export function layout(a: Item, side: number, level: number, auto: number) {
     let margin = width / 2 - Math.abs(o.x)
     for (const q of kept)
       if (q !== o) margin = Math.min(margin, (Math.abs(q.x - o.x) + o.half - q.half) / 2)
-    o.span = Math.min(span, (2 * margin) / (a.fittings?.[o.id]?.width ?? 1))
+    o.span = Math.min(o.span, (2 * margin) / (a.fittings?.[o.id]?.width ?? 1))
   }
   return row
 }
@@ -203,7 +219,7 @@ export function positionFit(a: Item, id: number, fit: Fitting, auto: number) {
   const reserved = row.filter((o) => o.id !== id && o.priority >= 3)
   const cut = archCut(a)
   const obstacles: { x: number; half: number }[] = [...reserved]
-  if (cut && side % 2 === Number(cut.across) && (level * a.h) / floors(a) < cut.crown + 0.18)
+  if (cut && carvedSide(cut, side) && (level * a.h) / floors(a) < cut.crown + 0.18)
     obstacles.push({ x: (side < 2 ? 1 : -1) * cut.center, half: cut.radius + 0.28 })
   const target = fit.along * width
   const original = a.fittings?.[id]?.width ?? 1

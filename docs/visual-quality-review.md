@@ -1,8 +1,33 @@
 # Cottage review
 
+## Shared roof controls and recessed gates
+
+[Watch the 33-second build with sound](joinery/play.mp4) · [Shape the shared ridge](joinery/shared.jpg) · [Import the gatehouse](joinery/worlds/portico.json) · [Gate from above](joinery/after/portico.jpg) · [Lantern light](joinery/after/portico-lantern.jpg)
+
+![Blue double gate with iron straps between two narrow windows](joinery/after/portico-low.jpg)
+
+The first arch left a dark tunnel between bright windows. The lamp now picks out the left jamb and the stone lining. The centre stays dark enough to see the path through to the far edge. Both views below use the same [arcade save](joinery/worlds/arcade.json), hour, camera, resolution and quality settings.
+
+| Before · 9366a2c | After · lamp inside the entrance |
+| --- | --- |
+| ![Unlit passage](joinery/before/arcade-lantern.jpg) | ![Warm stone at the entrance](joinery/after/arcade-lantern.jpg) |
+
+In the gatehouse view the side windows fit between the entrance and the corners. Widening the arch further can still hide a fitting. A recessed gate stops the cut before the far wall. Its inset and entrance face can be changed after carving. The [connected pair](joinery/worlds/seam.json) demonstrates the other change. Dragging the rise now lifts the joined ridge in one gesture. Turn off **Shape shared ridge** to make a step.
+
+| Criterion | Weight | Score / 5 | Evidence and limits |
+| --- | ---: | ---: | --- |
+| Architecture and materials | 25% | 4 | The low gate view shows chipped limewash, individual jamb stones and a curved plank edge. The four crowns below still repeat a round shaft. |
+| Direct manipulation | 25% | 4 | The recording shows a pull apart, a catch, a shared rise edit, a window move and a cut. Width and depth are editable. Free cuts beyond a single arch remain open. |
+| Contextual interactions | 15% | 4 | The matched ridge and valley views show trim yielding at a join. Oblique and hip intersections can still expose abrupt endings. |
+| Lighting and optics | 15% | 4 | Warm light reaches into the arch, with soft cool shadow under the roof. Fine window leads can still shimmer. |
+| Environment and motion | 10% | 4 | Sand Hills adds a ninth landscape with broad ridges and scattered ground cover. Garden edges update on release. |
+| Camera, audio and interface | 10% | 3 | The recorded gestures have sound and show the relevant controls. Panels can cover a close subject and Focus can still crop a roof. |
+
+Subjective weighted score **3.90/5**. Camera framing remains below the target of four in every category.
+
 ## Dragging and building in the new light
 
-[Play the 30-second recording](joinery/play.mp4) · [Selection controls](joinery/tools.jpg) · [Live ridge catch](joinery/ridge.jpg) · [Wheel preview](joinery/paint.jpg)
+[Play the construction recording](joinery/play.mp4) · [Selection controls](joinery/tools.jpg) · [Portrait controls](joinery/portrait.jpg) · [Live ridge catch](joinery/ridge.jpg) · [Wheel preview](joinery/paint.jpg)
 
 | Same save and camera | d08420b | Drag and lighting pass |
 | --- | --- | --- |
@@ -15,7 +40,7 @@ Compared at 1280 × 800 in Balanced with reduced motion. The house data, target,
 
 [Four tower structures](joinery/after/crowns.jpg) · [Sand Hills](joinery/after/dunes.jpg) · [Same site at night](joinery/after/dunes-lantern.jpg) · [Gate at night](joinery/after/arcade-lantern.jpg) · [Orchard at night](joinery/after/corner-lantern.jpg)
 
-The open watch platform and copper-coloured cupola break up the skyline. Their cylindrical shafts still share the same round-window spacing. The dune ridges hold warm shadows by day. After dark, the foreground and distant sand look quite similar. The pass-through arch is dark beside the windows. The recording shows vegetation briefly remaining at the former footprint during a drag. It also shows a small cottage losing both front windows when the arch takes most of that wall.
+The open watch platform and copper-coloured cupola break up the skyline. Their cylindrical shafts still share the same round-window spacing. The dune ridges hold warm shadows by day. After dark, the foreground and distant sand look quite similar. Vegetation briefly remains at the former footprint during a drag. In the first pass, a small cottage lost both front windows to the arch. The latest pass fits narrower automatic windows when space permits.
 
 ## Connected construction
 
@@ -23,7 +48,7 @@ The open watch platform and copper-coloured cupola break up the skyline. Their c
 
 The inline pair reads as one long roof while retaining two dormers. The dark valley terminates at the lower eave of the host. Narrow or steep receiving roofs, oblique angles and hip intersections can still show independent trim. In the gate study, the first projecting floor hid the masonry arch. The revised front wall now frames the stone path through the whole building. Tests cast rays through both axes and into the solid shoulders. The gate cannot yet be sculpted into an arbitrary courtyard.
 
-## Cottage styles and garden edges
+## Earlier checkpoint · cottage styles and garden edges
 
 [Watch the 32-second build](cottage/study/play.mp4) · [Open the finished house](cottage/study/after/workshop.jpg) · [Import its save](cottage/study/worlds/workshop.json)
 

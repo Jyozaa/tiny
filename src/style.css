@@ -528,6 +528,8 @@ body[data-grabbing='lift'] [data-grip='lift'] {
 }
 .zones {
   display: flex;
+  flex-wrap: wrap;
+  max-width: min(480px, 84vw);
   align-items: center;
   gap: 3px;
   margin: 3px 0 4px;
@@ -617,10 +619,6 @@ body[data-grabbing='height'] [data-size='height'] {
     border-right: 0;
   }
 }
-.zones {
-  flex-wrap: wrap;
-  max-width: min(410px, 84vw);
-}
 .compact small {
   display: block;
   max-width: 260px;
@@ -672,4 +670,29 @@ body[data-grabbing='height'] [data-size='height'] {
     0 0 0 1px #38362a,
     inset 0 0 0 1px #38362a;
   pointer-events: none;
+}
+/* Fit the whole construction strip on one row when there is room. */
+.compact label:has([data-prop='shapeTogether']) {
+  min-height: 30px;
+  font-size: 13px;
+  justify-content: center;
+}
+@media (max-width: 560px) {
+  .compact .zones:has([data-do='extend']) button {
+    flex-basis: 21%;
+    padding-inline: 4px;
+  }
+  .compact .zones [data-do='extend'] {
+    order: -1;
+  }
+  .compact .zones:has([data-do='extend']) button:nth-child(-n + 3) {
+    order: -2;
+  }
+  .compact .zones:has([data-do='extend']) button[data-do='windows'] {
+    flex-basis: 28%;
+  }
+  .compact .zones button[data-do='extend'] {
+    border: 0;
+    border-radius: 14px;
+  }
 }

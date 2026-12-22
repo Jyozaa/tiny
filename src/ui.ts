@@ -1,3 +1,4 @@
+import { sharedRidge } from './docking'
 import { canCarve } from './carve'
 import { towers, type TowerStyle } from './tower'
 import { paints, bindWheel } from './paint'
@@ -89,6 +90,14 @@ function inspector(a: Item, detail: boolean, e: Editor) {
         .join('') +
       '</div>'
   }
+  const ridgeControls =
+    a.kind === 'Cottage' &&
+    !e.group.size &&
+    (detail || e.region === 'Roof') &&
+    !a.flat &&
+    sharedRidge(a, e.stage.field).size > 1
+      ? toggle('shapeTogether', 'Shape shared ridge', e.shapeTogether)
+      : ''
   if (!detail && (building(a) || boundary(a))) {
     if (building(a))
       html +=
@@ -111,6 +120,7 @@ function inspector(a: Item, detail: boolean, e: Editor) {
         btn('paint', 'Paint building', undefined, '', 'Paint') +
         (a.kind === 'Cottage' ? btn('extend', 'Extend', undefined, '', '+ Wing') : '') +
         '</div>' +
+        ridgeControls +
         (e.facadeTool === 'Carve'
           ? '<small>Click a wall to cut an arch. Drag out for width and up for height.</small>'
           : '') +
@@ -122,6 +132,7 @@ function inspector(a: Item, detail: boolean, e: Editor) {
   if (building(a)) {
     const tower = a.kind === 'Tower'
     html +=
+      ridgeControls +
       range('angle', 'Rotate', a.angle, -360, 360, 1) +
       range('w', tower ? 'Diameter' : 'Width', a.w, 1.8, 12) +
       (!tower ? range('d', 'Depth', a.d, 1.8, 12) : '') +
@@ -150,6 +161,17 @@ function inspector(a: Item, detail: boolean, e: Editor) {
       html += select('carve', 'Carve through', a.carve ?? 'None', ['None', 'Front', 'Side'])
       if (a.carve)
         html +=
+          toggle('recess', 'Recessed gate', a.cutDepth !== undefined) +
+          (a.cutDepth !== undefined
+            ? range(
+                'cutDepth',
+                'Gate depth',
+                a.cutDepth,
+                0.35,
+                (a.carve === 'Front' ? a.d : a.w) - 0.51,
+                0.01,
+              ) + toggle('cutBack', 'Opposite face', !!a.cutBack)
+            : '') +
           range('cutOffset', 'Arch position', a.cutOffset ?? 0, -1, 1, 0.01) +
           range(
             'cutWidth',
@@ -547,6 +569,7 @@ export function ui(e: Editor) {
         'curve',
         'thickness',
         'cutOffset',
+        'cutDepth',
         'cutWidth',
         'wear',
         'cutHeight',
@@ -570,7 +593,8 @@ export function ui(e: Editor) {
     else if (k === 'towerStyle') {
       e.tower = v as TowerStyle
       e.cancel()
-    } else if (k === 'environment') e.landscape = v as Landscape
+    } else if (k === 'shapeTogether') e.shapeTogether = c
+    else if (k === 'environment') e.landscape = v as Landscape
     else if (k === 'node') {
       e.node = n - 1
       e.mark()
@@ -605,6 +629,7 @@ export function ui(e: Editor) {
         else bays[k.slice(3)] = v as 'Window'
         e.edit({ bays })
       } else if (k === 'carve') e.edit({ carve: v === 'None' ? undefined : (v as Item['carve']) })
+      else if (k === 'recess') e.edit({ cutDepth: c ? 0.86 : undefined })
       else if (k === 'closed') e.edit({ closed: c })
       else if (k === 'passage') e.edit({ passage: c, lift: c ? Math.max(2.55, e.item.lift) : 0 })
       else if (k === 'lift') e.edit({ lift: n, passage: !!e.item.passage && n >= 1.8 })

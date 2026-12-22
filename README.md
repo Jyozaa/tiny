@@ -2,7 +2,11 @@
 
 Build a miniature countryside and watch it during a Pomodoro session. A new profile opens directly into an empty meadow. Existing profiles return to their saved world. The game uses WebGL 2 and runs locally with no account or remote asset requests.
 
-Open **Worlds → Landscape** to choose Open Meadow, Woodland, Snowy Forest, Castle Grounds, Hillside, Village Outskirts, Lakeside or Autumn Grove. Choose **New meadow** or **Create world**. **Cottage example** and **New village** add separate furnished examples.
+Open **Worlds → Landscape** to choose Open Meadow, Woodland, Snowy Forest, Castle Grounds, Hillside, Village Outskirts, Lakeside, Autumn Grove or Sand Hills. Choose **New meadow** or **Create world**. **Cottage example** and **New village** add separate furnished examples.
+
+[Watch a roof join, a gate carving and the colour wheel](docs/joinery/play.mp4) · [Import the Sand Hills gatehouse](docs/joinery/worlds/dunes.json) · [Try the connected cottages](docs/joinery/worlds/seam.json)
+
+![A gatehouse between a belfry and a round keep in Sand Hills](docs/joinery/after/dunes.jpg)
 
 [Cottage comparison and current review](docs/visual-quality-review.md) · [Development handoff](docs/implementation-progress.md)
 
@@ -39,6 +43,12 @@ The self-contained production site is generated in `dist/`. Serve its contents a
 | Inspect or move | Choose the pointer. Click a structure or landscape object to inspect it. Drag it across the land. |
 | Choose a cottage | Select **Cottage** and hover over the meadow to preview a house. **Mix** starts with Orchard and varies later placements. Pick Orchard, Rose, Slate, Mill, Hazel or Clay to stay with a style. Each is editable after placement. |
 | Place | Choose a cottage or tower. Click for a preset or drag between opposite corners to draw a live footprint. Use **Repeat** for a row of buildings. Select a cottage and choose **+ Wing** to attach a lower roof on the side facing the pointer. |
+| Join roofs | Drag a cottage up to another. Matching gable ends share a ridge. Side slopes can share a gutter. Use Q for a quarter turn and bring a lower gable into the long side of another to form a valley. Look for the join label during the drag. Hold Shift after starting the move to bypass the catch. |
+| Shape a shared ridge | Select one section and choose **Roof**. Rise, bow and overhang apply to the continuous run by default. Clear **Shape shared ridge** to change one section. Drag a house away to separate it. |
+| Carve | On a house near ground level choose **Carve**. Click the desired centre on any wall or drag out for width and up for height. In **Details** adjust the arch or enable **Recessed gate** and set **Gate depth** and **Opposite face**. Choose **Carve through → None** to fill it back in. |
+| Place a window | Choose **Windows**. Click a bare bay or drag a fitting across its wall and up or down within its storey. Shift aligns it with nearby openings. **Done** returns to building controls. |
+| Choose colours and wear | Select **Paint**, then wall, roof, shutters, door, frames, timber or trim. Drag on the wheel and adjust brightness or pick an exact colour. **Details → Weathering** controls worn surfaces, exposed stones and chips around the base. |
+| Build a tower | Choose **Tower** and select Spire, Battlement, Watchtower or Belfry. Change the top of an existing tower in **Details → Roof**. The crenellated top is called Parapet there. |
 | Group | After selecting one item, Cmd/Ctrl-click others to toggle membership. Drag a member, use R to turn around the active item or change compatible finishes. Duplicate a group, then click the destination. Esc cancels placement. Delete removes the selected group, including linked descendants. |
 | Link | Move, resize or rotate the parent to carry its new wings. Move or turn a wing directly to release it, or use **Details → Detach wing**. Deleting a parent leaves its wings in place. |
 | Shape a building | Hold Alt for finer handle movement. Click a wall, roof or foundation, or choose **Shape**, **Roof** or **Base**. Drag a handle or focus it with Tab and use the arrows. Shape moves individual sides, height and rotation. Towers use diameter. Roof controls rise, bow and overhang. Base controls elevation and rotation. R turns by 15 degrees. |
@@ -116,17 +126,24 @@ npm test
 npm run build
 npm run e2e
 node scripts/save-roundtrip.mjs
+ART_DIR=/tmp/briar-review node scripts/construction.mjs --art
+ART_DIR=/tmp/briar-review node scripts/gameplay.mjs --workshop
+ART_DIR=/tmp/glen-review node scripts/gameplay.mjs --joins
+ART_DIR=/tmp/glen-scenes node scripts/construction.mjs --construct seam valley corner portico arcade crowns dunes
+ART_DIR=/tmp/briar-review/sites node scripts/landscapes.mjs --study
+ART_DIR=/tmp/briar-review/cottage node scripts/gameplay.mjs --cottage
+ART_DIR=/tmp/briar-review/fixtures node scripts/construction.mjs --construct wings terraces bower ford limits
+```
+
+Historical performance commands are kept separately. The current gameplay pass skips these.
+
+```sh
 node scripts/benchmark.mjs
 node scripts/benchmark.mjs --workloads
 node scripts/benchmark.mjs --scenes
 node scripts/benchmark.mjs --dense
 node scripts/benchmark.mjs --sites
 node scripts/lens.mjs
-ART_DIR=/tmp/briar-review node scripts/construction.mjs --art
-ART_DIR=/tmp/briar-review node scripts/gameplay.mjs --workshop
-ART_DIR=/tmp/briar-review/sites node scripts/landscapes.mjs --study
-ART_DIR=/tmp/briar-review/cottage node scripts/gameplay.mjs --cottage
-ART_DIR=/tmp/briar-review/fixtures node scripts/construction.mjs --construct wings terraces bower ford limits
 node scripts/resources.mjs
 node scripts/endurance.mjs
 ```

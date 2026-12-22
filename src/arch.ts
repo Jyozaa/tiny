@@ -15,6 +15,7 @@ export function vault(
   stone: Tint,
   id: string,
   spandrel = true,
+  mouth = 0,
 ) {
   const n = arcSegments(r)
   const arc = (i: number, side: number, outer = 0, front = 0) => {
@@ -30,6 +31,7 @@ export function vault(
     const c = tone(stone, 0.88 + 0.12 * Math.sin(i * 7.91))
     b.face(arc(i, 1), arc(i + 1, 1), arc(i + 1, -1), tone(c, 0.67), arc(i, -1))
     for (const side of [-1, 1]) {
+      if (mouth && side !== mouth) continue
       const a = arc(i, side),
         d = arc(i + 1, side)
       if (spandrel)

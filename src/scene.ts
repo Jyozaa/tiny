@@ -209,6 +209,8 @@ export class Stage {
                         a.wear,
                         a.carve,
                         a.cutOffset,
+                        a.cutDepth,
+                        a.cutBack,
                         a.cutWidth,
                         a.form,
                         JSON.stringify(a.fittings),

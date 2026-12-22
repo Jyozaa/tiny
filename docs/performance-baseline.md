@@ -46,3 +46,5 @@ Performance testing stopped at the user's request. The last AC control, collecte
 The roof, arch and paint checkpoint was checked with gameplay cases only. No new performance runs were requested or made.
 
 Tower, terrain, lighting and weathering work has gameplay and visual evidence only. The historical timing comparisons do not cover these changes.
+
+Shared ridge editing and the recessed gate were verified with construction gestures, geometry checks, captures and save round trips. Performance testing remains paused by request.

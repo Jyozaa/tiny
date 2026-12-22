@@ -75,6 +75,8 @@ const item = point.extend({
   wear: z.number().min(0).max(1).optional(),
   crown: z.enum(['Watchtower', 'Belfry']).optional(),
   carve: z.enum(['Front', 'Side']).optional(),
+  cutDepth: z.number().min(0.35).max(12).optional(),
+  cutBack: z.boolean().optional(),
   cutOffset: z.number().min(-1).max(1).optional(),
   cutWidth: z.number().min(0.75).max(6).optional(),
   cutHeight: z.number().min(1.15).max(6).optional(),

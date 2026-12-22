@@ -1028,8 +1028,9 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
     }
   }
   if (cut) {
-    carve(b, l, cut, bottom, sand, (masonry ? 0.101 : 0.029) + offset)
-    for (const side of [-1, 1])
+    const lamp = carve(b, l, cut, bottom, sand, (masonry ? 0.101 : 0.029) + offset, a.door ?? a.shutters)
+    if (lamp) lights.push(lamp)
+    for (const side of cut.mouth ? [cut.mouth] : [-1, 1])
       for (let x = -cut.radius; x <= cut.radius + 0.2; x += 0.38) {
         const z = (cut.depth / 2 + 0.48) * side
         treads.push(cut.across ? globalPoint(a, z, -cut.center - x) : globalPoint(a, cut.center + x, z))

@@ -70,6 +70,18 @@ const scenarios = {
     await plant('Tree', -6.37, 0.27)
     await stroke('Flowers', [2.9, 3.64], [4.1, 2.87])
   },
+  portico: async ({ house, stroke }) => {
+    await house(
+      -2.62,
+      -1.82,
+      2.62,
+      1.82,
+      { wear: 0.82, carve: 'Front', cutWidth: 1.96, cutHeight: 2.13, recess: true, cutDepth: 0.84 },
+      false,
+      'Orchard cottage',
+    )
+    await stroke('Dirt', [0, 1.72], [0.23, 3.02], [1.43, 4.8], [3.38, 5.51])
+  },
   corner: async ({ click, at, done, turn }) => {
     await click('Cottage')
     await click('Orchard cottage')
@@ -319,6 +331,7 @@ async function construct(name) {
       bower: [-0.32, 0.34, -1, 'Morning'],
       ford: [0.46, 0.5, -1, 'Afternoon'],
       lane: [0.42, 0.32, -1, 'Afternoon'],
+      portico: [0.44, 0.29, -1, 'Afternoon'],
       corner: [0.69, 0.63, -1, 'Afternoon'],
       crowns: [0.26, 0.31, 0, 'Afternoon'],
       dunes: [0.46, 0.29, 0, 'Afternoon'],
@@ -361,6 +374,7 @@ async function construct(name) {
         ford: 0,
         lane: 3,
         limits: 3,
+        portico: 1,
         corner: 2,
         crowns: 4,
         dunes: 3,
@@ -449,6 +463,7 @@ try {
           'seam',
           'valley',
           'arcade',
+          'portico',
           'corner',
           'crowns',
           'dunes',
