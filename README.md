@@ -4,6 +4,8 @@ Build a miniature countryside and watch it during a Pomodoro session. A new prof
 
 Open **Worlds → Landscape** to choose Open Meadow, Woodland, Snowy Forest, Castle Grounds, Hillside, Village Outskirts, Lakeside or Autumn Grove. Choose **New meadow** or **Create world**. **Cottage example** and **New village** add separate furnished examples.
 
+[Cottage comparison and current review](docs/visual-quality-review.md) · [Development handoff](docs/implementation-progress.md)
+
 [See the workshop review, comparisons, saves and recording](docs/workshop.md)
 
 ![A cottage placed in Snowy Forest](docs/workshop/sites/snowy-forest-built.jpg)
@@ -41,7 +43,7 @@ The self-contained production site is generated in `dist/`. Serve its contents a
 | Change the roof | Double-click the roof to toggle a parapet. **Details → Roof** offers gable, hip, offset and lean-to profiles for cottages. Details also controls surface and colours. |
 | Make a passage | Choose **Details → Archway** on a cottage to lift it onto an open vault. For a boundary gate, draw a path across a stone wall at least 2.15 units high. Low walls leave an open gap. |
 | Dress the facade | Double-click a bay to cycle its details or use **Details → Openings**. Each label identifies the side, storey and bay from the ground up. Choose a window, door at ground level, lantern, blank or automatic treatment. Obscured bays are suppressed. |
-| Fit a detail | Alt-click a facade or double-click to cycle and open its fitting controls. Drag to another bay, change proportions, choose a window lattice or door arch, or restore automatic treatment. Door thresholds stay on the ground floor. |
+| Fit a detail | Alt-click a facade or double-click to cycle and open its fitting controls. Drag along a cottage wall, hold Shift during the drag to align, change proportions, choose a window lattice or door arch, or restore automatic treatment. Door thresholds stay on the ground floor. |
 | Landscape | Choose Raise, Lower, Level, Smooth or Restore. Set strength, radius and falloff. Hold to build up the stroke. Smooth samples the starting neighbourhood. Restore blends toward the original landscape. Pond carves a water basin. |
 | Erase | Under Tree choose Erase, then Plants, Flowers, Grass, Paths or Boundaries. Only Grass leaves a clearing mask. Restore or paint flowers over cleared ground. |
 | Plant | The tree tool offers green and flowering trees, rose bushes, wildflowers, rocks and a clearing brush. Drag to paint or erase vegetation. |
@@ -90,7 +92,7 @@ The TypeScript app uses Vite, Three.js and a small DOM interface. It has no comp
 | actions, context, crossing | Group transforms, local stroke edits, entrance and fitting constraints, bridges and stairs |
 | editor, grips, spatial, ui, icons | Pointer capture, terrain ray intersection, projected handles, transient world edits, committed edits and accessible HTML controls |
 | field | Spatial bins, sampled Catmull-Rom curves, heights, path coverage, shorelines, building foundations and reserved stair approaches |
-| design, architecture, arch, roof, join, mesh | Footprints, linked wing transforms, facade bays, vaults, masonry courses, beams, overlapping tile courses, curved sections and convex volume cuts assembled into indexed vertex-colour batches |
+| design, architecture, facade, arch, roof, join, mesh | Footprints, linked wing transforms, facade bays, vaults, masonry courses, beams, overlapping tile courses, curved sections and convex volume cuts assembled into indexed vertex-colour batches |
 | garden, trees, flower, shape | Terrain tiles, boundaries, rounded crowns, seeded branching, wildflowers and swept cross sections |
 | weather, light, reflection | Shared wind, material shaders and a mirrored pond camera |
 | daylight, atmosphere | Linear-light interpolation, sky dome, hemisphere fill, sun shadows and four local lights |
@@ -129,4 +131,4 @@ The [workshop review](docs/workshop.md) describes the current release. Historica
 
 ## Limits
 
-The editing area is bounded. Fittings snap to facade bays. Joins follow local rules. Crossings work best with enough run for the change in height and a gentle curve. Walls and roofs use exterior shells with local convex cuts. Highly intersecting curved roofs, identical coplanar surfaces and extreme slopes can still produce imperfect joins. Moving a building updates its structure and nearby obstacles live. Ground cover and contact colour settle at release. The closest pond elevation gets a reduced-resolution reflection. Other elevations and low quality use a sky approximation. The camera samples its path and checks clearance each frame. Dense or unusual scenes can still obscure a subject. Very large scenes, long strokes and world changes can take longer than a frame.
+The editing area is bounded. Free placements keep their relative position on a cottage wall. Tower fittings still use bays. Joins follow local rules. Crossings work best with enough run for the change in height and a gentle curve. Walls and roofs use exterior shells with local convex cuts. Highly intersecting curved roofs, identical coplanar surfaces and extreme slopes can still produce imperfect joins. Moving a building updates its structure and nearby obstacles live. Ground cover and contact colour settle at release. Up to two pond elevations get reduced-resolution reflections. Other elevations and low quality use a sky approximation. The camera samples its path and checks clearance each frame. Dense or unusual scenes can still obscure a subject. Very large scenes, long strokes and world changes can take longer than a frame.

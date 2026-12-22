@@ -1,7 +1,8 @@
+import { dimensions, skin, courseBlocks, type Reveal } from './facade'
 import { landing, conflict } from './crossing'
-import { entrance, layout, boundFit, type Fitting } from './context'
+import { entrance, layout, boundFit, sillLift, type Fitting } from './context'
 import { arcade as supports } from './arch'
-import { bays as bayCount, floors, address as slot } from './design'
+import { bays as bayCount, floors } from './design'
 import { hull, trim, adjacent } from './join'
 import { pitched, topAt, ridge, bow, clay } from './roof'
 import * as T from 'three'
@@ -31,11 +32,17 @@ function opening(
   z: number,
   type: string,
   span: number,
-  rand: () => number,
+  seed: number,
   lit: boolean,
   style: Fitting['style'] = 'Auto',
+  sy = 1,
 ) {
-  const oak = a.frames ?? a.timber ?? '#896e56',
+  const owner = b.parts.at(-1)!.id
+  const rand = random(seed)
+  const size = dimensions(a, type === 'Door', span, seed, style)
+  rand() // dimensions consumes the first draw in version one
+  const recess = a.kind === 'Tower' ? 0 : a.finish === 'Masonry' ? 0.219 : 0.144
+  const oak = a.frames ?? a.timber ?? '#79543c',
     sand = a.trim ?? '#d8c8af'
   if (type === 'Blank') return
   if (type === 'Lantern') {
@@ -43,24 +50,25 @@ function opening(
     return
   }
   if (type === 'Door') {
-    const w = Math.min(0.412, span * 0.29),
-      h = 1.025 + rand() * 0.074
-    const rise = style === 'Segmental' || (style === 'Auto' && a.seed % 3 === 0) ? 0.66 : 1
+    const w = size.half,
+      h = size.height,
+      rise = size.rise / w
     const boards = a.door ?? (a.finish === 'Lime' || a.seed % 2 ? a.shutters : '#906446')
-    b.box(x, y + h * 0.5, z, w * 2, h, 0.13, shadow)
+    b.box(x, y + h * 0.5, z - recess, w * 2, h, 0.13, shadow)
     for (let i = 0; i < 7; i++) {
       const u = ((i - 3) * w) / 3.5,
         v = h + rise * Math.sqrt(w * w - u * u)
       b.box(
         x + u,
         y + v / 2,
-        z + 0.065,
+        z + 0.065 - recess,
         w * (0.258 + rand() * 0.02),
         v,
         0.075,
         tone(boards, 0.87 + rand() * 0.23),
       )
     }
+    b.part(owner + ':arch', 'stone', 0.103)
     for (let i = 0; i < 11; i++) {
       const t = ((i + 0.5) * Math.PI) / 11
       b.stone(
@@ -68,7 +76,7 @@ function opening(
         x + (w + 0.072) * Math.cos(t),
         y + h + (rise * w + 0.072) * Math.sin(t),
         z + 0.05,
-        0.17,
+        i === 5 ? 0.218 : 0.173,
         (w + 0.12) * 0.284 * Math.hypot(Math.sin(t), rise * Math.cos(t)),
         0.25,
         tone(sand, 0.76 + 0.24 * rand()),
@@ -76,6 +84,7 @@ function opening(
       )
     }
     for (const j of [-1, 1]) {
+      b.part(owner + ':jamb' + ':' + j, 'stone', 0.091)
       for (let i = 0; i < 4; i++)
         b.stone(
           i + j,
@@ -87,47 +96,51 @@ function opening(
           0.24,
           tone(sand, 0.83 + 0.22 * rand()),
         )
-      b.box(x - w * 0.65, y + 0.61 + j * 0.37, z + 0.116, w * 0.63, 0.055, 0.04, iron)
+      b.part(owner + ':hinge' + ':' + j, 'timber', 0.135)
+      b.box(x - w * 0.65, y + 0.61 + j * 0.37, z + 0.116 - recess, w * 0.63, 0.055, 0.04, iron)
     }
     // A wedge-shaped hood shields the threshold on roomy walls.
-    if (span > 1.39 && a.h / floors(a) > 2.14 && a.kind !== 'Tower') {
+    if (span > 1.39 && a.h / floors(a) > 2.14 * sy && a.kind !== 'Tower') {
       for (const side of [-1, 1]) {
         const u = x + side * 0.54
         b.beam(new V(u, y + 1.39, z + 0.05), new V(u, y + 1.72, z + 0.48), 0.072, 0.078, oak, 5)
         b.box(u, y + 1.74, z + 0.308, 0.084, 0.083, 0.66, oak)
       }
       b.box(x, y + 1.838, z + 0.264, 1.29, 0.097, 0.75, oak, 0, 0.26)
-      for (let k = -3; k <= 3; k++)
-        b.box(
-          x + k * 0.185,
-          y + 1.916,
-          z + 0.29,
-          0.182,
-          0.071,
-          0.78,
-          tone(a.roof, 0.78 + rand() * 0.24),
-          0,
-          0.26,
-        )
+      b.part(owner + ':hood', 'tile', 0.181)
+      for (let row = 0; row < 3; row++)
+        for (let k = -3; k <= 3; k++)
+          b.box(
+            x + k * 0.185,
+            y + 1.916 - row * 0.066 + 0.066,
+            z + 0.29 + (row - 1) * 0.244,
+            0.182,
+            0.071,
+            0.293,
+            tone(a.roof, 0.69 + rand() * 0.42),
+            0,
+            0.19,
+          )
     }
-    b.blob(x + w * 0.58, y + 0.76, z + 0.133, 0.056, 0.056, 0.053, '#dfad41')
+    b.part(owner + ':latch', 'timber', 0.166)
+    b.blob(x + w * 0.58, y + 0.76, z + 0.133 - recess, 0.056, 0.056, 0.053, '#dfad41')
     if (span > 1.54) lantern(b, l, x + w + 0.29, y + 1.42, z + 0.09)
     return
   }
   // Choose a family of casements per house. Narrow reveals lose their shutters first.
   const stone = a.finish === 'Masonry' || a.kind === 'Tower'
-  const w = Math.min(stone ? 0.434 : a.seed % 3 === 1 ? 0.648 : 0.586, span * 0.463)
-  const h = (stone ? 0.836 : a.seed % 3 === 1 ? 0.725 : 0.803) + 0.04 * rand()
+  const w = size.half * 2,
+    h = size.height
   const v = y + 1.034
   const surround = a.frames ?? (stone ? sand : oak)
   const sill = v - h / 2 - 0.078
-  const shutters = !stone && span > w + 0.76 && rand() > 0.2
+  const shutters = !stone && span > w + 0.626 && rand() > 0.2
   // Shadowed reveal, projecting drip edge, and separate sill brackets.
   b.box(x, v + h / 2 + 0.094, z + 0.089, w + 0.287, 0.062, 0.239, tone(surround, 1.13))
   for (const side of [-1, 1])
     b.box(x + side * w * 0.4, sill - 0.071, z + 0.077, 0.076, 0.138, 0.159, tone(surround, 0.81))
-  b.box(x, v, z, w + 0.131, h + 0.13, 0.067, shadow)
-  l.box(x, v, z + 0.039, w, h, 0.023, lit ? '#596568' : '#343844')
+  b.box(x, v, z - recess, w + 0.131, h + 0.13, 0.067, shadow)
+  l.box(x, v, z + 0.039 - recess, w, h, 0.023, lit ? '#596568' : '#343844')
   for (const j of [-1, 1]) {
     b.box(x + j * (w / 2 + 0.029), v, z + 0.065, stone ? 0.118 : 0.082, h + 0.06, 0.168, surround)
     b.box(
@@ -159,6 +172,22 @@ function opening(
       }
     }
   }
+  if (recess) {
+    // Rebate the fixed casement into the reveal. The shutter hinges and
+    // drip edge stay on the exterior face.
+    for (const j of [-1, 1]) {
+      b.box(
+        x + j * (w / 2 - 0.013),
+        v,
+        z - recess * 0.5 + 0.022,
+        0.042,
+        h + 0.026,
+        recess + 0.068,
+        tone(oak, 0.75),
+      )
+      b.box(x, v + j * (h / 2 - 0.011), z - recess * 0.5 + 0.022, w, 0.045, recess + 0.068, tone(oak, 0.88))
+    }
+  }
   if (stone && span > 1) {
     // Shallow relieving arch with a keyed crown above the lintel.
     for (let k = -3; k <= 3; k++) {
@@ -184,12 +213,13 @@ function opening(
         const lo = Math.max(-w / 2, (-h / 2 - offset) / 1.41),
           hi = Math.min(w / 2, (h / 2 - offset) / 1.41)
         if (hi <= lo) continue
-        const point = (u: number, d: number) => new V(x + sign * u, v + offset + 1.41 * u + d, z + 0.058)
-        b.face(point(lo, -0.011), point(hi, -0.011), point(hi, 0.011), '#403c36', point(lo, 0.011))
+        const point = (u: number, d: number) =>
+          new V(x + sign * u, v + offset + 1.41 * u + d, z + 0.058 - recess)
+        b.face(point(lo, -0.008), point(hi, -0.008), point(hi, 0.008), '#584c3f', point(lo, 0.008))
       }
   } else {
-    b.box(x, v, z + 0.065, 0.029, h, 0.056, oak)
-    b.box(x, v + 0.062, z + 0.066, w, 0.032, 0.055, oak)
+    b.box(x, v, z + 0.065 - recess, 0.029, h, 0.056, oak)
+    b.box(x, v + 0.062, z + 0.066 - recess, w, 0.032, 0.055, oak)
   }
   if (!stone && span > 1.18 && rand() > 0.63) {
     b.part('box:' + b.parts.at(-1)!.id, 'timber', 0.185)
@@ -254,7 +284,7 @@ function climber(b: Batch, x: number, y: number, z: number, height: number, seed
 }
 
 export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
-  const oak = a.timber ?? '#896e56',
+  const oak = a.timber ?? '#79543c',
     sand = a.trim ?? '#d8c8af'
   const lights: T.Vector3[] = []
   const treads: { x: number; z: number }[] = []
@@ -308,6 +338,7 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
   const ruin = !tower && a.form === 'Ruin' && a.flat
   const terrace = !tower && a.form === 'Terrace' && a.flat
   const open = !tower && (a.form === 'Terrace' || a.form === 'Porch')
+  const inset = Math.min(0.221, w * 0.24, d * 0.24)
   if (ruin) {
     // Broken courses step down toward the entrance. Individual blocks
     // carry through the full wall thickness so both faces remain visible.
@@ -355,17 +386,10 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
           b.beam(new V(x, h - 0.57, z), new V(x - sign * 0.54, h - 0.075, z), 0.069, 0.064, oak, 5)
       }
   } else if (!tower) {
-    b.box(
-      0,
-      (coreTop - bottom) / 2,
-      0,
-      w + offset,
-      coreTop + bottom,
-      d + offset,
-      masonry ? tone(a.wall, 0.81) : a.wall,
-    )
+    b.box(0, (coreTop - bottom) / 2, 0, w - 2 * inset, coreTop + bottom, d - 2 * inset, shadow)
     b.part('plinth', 'stone')
-    b.box(0, (0.38 - bottom) / 2, 0, w + 0.045, 0.38 + bottom, d + 0.045, '#baa890')
+    b.box(0, -bottom / 2 - 0.004, 0, w - 0.04, bottom, d - 0.04, '#998877')
+    b.box(0, h - 0.045, 0, w - 0.02, 0.09, d - 0.02, a.wall)
   }
   if (arcade && !open && !ruin) supports(b, w, d, depth, sand)
   if (tower) {
@@ -401,16 +425,18 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
       .flat()
       .filter((o) => o.kind !== 'Blank' && a.fittings?.[o.id]?.along !== undefined)
     const clear = (x: number, pad: number) => moved.every((o) => Math.abs(o.x - x) > o.half + pad)
-    const rows = Math.ceil(((masonry ? h : 0.38) + bottom) / 0.305)
-    const average = ((masonry ? h : 0.38) + bottom) / rows
-    const course = (j: number) =>
-      average * (j + (j > 0 && j < rows ? 0.25 * Math.sin(a.seed + 4.55 * j) : 0)) - bottom
-    for (let j = 0; j < rows; j++) {
-      const row = course(j + 1) - course(j),
-        v = course(j) + row * 0.5
-      b.part('stone' + i + ':' + j, 'stone', 0.09 * (j / rows))
-      const r = random(a.seed + i * 9123 + j * 235)
-      if (tower) {
+    const holes: Reveal[] = []
+    const storeys: Reveal[][] = Array.from({ length: levels }, () => [])
+    if (tower) {
+      const rows = Math.ceil(((masonry ? h : 0.38) + bottom) / 0.305)
+      const average = ((masonry ? h : 0.38) + bottom) / rows
+      const course = (j: number) =>
+        average * (j + (j > 0 && j < rows ? 0.25 * Math.sin(a.seed + 4.55 * j) : 0)) - bottom
+      for (let j = 0; j < rows; j++) {
+        const row = course(j + 1) - course(j),
+          v = course(j) + row * 0.5
+        b.part('stone' + i + ':' + j, 'stone', 0.09 * (j / rows))
+        const r = random(a.seed + i * 9123 + j * 235)
         // Vary the arc lengths while sharing both endpoints across each joint.
         const seam = (k: number) =>
           (tau / sides) * (k + (j % 2) * 0.5 + 0.145 * Math.sin(a.seed + j * 3.7 + (tau * k * 9) / sides))
@@ -433,45 +459,6 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
           tone(a.wall, (0.768 + r() * 0.315) * (j === 0 ? 0.78 : 1)),
           (r() - 0.5) * 0.014,
         )
-      } else {
-        const count = Math.ceil(width / (0.568 + 0.094 * Math.sin(a.seed + j * 2.23))),
-          bw = width / count
-        for (let k = 0; k < count + (j % 2); k++) {
-          const shift = (l: number) =>
-            l <= 0 || l >= count + (j % 2)
-              ? 0
-              : Math.min(0.162, bw * 0.27) * Math.sin(l * 243.73 + j * 4.8 + a.seed)
-          const short = j % 2 && (k === 0 || k === count)
-          if (v < -0.12 && !arcade) {
-            const along = -width / 2 + bw * (k + (j % 2 ? 0 : 0.5))
-            const point = globalPoint(
-              a,
-              along * Math.cos(t) + z * Math.sin(t),
-              z * Math.cos(t) - along * Math.sin(t),
-            )
-            const ground = f.height(point) - y
-            if (v < ground - row) continue
-            if (v - row * 0.5 < ground && ground < -0.43) {
-              b.box(along, v, z + 0.05, bw + 0.018, row + 0.12, 0.31, tone(sand, 0.78))
-            }
-          }
-          b.stone(
-            a.seed + i * 131 + j * 41 + k * 17,
-            -width / 2 +
-              (shift(k) + shift(k + 1)) * 0.5 +
-              bw * (k + (j % 2 ? 0 : 0.5) + (short ? (k ? -0.25 : 0.25) : 0)),
-            v,
-            z,
-            bw * (short ? 0.5 : 1) - 0.009 + shift(k + 1) - shift(k),
-            row - 0.006 - r() * 0.004,
-            0.127 + r() * 0.056,
-            tone(masonry ? a.wall : sand, (0.734 + 0.347 * r()) * (v < 0.2 ? 0.74 : 1)).lerp(
-              new T.Color('#778057'),
-              v < 0.31 ? 0.19 : 0,
-            ),
-            (r() - 0.5) * 0.016,
-          )
-        }
       }
     }
     b.part('frame' + i, tower ? 'stone' : 'timber', 0.095)
@@ -484,25 +471,29 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
     } else {
       if (jetty) {
         b.part('jetty' + i, 'lime', 0.083)
-        b.box(
-          0,
-          (split + h) * 0.5,
-          z + jetty * 0.5 - 0.009,
-          width,
-          h - split,
-          jetty + 0.024,
-          tone(a.wall, 1.04),
-        )
+        for (const sign of [-1, 1])
+          b.box(
+            sign * (width / 2 - 0.034),
+            (split + h) / 2,
+            z + jetty / 2,
+            0.068,
+            h - split,
+            jetty + 0.014,
+            a.wall,
+          )
+        b.box(0, h - 0.036, z + jetty / 2, width, 0.072, jetty + 0.024, a.wall)
         b.part('joists' + i, 'timber', 0.077)
         b.box(0, split - 0.086, z + jetty, width + 0.15, 0.167, 0.169, tone(oak, 0.87))
         b.box(0, split + 0.026, z + jetty + 0.022, width + 0.21, 0.047, 0.193, tone(oak, 1.21))
         for (let j = 0; j <= bayCount(a, i); j++) {
           const x = (j / bayCount(a, i) - 0.5) * (width - 0.17)
-          b.box(x, split - 0.15, z + jetty * 0.5, 0.16, 0.17, jetty + 0.36, oak)
-          b.beam(new V(x, split - 0.57, z), new V(x, split - 0.18, z + jetty + 0.05), 0.12, 0.13, oak, 6)
+          if (clear(x, 0.1)) {
+            b.box(x, split - 0.15, z + jetty * 0.5, 0.16, 0.17, jetty + 0.36, oak)
+            b.beam(new V(x, split - 0.57, z), new V(x, split - 0.18, z + jetty + 0.05), 0.12, 0.13, oak, 6)
+          }
           if (clear(x, 0.14)) b.box(x, (split + h) / 2, z + jetty, 0.13, h - split, 0.13, oak)
         }
-        if (!moved.length) {
+        if (!moved.some((o) => o.id % 10 === 1)) {
           b.box(0, split + 0.321, z + jetty, width, 0.078, 0.148, tone(oak, 1.12))
           const n = bays * 2
           for (let j = 0; j < n; j++) {
@@ -521,8 +512,9 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
       for (const sign of [-1, 1]) {
         b.box(sign * (width * 0.5 - 0.04), h * 0.5, z, 0.117, h, 0.118, oak)
         for (let j = 0; j < h / 0.35 - 1; j++)
-          if (j < 2 || a.finish !== 'Timber')
-            b.box(
+          if ((j < 2 || a.finish !== 'Timber') && clear((sign * width) / 2, 0.285))
+            b.stone(
+              a.seed + j + i,
               sign * (width * 0.5 - 0.091),
               j * 0.35 + 0.17,
               z,
@@ -535,6 +527,17 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
       for (let j = 1; j <= levels; j++)
         if (j === levels || a.finish === 'Timber')
           b.box(0, (h * j) / levels - 0.063, z + jetty, width + 0.11, 0.106, 0.143, masonry ? sand : oak)
+      if (a.finish === 'Timber') {
+        b.part('sole' + i, 'timber', 0.06)
+        let left = -width / 2
+        for (const door of rowsOfLights[0].filter((o) => o.kind === 'Door').sort((a, b) => a.x - b.x)) {
+          const right = door.x - door.half + 0.082
+          if (right > left) b.box((left + right) / 2, 0.398, z + 0.017, right - left, 0.091, 0.165, oak)
+          left = door.x + door.half - 0.082
+        }
+        if (width / 2 > left)
+          b.box((left + width / 2) / 2, 0.398, z + 0.017, width / 2 - left, 0.091, 0.165, oak)
+      }
       if (!a.flat) {
         const high = (x: number) =>
           topAt(a, x * Math.cos(t) + z * Math.sin(t), z * Math.cos(t) - x * Math.sin(t))
@@ -652,10 +655,11 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
         climber(b, x - 0.098, soil.y - y - 0.03, z + 0.129, (height + y - soil.y) * 0.57, a.seed + i + 47)
       }
     }
-    for (let k = 0; k < bays; k++) {
+    const owners = Math.max(bays, ...rowsOfLights.map((row) => row.length))
+    for (let k = 0; k < owners; k++) {
       const x = -width / 2 + (k + 0.5) * span
       b.part('brace' + i + ':' + k, 'timber', 0.09)
-      if (a.finish === 'Timber' && k && !tower && clear(x - span * 0.5, 0.21)) {
+      if (a.finish === 'Timber' && k && k < bays && !tower && clear(x - span * 0.5, 0.21)) {
         const grain = random(a.seed + i * 907 + k * 23)
         const post = x - span * 0.5
         if (span > 1.4)
@@ -683,25 +687,30 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
           0.094,
           tone(oak, 0.9 + grain() * 0.17),
         )
-        for (let j = 1; j <= levels; j++)
+        for (let j = 1; j <= levels; j++) {
+          if ((jetty && j === 1) || split < 2.17 || span < 1.32) continue
+          const top = split * j - 0.072
+          const face = z + (j > 1 ? jetty : 0) + 0.022
+          // Curved knees run from the post into the plate, outside
+          // the head of the adjacent casement.
           for (const sign of [-1, 1]) {
-            const v = (j * h) / levels
-            if (span < 1.44 || (j < levels && (k + j + a.seed) % 2)) continue
-            if (sign === 1)
-              b.box(x - span * 0.5, v - 0.415, z + 0.066, 0.037, 0.037, 0.025, tone(oak, 0.56))
-            b.beam(
-              new V(x - span * 0.5, v - 0.413, z + 0.035),
-              new V(x - span * 0.5 + sign * 0.319, v - 0.06, z + 0.035),
-              0.06 + grain() * 0.011,
-              0.12,
-              tone(oak, 0.91 + grain() * 0.15),
-            )
+            const reach = Math.min(span * 0.37, 0.76)
+            const at = (u: number) =>
+              new V(post + sign * reach * (1 - Math.cos(u)), top - reach * (1 - Math.sin(u)), face)
+            const shade = tone(oak, 0.89 + grain() * 0.22)
+            for (let k = 0; k < 4; k++) {
+              const a = at((k * Math.PI) / 8),
+                c = at(((k + 1) * Math.PI) / 8)
+              b.beam(a, c, 0.09, 0.106, shade)
+            }
           }
+          b.box(post, top - 0.55, face + 0.051, 0.036, 0.036, 0.018, tone(oak, 0.44))
+        }
       }
       for (let j = 0; j < levels; j++) {
         const v = (j * h) / levels
         const fixture = rowsOfLights[j][k]
-        if (fixture.kind === 'Blank') continue
+        if (!fixture || fixture.kind === 'Blank') continue
         const x = tower ? 0 : fixture.x,
           span = tower ? width : fixture.span
         const z = (tower ? 0 : (i % 2 ? w : d) * 0.5 + offset) + (j ? jetty : 0)
@@ -714,7 +723,7 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
           )
         const narrow = near.length > 0 && jambBlocked(0.57)
         if (narrow && jambBlocked(0.29)) continue
-        const index = slot(a, tower ? i / 7 : i, k, j)
+        const index = fixture.id
         let type = fixture.kind
         if (type === 'Door') {
           const run = Math.min(4.6, Math.max(0.65, y - f.height(globalPoint(a, xx, zz)) + 0.6))
@@ -754,14 +763,31 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
         const adjusted =
           fit &&
           boundFit(
-            fit.along === undefined ? fit : { ...fit, x: 0 },
-            narrow ? 0.79 : tower ? 1.12 : fit.along !== undefined ? Math.max(span, 1.68) : span,
+            tower ? fit : { ...fit, x: 0 },
+            narrow ? 0.79 : tower ? 1.12 : fit.along !== undefined ? Math.max(span, 2) : width / bays,
             h / levels,
             type === 'Door',
           )
-        const sillOffset = type === 'Window' ? Math.max(0, h / levels - 2.12) * 0.37 : 0
+        const sillOffset = type === 'Window' ? sillLift(h / levels) : 0
         const left = b.xyz.length,
           pane = l.xyz.length
+        const openingSpan = narrow ? 0.79 : tower ? 1.12 : span
+        if (!tower && (type === 'Window' || type === 'Door')) {
+          const door = type === 'Door'
+          const dims = dimensions(a, door, openingSpan, a.seed + index * 7189, fit?.style)
+          const sy = adjusted?.height ?? 1,
+            sx = adjusted?.width ?? 1
+          const center = v + sillOffset + (adjusted?.y ?? 0) + (door ? 0 : 1.034)
+          const cut = {
+            x: x + (adjusted?.x ?? 0),
+            half: dims.half * sx,
+            bottom: door ? v : center - (dims.height * sy) / 2,
+            spring: center + dims.height * sy * (door ? 1 : 0.5),
+            rise: dims.rise * sy,
+          }
+          holes.push(cut)
+          storeys[j].push(cut)
+        }
         opening(
           b,
           l,
@@ -770,10 +796,11 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
           v + sillOffset,
           z + delta,
           type,
-          narrow ? 0.79 : tower ? 1.12 : span,
-          random(a.seed + index * 7189),
+          openingSpan,
+          a.seed + index * 7189,
           lit,
           fit?.style,
+          adjusted?.height,
         )
         if (adjusted) {
           // Transform the whole local assembly, including the sill, glass,
@@ -837,6 +864,64 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
               s % 2 ? sand : '#c9ae8b',
             )
           }
+        }
+      }
+    }
+    if (!tower) {
+      const mortar = masonry ? tone(a.wall, 0.63) : a.wall
+      for (let level = 0; level < levels; level++) {
+        b.part('skin' + i + ':' + level, masonry ? 'stone' : 'lime', 0.06)
+        skin(
+          b,
+          storeys[level],
+          width + 2 * offset,
+          level ? split * level : -bottom,
+          split * (level + 1),
+          z + (level ? jetty : 0),
+          mortar,
+          inset,
+        )
+      }
+      holes.sort((a, b) => a.x - b.x)
+      const high = masonry ? h : 0.38
+      // Grow the footing down from a fixed datum so terrain changes
+      // do not shuffle the exposed courses above it.
+      const course = (j: number) => j * 0.262 + 0.037 * Math.sin(a.seed + 4.55 * j)
+      for (let j = -Math.ceil((bottom + 0.04) / 0.262); j < Math.ceil((high + 0.04) / 0.262); j++) {
+        const low = Math.max(-bottom, course(j)),
+          top = Math.min(high, course(j + 1))
+        const v = (low + top) / 2,
+          row = top - low
+        if (row < 0.042) continue
+        b.part('stone' + i + ':' + j, 'stone', 0.09 * Math.max(0, v / high))
+        for (const block of courseBlocks(width, a.seed + i * 131, j, low, top, holes)) {
+          const along = (block.left + block.right) / 2
+          const bw = block.right - block.left
+          if (v < -0.12 && !arcade) {
+            const point = globalPoint(
+              a,
+              along * Math.cos(t) + z * Math.sin(t),
+              z * Math.cos(t) - along * Math.sin(t),
+            )
+            if (top < f.height(point) - y - 0.11) continue
+          }
+          const key = a.seed + i * 131 + j * 41 + block.key * 17
+          const stone = random(Math.imul(key, 2654435761))
+          const damp = v < 0.25 ? 0.16 : 0
+          b.stone(
+            key,
+            along,
+            v,
+            z,
+            bw - 0.009,
+            row - 0.006,
+            0.127 + stone() * 0.063,
+            tone(masonry ? a.wall : sand, (0.76 + 0.34 * stone()) * (1 - damp)).lerp(
+              new T.Color('#778057'),
+              damp,
+            ),
+            (stone() - 0.5) * 0.022,
+          )
         }
       }
     }
@@ -1058,29 +1143,53 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
         }
         roof.box(face + 0.087, sill + 0.32, along, 0.062, 0.53, 0.046, oak)
         roof.box(face + 0.09, sill + 0.39, along, 0.045, 0.031, span - 0.19, oak)
-        const runIn = Math.min(reach * 1.35, face - ridge(a))
-        roof.box(
-          face - runIn * 0.5 + 0.085,
-          top + 0.075,
-          along,
-          runIn + 0.28,
-          0.117,
-          span + 0.14,
-          oak,
-          -0.19,
+        // Follow the roof bed to its intersection with a shallow shed
+        // plane. The top of each cheek shares the fascia's exact gradient.
+        const slope = Math.min(0.19, (p / (run - ridge(a))) * 0.25)
+        let runIn = 0
+        while (
+          runIn < face - ridge(a) &&
+          topAt(a, face - runIn, along) - bow(a, along) < top + slope * runIn + 0.06
         )
-        for (let k = 0; k < 4; k++)
+          runIn += 0.04
+        const cap = (u: number) => top + slope * u
+        const angle = -Math.atan(slope)
+        const length = Math.hypot(1, slope)
+        for (const sign of [-1, 1]) {
+          const z = along + sign * (span / 2 - 0.06)
+          const at = (u: number, y: number) => new V(face - u, y, z)
+          roof.face(
+            at(0, sill + 0.53),
+            at(runIn, sill + 0.53),
+            at(runIn, cap(runIn)),
+            tone(a.wall, 0.84),
+            at(0, top),
+          )
+          roof.beam(at(0, top - 0.04), at(runIn, cap(runIn) - 0.04), 0.104, 0.105, oak)
+        }
+        const step = (runIn + 0.19) / 5
+        roof.box(
+          face - (runIn - 0.19) / 2,
+          cap((runIn - 0.19) / 2),
+          along,
+          step * 5 * length,
+          0.108,
+          span + 0.17,
+          oak,
+          angle,
+        )
+        for (let k = 0; k < 5; k++)
           for (let j = -2; j <= 2; j++) {
-            const u = ((k + 0.5) * (runIn + 0.29)) / 4 - 0.22
+            const u = (k + 0.5) * step - 0.19
             roof.box(
               face - u,
-              top + 0.149 + u * 0.193,
-              along + (j * (span + 0.14)) / 5,
-              (runIn + 0.29) * 0.26,
-              0.067,
-              (span + 0.14) * 0.199,
-              tone(tile, 0.83 + random(a.seed + k * 5 + j)() * 0.32),
-              -0.23,
+              cap(u) + 0.084,
+              along + (j * (span + 0.17)) / 5,
+              step * length + 0.025,
+              0.069,
+              (span + 0.17) * 0.196,
+              tone(tile, 0.79 + random(Math.imul(a.seed + k * 5 + j, 27331))() * 0.42),
+              angle + 0.068,
             )
           }
       }

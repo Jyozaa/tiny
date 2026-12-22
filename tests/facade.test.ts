@@ -1,0 +1,88 @@
+import { expect, it } from 'vitest'
+import { Mesh, Raycaster, Vector3 } from 'three'
+import { make, createWorld, schema, globalPoint } from '../src/world'
+import { courseBlocks, skin } from '../src/facade'
+import { positionFit, defaultFit, layout, entrance } from '../src/context'
+import { Batch, dispose } from '../src/mesh'
+import { solid } from '../src/light'
+import { Field } from '../src/field'
+import { architecture } from '../src/architecture'
+import { facadeSlot } from '../src/grips'
+
+it('retains joints through an extension and only cuts the blocks touching a reveal', () => {
+  const cut = { x: 0.3, half: 0.425, bottom: 0.55, spring: 1.33, rise: 0 }
+  const row = (w: number, holes: (typeof cut)[]) => courseBlocks(w, 423, 2, 0.6, 0.84, holes)
+  const wall = row(5, [])
+  const wide = row(7, [])
+  for (const b of wall.slice(0, -1)) {
+    expect(wide[b.key].left).toBeCloseTo(b.left - 1)
+    expect(wide[b.key].right).toBeCloseTo(b.right - 1)
+  }
+  const split = row(5, [cut])
+  expect(split.filter((b) => b.left < -0.4)).toContainEqual(wall[0])
+  expect(split.every((b) => b.right <= cut.x - cut.half || b.left >= cut.x + cut.half)).toBe(true)
+  expect(courseBlocks(5, 423, 2, 0.2, 0.4, [cut])).toEqual(wall)
+})
+
+it('leaves a true curved opening below the arch and intact spandrels above', () => {
+  const b = new Batch()
+  skin(b, [{ x: 0, half: 0.4, bottom: 0, spring: 1, rise: 0.4 }], 4, 0, 2, 0, '#ffffff', 0.2)
+  const face = b.mesh(solid)
+  const hits = (x: number, y: number) =>
+    new Raycaster(new Vector3(x, y, 1), new Vector3(0, 0, -1)).intersectObject(face).length
+  expect(hits(0, 1.29)).toBe(0)
+  expect(hits(0.36, 1.29)).toBeGreaterThan(0)
+  expect(hits(0.2, 0.1)).toBe(0)
+  expect(hits(-0.52, 0.2)).toBeGreaterThan(0)
+  dispose(face)
+})
+
+it('puts the actual pane behind the outer surface with no intervening stone or plaster', () => {
+  for (const finish of ['Timber', 'Masonry', 'Lime'] as const) {
+    const a = make('Cottage', 0, 0, {
+      seed: 14,
+      finish,
+      w: 5,
+      h: 2.62,
+      bays: { 0: 'Window' },
+      fittings: { 0: { ...defaultFit, along: -0.27, style: 'Cross' } },
+    })
+    const obj = architecture(a, new Field([a]))
+    obj.updateMatrixWorld()
+    const ray = new Raycaster(new Vector3(-1.24, obj.position.y + 1.31, 5), new Vector3(0, 0, -1))
+    const hit = ray.intersectObject(obj)[0]
+    expect((hit.object as Mesh).material).toHaveProperty('name', 'glass')
+    expect(hit.point.z).toBeLessThan(a.d / 2 - 0.06)
+    dispose(obj)
+  }
+})
+
+it('resolves manual contacts and reserves a free fitting even if the owner bay disappears', () => {
+  const a = make('Cottage', 0, 0, {
+    seed: 4,
+    w: 6,
+    angle: 37,
+    bays: { 30: 'Window', 10: 'Door' },
+    fittings: { 10: { ...defaultFit, along: 0 } },
+  })
+  const fit = positionFit(a, 30, { ...defaultFit, along: 0.04 }, -1)
+  expect(fit.along! * a.w).toBeGreaterThan(1.12)
+  a.fittings![30] = fit
+  const shrunk = { ...a, w: 3.9, fittings: { ...a.fittings, 30: { ...fit, along: 0.32 } } }
+  const saved = schema.parse(JSON.parse(JSON.stringify({ ...createWorld(), items: [shrunk] }))).items[0]
+  const row = layout(saved, 0, 0, -1)
+  expect(row.find((o) => o.id === 30)?.kind).toBe('Window')
+  const hit = globalPoint(saved, 0.32 * saved.w, saved.d / 2)
+  expect(facadeSlot(saved, hit.x, 1, hit.z).id).toBe(30)
+  expect(entrance(saved, new Field([saved]))).toBe(-1)
+})
+
+it('keeps legacy offsets and dormant bays until a player explicitly relocates them', () => {
+  const a = make('Cottage', 0, 0, {
+    w: 6,
+    fittings: { 0: { ...defaultFit, x: 0.1 }, 30: { ...defaultFit, x: 0.12 } },
+  })
+  expect(layout(a, 0, 0, -1)[0].x).toBeCloseTo(-2.15)
+  expect(layout({ ...a, w: 3 }, 0, 0, -1).some((o) => o.id === 30)).toBe(false)
+  expect(layout(a, 0, 0, -1)[3].x).toBeCloseTo(2.37)
+})

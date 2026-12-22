@@ -99,8 +99,8 @@ const response: Record<string, string> = {
  float glint=pow(1.-abs(dot(worldN,ray)),3.);
  vec3 reflected=reflect(ray,worldN);
  float horizon=smoothstep(-.36,.28,reflected.y+.21*(mottling(vSurface*2.)-.5));
- vec3 scenery=mix(vec3(.048,.076,.064)*skyTint,skyAt(reflected)*.23,horizon);
- outgoingLight=outgoingLight*.68+scenery*(.96+glint+.36*mottling(vSurface*4.))*(1.-dark);
+ vec3 scenery=mix(vec3(.091,.116,.106)*skyTint,skyAt(reflected)*.34,horizon);
+ outgoingLight=outgoingLight*.68+scenery*(.9+glint+.49*mottling(vSurface*4.))*(1.-dark);
  outgoingLight=mix(outgoingLight,mix(vec3(.043,.045,.059),vec3(2.52,1.29,.38),warmth),pow(dark,2.2));
  `,
   solid: `

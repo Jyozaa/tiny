@@ -1,8 +1,8 @@
 import { conflict } from './crossing'
 import { Field } from './field'
 import { family, duplicate, transform, alter, erase, type Eraser, type LineAction } from './actions'
-import { defaultFit, entrance, layout, type Fitting } from './context'
-import { footprint, wing, style, revise, without } from './design'
+import { defaultFit, entrance, layout, positionFit, boundFit, type Fitting } from './context'
+import { footprint, wing, floors, style, revise, without } from './design'
 import { spatialDrag, constrain } from './spatial'
 import type { Region } from './grips'
 import * as T from 'three'
@@ -10,6 +10,7 @@ import { projectGrips, reshape, facadeSlot, type Grip } from './grips'
 import { Stage } from './scene'
 import {
   History,
+  angle,
   brush,
   boundary,
   building,
@@ -35,6 +36,8 @@ import { command, reconcile } from './clock'
 
 type Drag = {
   slot?: number
+  projectFit?: (ray: T.Ray, snap: boolean) => Item | undefined
+  snap?: boolean
   mode: 'fit' | 'orbit' | 'pan' | 'move' | 'draw' | 'place'
   sx: number
   sy: number
@@ -96,9 +99,15 @@ export class Editor {
     const a = this.item,
       id = this.opening
     if (!a || id === undefined) return
-    const fittings = { ...a.fittings, [id]: { ...(a.fittings?.[id] ?? defaultFit), ...change } }
-    if (preview) this.show({ ...a, fittings })
-    else this.edit({ fittings })
+    const auto = entrance(a, this.stage.field)
+    const fit = { ...(a.fittings?.[id] ?? defaultFit), ...change }
+    // A manual position pins an automatic door or window before the
+    // contextual entrance is recomputed.
+    const bays = { ...a.bays }
+    if (fit.along !== undefined) bays[id] ??= id === auto ? 'Door' : 'Window'
+    const fittings = { ...a.fittings, [id]: positionFit({ ...a, bays }, id, fit, auto) }
+    if (preview) this.show({ ...a, bays, fittings })
+    else this.edit({ bays, fittings })
   }
   lineAction(op: LineAction) {
     const a = this.item
@@ -401,6 +410,7 @@ export class Editor {
     while (g.children.length) dispose(g.children[0])
   }
   cancel() {
+    if (this.drag?.mode === 'fit') this.opening = this.drag.slot
     if (this.placing) this.message = ''
     this.placing = undefined
     this.restore()
@@ -782,19 +792,62 @@ export class Editor {
     }
     if (mode === 'fit' && item && this.hit) {
       const p = this.hit.point
-      this.drag.slot = facadeSlot(item, p.x, p.y - this.stage.field.base(item).y, p.z).id
+      const slot = facadeSlot(item, p.x, p.y - this.stage.field.base(item).y, p.z)
+      this.drag.slot = slot.id
+      if (item.kind === 'Cottage') this.drag.projectFit = this.fittingPlane(item, p, slot)
     }
     if (item && mode === 'draw') this.show(item)
+  }
+  // Project on the initial contact plane, never on the moving shutter,
+  // hood or recessed pane. Preserve the offset from the pointer to the pivot.
+  fittingPlane(a: Item, p: T.Vector3, slot: ReturnType<typeof facadeSlot>) {
+    const { id, side, level } = slot,
+      width = side % 2 ? a.d : a.w
+    const t = angle(a) + (side * Math.PI) / 2
+    const plane = new T.Plane().setFromNormalAndCoplanarPoint(new V(Math.sin(t), 0, Math.cos(t)), p)
+    const tangent = new V(Math.cos(t), 0, -Math.sin(t))
+    const auto = entrance(a, this.stage.field)
+    const row = layout(a, side, level, auto)
+    const owner = row.find((o) => o.id === id)
+    if (!owner || owner.kind === 'Blank') return
+    const door = owner.kind === 'Door'
+    const base = a.fittings?.[id] ?? defaultFit
+    const original = boundFit(base, owner.span, a.h / floors(a), door)
+    const bays = { ...a.bays, [id]: owner.kind }
+    return (ray: T.Ray, snap: boolean) => {
+      const point = ray.intersectPlane(plane, new V())
+      if (!point) return
+      const delta = point.sub(p)
+      const x = owner.x + delta.dot(tangent)
+      const along = snap
+        ? row.reduce((best, o) => (Math.abs(o.anchor - x) < Math.abs(best - x) ? o.anchor : best), 0)
+        : x
+      const fit = {
+        ...base,
+        x: 0,
+        along: clamp(along / width, -0.5, 0.5),
+        y: door || snap ? 0 : clamp(original.y + delta.y, -0.5, 0.5),
+      }
+      const adjusted = boundFit(fit, 2, a.h / floors(a), door)
+      const moved = positionFit({ ...a, bays }, id, { ...fit, y: adjusted.y }, auto)
+      return { ...a, bays, fittings: { ...a.fittings, [id]: moved } }
+    }
   }
   movedItem(d: Drag, p: Point): Item {
     const a = d.item!
     if (d.mode === 'fit' && d.slot !== undefined) {
       const obj = this.stage.object(a)
       const hit = obj && this.ray.intersectObject(obj, true)[0]
-      if (!hit || !obj) return a
-      const h = hit.point.y - obj.position.y
-      if (h < 0.1 || h > a.h) return a
-      const slot = facadeSlot(a, hit.point.x, h, hit.point.z)
+      const h = hit && obj ? hit.point.y - obj.position.y : -1
+      const slot = hit && h >= 0.1 && h <= a.h ? facadeSlot(a, hit.point.x, h, hit.point.z) : undefined
+      if (
+        d.projectFit &&
+        (!slot || (slot.side === Math.floor(d.slot / 100) && slot.level === d.slot % 10))
+      ) {
+        this.opening = d.slot
+        return d.projectFit(this.ray.ray, !!d.snap) ?? a
+      }
+      if (!slot) return a
       const type = a.bays[d.slot] ?? (entrance(a, d.field) === d.slot ? 'Door' : 'Window')
       if (
         (type === 'Door' && slot.level) ||
@@ -878,6 +931,7 @@ export class Editor {
       }
       return
     }
+    if (d.mode === 'fit') d.snap = e.shiftKey
     const dx = e.clientX - d.sx,
       dy = e.clientY - d.sy
     if (Math.hypot(dx, dy) > 4) d.moved = true

@@ -132,7 +132,10 @@ export class Stage {
       if (old) {
         const outgoing = new Set<string>()
         if (!this.reduced && !tile && same) {
-          this.assembly.bind(obj, old.obj)
+          // Position the active shell, glazed panes and cuts together.
+          // Interpolating unequal course topologies tears the wall on a drag.
+          if (live && building(live) && id === live.id) this.assembly.tracks.delete(old.obj)
+          else this.assembly.bind(obj, old.obj)
           const a = previous?.get(id),
             b = this.committed?.get(id)
           if (!live && a && b && a !== b && building(a)) {
@@ -155,6 +158,9 @@ export class Stage {
       obj.userData.id = id
       this.objects.set(id, { obj, key })
       this.scene.add(obj)
+      // Input can arrive after undo/cancel but before the next render.
+      // Raycasts must see the restored object's real world transform.
+      if (!tile) obj.updateMatrixWorld()
     }
     // Compute entrances first so boundaries, plants share their clearance.
     for (const a of f.items.filter(building)) {

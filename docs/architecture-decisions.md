@@ -3,3 +3,11 @@
 ## Recovery
 
 Keep the recovered work in its own commit. Compare against that exact code. Reuse the existing Field index, scene keys, merged Batch draws, assembly addresses and explicit support links. Retain the saved version 1 bay keys as identities. Optional facade coordinates already exist on disk. Resolve legacy offsets when deriving the layout, avoiding mass changes during load. Keep dormant overrides. No new dependencies.
+
+## Milestone 1 · openings and masonry
+
+The final obstruction test feeds a list of reveals per floor into src/facade.ts. Glazing sits behind a cut exterior skin with jamb and sill returns. The segmented head uses the same rise as the door boards. A recessed core closes sight lines. This remains an exterior model. Tower bodies still use the original curved construction. Batch groups keep the same material draw structure.
+
+Bed joints are keyed to the finished floor and lateral joints to the left corner. Split blocks retain the parent colour and shape. Terrain can add courses below the datum. Extending the left edge still shifts the pattern in world space. Automatic roof course counts and bay divisions can change discretely.
+
+Dragging projects onto the plane of the original contact with a preserved grab offset. The same row keeps its owner ID across bay boundaries. Shift after starting the drag aligns to automatic centres. Neighbouring manual openings reserve intervals. An undersized facade can temporarily hide a conflicting choice. Only free placements remain active beyond the current bay count. No save rewrite. Active geometry bypasses the assembly interpolator to avoid tweening incompatible cut vertices. A replacement mesh updates its world transform before another pointer event can pick it.

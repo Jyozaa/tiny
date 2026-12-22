@@ -25,7 +25,7 @@ export function topAt(a: Item, x: number, z: number) {
 
 export function clay(a: Item) {
   const c = color(a.roof)
-  return c.clone().lerp(color(c.b > c.r ? '#817e73' : '#997b69'), 0.34)
+  return c.clone().lerp(color(c.b > c.r ? '#817e73' : '#997b69'), 0.21)
 }
 export function bow(a: Item, z: number) {
   return Math.min(0.068, a.d * 0.012) * Math.max(0, 1 - ((2 * z) / a.d) ** 2)
@@ -58,17 +58,32 @@ export function pitched(a: Item, b: Batch) {
         const z = k * strip - length / 2
         b.face(point(t, z), point(t, z + strip), point(u, z + strip), '#856452', point(u, z))
       }
-      for (const edge of [-1, 1])
+      // A continuous timber bargeboard below the overhanging clay verge.
+      for (const edge of [-1, 1]) {
         b.box(
           peak + sign * reach * (u + t) * 0.5,
-          (y0 + y1) * 0.5 + 0.04,
+          (y0 + y1) * 0.5 - 0.018,
           edge * length * 0.5,
           len + 0.047,
           0.173,
           0.137,
-          '#96765c',
+          a.timber ?? '#77513b',
           rot,
         )
+        const start = point(t, edge * (length / 2 + 0.088), 0.139)
+        const end = point(u, edge * (length / 2 + 0.088), 0.173)
+        const shade = tone(tile, 0.91 + 0.18 * Math.sin(i * 73 + a.seed))
+        b.part('verge' + sign + ':' + edge + ':' + i, 'tile', 0.12)
+        b.beam(start, end, 0.1, 0.188, shade)
+        // Close the outer course to the timber even at steep pitches.
+        b.face(
+          start,
+          end,
+          end.clone().add(new V(0, -0.163, 0)),
+          tone(shade, 0.67),
+          start.clone().add(new V(0, -0.127, 0)),
+        )
+      }
       const r = random(a.seed + 137 * i + sign * 7281)
       for (let k = 0; k < cols + (i % 2); k++) {
         // Adjacent shingles share the same perturbed joint.
@@ -82,14 +97,14 @@ export function pitched(a: Item, b: Batch) {
           z1 = seam(k + 1) - 0.004
         const mid = (z0 + z1) * 0.5,
           v = 0.135 + r() * 0.028
-        const c = tone(tile, 0.765 + r() * 0.443),
+        const c = tone(tile, 0.716 + r() * 0.536),
           lip = tone(c, 0.53 + r() * 0.155)
         b.part('tile' + sign + ':' + i + ':' + k, 'tile', 0.11 + 0.14 * (1 - u) + k * 0.003)
         const A = point(t, z0, 0.088),
           B = point(t, z1, 0.088),
           C = point(u + ((r() - 0.5) * 0.063) / rows, z1, v),
           D = point(u, z0, v)
-        const E = point(u + (0.071 + 0.085 * r()) / rows, mid, v + 0.001)
+        const E = point(u + (0.134 + 0.068 * r()) / rows, mid, v + 0.001)
         const normal = new V(-Math.sin(rot), Math.cos(rot), 0)
         // Consistent winding on both slopes prevents inverted lighting on double-sided tiles.
         if (sign > 0) {
@@ -105,7 +120,8 @@ export function pitched(a: Item, b: Batch) {
       }
     }
     b.part('eave' + sign, 'timber', 0.07)
-    b.box(sign * run, a.h - 0.018, 0, 0.116, 0.135, length + 0.12, '#846349')
+    b.box(sign * run, a.h, 0, 0.134, 0.188, length + 0.12, a.timber ?? '#704936')
+    b.box(sign * (run + 0.061), a.h + 0.058, 0, 0.046, 0.042, length + 0.164, '#a07a52')
     for (let k = 0; k < cols; k += 2)
       b.box(
         sign * (run - 0.135),

@@ -1,4 +1,4 @@
-import { address, bays } from './design'
+import { address, bays, floors } from './design'
 import type { Field } from './field'
 import { building, clamp, globalPoint, inside, path, type Item } from './world'
 
@@ -12,6 +12,13 @@ export function entrance(a: Item, f: Field) {
   // entrance while their bay is outside the current facade.
   for (let i = 0; i < 4; i++)
     for (let k = 0; k < bays(a, i); k++) if (a.bays[address(a, i, k, 0)] === 'Door') return -1
+  if (
+    a.kind === 'Cottage' &&
+    Object.entries(a.fittings ?? {}).some(
+      ([id, fit]) => fit.along !== undefined && +id < 400 && +id % 10 === 0 && a.bays[id] === 'Door',
+    )
+  )
+    return -1
   const seat = globalPoint(a, -a.w / 2, 0)
   const attached =
     a.profile === 'Lean-to' &&
@@ -25,11 +32,17 @@ export function entrance(a: Item, f: Field) {
     const n = bays(a, i),
       width = i % 2 ? a.d : a.w,
       depth = i % 2 ? a.w : a.d
+    const front = !i && !attached
+    const centre = address(a, i, Math.floor(n / 2), 0)
+    const displaced =
+      front && a.fittings && !a.bays[centre] && layout(a, i, 0, centre)[Math.floor(n / 2)].kind === 'Blank'
     for (let k = 0; k < n; k++) {
       const id = address(a, i, k, 0)
       if (a.bays[id]) continue
+      if (a.fittings && a.kind === 'Cottage' && layout(a, i, 0, id)[k].kind !== 'Door') continue
       const x = ((k + 0.5) / n - 0.5) * width
-      let rank = (!attached && !i && k === Math.floor(n / 2) ? 3 : 0) - 0.27 * Math.abs(x) - 0.03 * i
+      let rank =
+        (front && k === Math.floor(n / 2) ? 3 : displaced ? 2.25 : 0) - 0.27 * Math.abs(x) - 0.03 * i
       const point = (s: number, u = 0) =>
         globalPoint(
           a,
@@ -85,15 +98,21 @@ export function boundFit(fit: Fitting, span: number, floor: number, door: boolea
   const half = door ? 0.68 : 0.56
   const width = Math.min(fit.width, Math.max(0.7, (span - 0.12) / (2 * half)))
   const free = Math.max(0, span / 2 - half * width - 0.07)
-  const height = Math.min(fit.height, (floor - 0.14) / (door ? 1.62 : 1.58))
+  const center = 1.034 + sillLift(floor)
+  const height = Math.max(
+    0.65,
+    Math.min(fit.height, door ? (floor - 0.14) / 1.67 : (floor - 0.17 - center) / 0.63),
+  )
   return {
     ...fit,
     width,
     height,
     x: door ? 0 : clamp(fit.x, -free, free),
-    y: door ? 0 : clamp(fit.y, -0.19, Math.max(0, floor - 0.21 - 1.034 - height * 0.57)),
+    y: door ? 0 : clamp(fit.y, 0.456 + height * 0.556 - center, floor - 0.165 - center - height * 0.63),
   }
 }
+
+export const sillLift = (floor: number) => Math.max(0, floor - 2.12) * 0.37
 
 // Keep version-one addresses as stable owners. A dragged fitting can occupy
 // any horizontal position across its wall. Manual openings reserve space
@@ -102,14 +121,26 @@ export function layout(a: Item, side: number, level: number, auto: number) {
   const width = side % 2 ? a.d : a.w,
     n = bays(a, side),
     span = width / n
-  const row = Array.from({ length: n }, (_, k) => {
+  // A free opening may outlive its original automatic bay after a resize.
+  // A legacy bay-only override still sleeps until its bay returns.
+  const keys = Array.from({ length: n }, (_, k) => k)
+  if (a.kind === 'Cottage' && a.fittings)
+    for (const [key, fit] of Object.entries(a.fittings)) {
+      const k = Math.floor((+key % 100) / 10)
+      if (fit.along !== undefined && +key === address(a, side, k, level) && k >= n) keys.push(k)
+    }
+  const row = keys.map((k) => {
     const id = address(a, side, k, level)
     const fit = a.fittings?.[id]
     const kind = a.bays[id] ?? (auto === id ? 'Door' : 'Window')
     const anchor = (k + 0.5 - n / 2) * span
-    const half = (kind === 'Door' ? 0.64 : kind === 'Lantern' ? 0.18 : 0.43) * (fit?.width ?? 1)
+    const manual = !!(a.bays[id] || fit)
+    const legacy =
+      fit && fit.along === undefined ? boundFit(fit, span, a.h / floors(a), kind === 'Door') : undefined
+    const half =
+      (kind === 'Door' ? 0.642 : kind === 'Lantern' ? 0.18 : 0.48) * (legacy?.width ?? fit?.width ?? 1)
     const free = Math.max(0, width * 0.5 - half - 0.14)
-    const x = fit?.along === undefined ? anchor : clamp(fit.along * width, -free, free)
+    const x = fit?.along === undefined ? anchor + (legacy?.x ?? 0) : clamp(fit.along * width, -free, free)
     return {
       id,
       kind,
@@ -120,15 +151,15 @@ export function layout(a: Item, side: number, level: number, auto: number) {
       priority:
         kind === 'Blank'
           ? 0
-          : kind === 'Door'
-            ? 5
-            : fit?.along !== undefined
-              ? 4
-              : a.bays[id] || fit
-                ? 3
-                : auto === id
-                  ? 2
-                  : 1,
+          : manual
+            ? kind === 'Door'
+              ? 5
+              : fit?.along !== undefined
+                ? 4
+                : 3
+            : auto === id
+              ? 2
+              : 1,
     }
   })
   const kept: typeof row = []
@@ -144,7 +175,36 @@ export function layout(a: Item, side: number, level: number, auto: number) {
     let margin = width / 2 - Math.abs(o.x)
     for (const q of kept)
       if (q !== o) margin = Math.min(margin, (Math.abs(q.x - o.x) + o.half - q.half) / 2)
-    o.span = Math.min(span, 2 * margin)
+    o.span = Math.min(span, (2 * margin) / (a.fittings?.[o.id]?.width ?? 1))
   }
   return row
+}
+
+// Clamp against other manual openings only. Infill can yield. A key stays
+// attached to the same opening even when its centre crosses another bay.
+export function positionFit(a: Item, id: number, fit: Fitting, auto: number) {
+  if (a.kind !== 'Cottage' || fit.along === undefined) return fit
+  const side = Math.floor(id / 100),
+    level = id % 10,
+    width = side % 2 ? a.d : a.w
+  const row = layout({ ...a, fittings: { ...a.fittings, [id]: fit } }, side, level, auto)
+  const self = row.find((o) => o.id === id)
+  if (!self) return fit
+  const limit = Math.max(0, width / 2 - self.half - 0.14)
+  let valid = [[-limit, limit]]
+  for (const other of row) {
+    if (other.id === id || other.priority < 3) continue
+    const gap = other.half + self.half + 0.026
+    valid = valid
+      .flatMap(([lo, hi]) => [
+        [lo, Math.min(hi, other.x - gap)],
+        [Math.max(lo, other.x + gap), hi],
+      ])
+      .filter(([lo, hi]) => hi >= lo)
+  }
+  const target = fit.along * width
+  const x = valid
+    .map(([lo, hi]) => clamp(target, lo, hi))
+    .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0]
+  return { ...fit, x: 0, along: (x ?? self.x) / width }
 }
