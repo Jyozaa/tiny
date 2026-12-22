@@ -1,3 +1,4 @@
+import { archCut, inMouth } from './carve'
 import { address, bays, floors } from './design'
 import type { Field } from './field'
 import { building, clamp, globalPoint, inside, path, type Item } from './world'
@@ -7,6 +8,7 @@ export const defaultFit: Fitting = { x: 0, y: 0, width: 1, height: 1, style: 'Au
 // Score a short corridor normal to the facade. A road grazing a corner
 // shouldn't win against an approach aligned with a clear entrance.
 export function entrance(a: Item, f: Field) {
+  const cut = archCut(a)
   if (a.passage || (a.form && a.form !== 'House')) return -1
   // Dormant manual overrides survive a resize but cannot suppress an
   // entrance while their bay is outside the current facade.
@@ -42,6 +44,7 @@ export function entrance(a: Item, f: Field) {
       const candidate = a.fittings && a.kind === 'Cottage' ? layout(a, i, 0, id)[k] : undefined
       if (candidate && candidate.kind !== 'Door') continue
       const x = candidate?.x ?? ((k + 0.5) / n - 0.5) * width
+      if (inMouth(cut, i, x, 0.94)) continue
       let rank =
         (front && k === Math.floor(n / 2) ? 3 : displaced ? 2.25 : 0) - 0.27 * Math.abs(x) - 0.03 * i
       const point = (s: number, u = 0) =>
@@ -198,18 +201,22 @@ export function positionFit(a: Item, id: number, fit: Fitting, auto: number) {
   const self = row.find((o) => o.id === id)
   if (!self) return fit
   const reserved = row.filter((o) => o.id !== id && o.priority >= 3)
+  const cut = archCut(a)
+  const obstacles: { x: number; half: number }[] = [...reserved]
+  if (cut && side % 2 === Number(cut.across) && (level * a.h) / floors(a) < cut.crown + 0.18)
+    obstacles.push({ x: (side < 2 ? 1 : -1) * cut.center, half: cut.radius + 0.28 })
   const target = fit.along * width
   const original = a.fittings?.[id]?.width ?? 1
   let scale = fit.width
   const unit = self.half / scale
-  if (scale > original && reserved.length) {
+  if (scale > original && obstacles.length) {
     // Grow in the current gap. Searching all gaps for the requested
     // width first could jump over a pinned door or suppress a window.
     let room = width / 2 - 0.14 - Math.abs(target)
-    for (const other of reserved) room = Math.min(room, Math.abs(target - other.x) - other.half - 0.026)
+    for (const other of obstacles) room = Math.min(room, Math.abs(target - other.x) - other.half - 0.026)
     scale = Math.min(scale, Math.max(original, room / unit))
   }
-  const x = nearestSpace(width, unit * scale, target, reserved)
+  const x = nearestSpace(width, unit * scale, target, obstacles)
   return { ...fit, width: scale, x: 0, along: (x ?? self.x) / width }
 }
 

@@ -11,6 +11,7 @@ export function vault(
   depth: number,
   stone: Tint,
   id: string,
+  spandrel = true,
 ) {
   const n = Math.max(13, Math.ceil(r * 10) * 2 + 1)
   const arc = (i: number, side: number, outer = 0, front = 0) => {
@@ -28,7 +29,8 @@ export function vault(
     for (const side of [-1, 1]) {
       const a = arc(i, side),
         d = arc(i + 1, side)
-      b.face(a, d, d.clone().setY(crown + 0.19), tone(stone, 0.82), a.clone().setY(crown + 0.19))
+      if (spandrel)
+        b.face(a, d, d.clone().setY(crown + 0.19), tone(stone, 0.82), a.clone().setY(crown + 0.19))
       const k = i === (n - 1) / 2 ? 0.233 : 0.157 + 0.014 * Math.cos(i * 5.71)
       const u = arc(i + 0.016, side, 0, 0.106),
         v = arc(i + 0.984, side, 0, 0.106)

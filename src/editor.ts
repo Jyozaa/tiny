@@ -1,7 +1,11 @@
+import type { PaintKey } from './paint'
+import { archCut, inMouth } from './carve'
+import { dock } from './docking'
 import { conflict } from './crossing'
+import { glass } from './light'
 import { Field } from './field'
 import { family, duplicate, transform, alter, erase, type Eraser, type LineAction } from './actions'
-import { defaultFit, entrance, layout, positionFit, boundFit, type Fitting } from './context'
+import { sillLift, defaultFit, entrance, layout, positionFit, boundFit, type Fitting } from './context'
 import { footprint, wing, floors, style, revise, without } from './design'
 import { spatialDrag, constrain } from './spatial'
 import type { Region, SizeKey } from './grips'
@@ -65,6 +69,8 @@ export class Editor {
   selected?: string
   group = new Set<string>()
   placing?: Item[]
+  paintKey: PaintKey = 'wall'
+  windowTool = false
   opening?: number
   node = 0
   eraser: Eraser = 'Plants'
@@ -476,6 +482,7 @@ export class Editor {
     this.midpoint = undefined
   }
   tool(k?: Kind) {
+    this.windowTool = false
     this.cancel()
     this.panel = ''
     this.detail = false
@@ -497,6 +504,7 @@ export class Editor {
     this.redraw()
   }
   select(a?: Item, region: Region = 'Shape') {
+    this.windowTool = false
     this.group.clear()
     this.opening = undefined
     this.node = 0
@@ -525,6 +533,15 @@ export class Editor {
         this.opening % 10,
         entrance(chosen, new Field(items, this.world.environment)),
       )
+      const cut = archCut(chosen)
+      const owner = row.find((o) => o.id === this.opening)
+      if (
+        cut &&
+        owner &&
+        ((this.opening % 10) * chosen.h) / floors(chosen) < cut.crown + 0.18 &&
+        inMouth(cut, Math.floor(this.opening / 100), owner.x, owner.half + 0.29)
+      )
+        problem = 'Leave space for the arch.'
       if (row.some((o) => o.priority >= 3 && o.kind === 'Blank')) problem = 'Leave space between openings.'
     }
     if (problem) {
@@ -751,7 +768,7 @@ export class Editor {
     }
     if (!building(a)) return a
     if (this.host) return wing(this.host, a, p)
-    return style(a, this.cottageStyle)
+    return dock(style(a, this.cottageStyle), this.world.items)
   }
   private regionAt(a?: Item): Region {
     if (!a || !building(a) || !this.hit) return 'Shape'
@@ -820,7 +837,11 @@ export class Editor {
           item &&
           building(item) &&
           this.hit &&
-          (e.altKey || (this.opening !== undefined && this.item === item))
+          (e.altKey ||
+            (this.item === item &&
+              (this.opening !== undefined ||
+                this.windowTool ||
+                (item.kind === 'Cottage' && (this.hit.object as T.Mesh).material === glass))))
         )
           mode = 'fit'
       }
@@ -847,6 +868,43 @@ export class Editor {
     if (mode === 'fit' && item && this.hit) {
       const p = this.hit.point
       const slot = facadeSlot(item, p.x, p.y - this.stage.field.base(item).y, p.z)
+      if (this.windowTool && item === this.item && item.kind === 'Cottage') {
+        const y = p.y - this.stage.field.base(item).y
+        if (y < 0 || y > item.h) {
+          this.drag = undefined
+          return
+        }
+        const auto = entrance(item, this.stage.field)
+        const row = layout(item, slot.side, slot.level, auto)
+        const width = slot.side % 2 ? item.d : item.w
+        const hit = row.find((o) => o.kind !== 'Blank' && Math.abs(o.x - slot.along * width) < o.half)
+        if (hit) slot.id = hit.id
+        else {
+          // Claim an unused address, even if the original bay has been
+          // dragged elsewhere. Never overwrite another manual fitting.
+          const owner = row
+            .filter((o) => o.kind === 'Blank' || (o.priority === 1 && o.kind === 'Window'))
+            .sort((a, b) => Math.abs(a.x - width * slot.along) - Math.abs(b.x - width * slot.along))[0]
+          const key =
+            owner?.id ??
+            Array.from({ length: 10 }, (_, k) => slot.side * 100 + 10 * k + slot.level).find(
+              (key) => !row.some((o) => o.id === key),
+            )
+          this.drag = undefined
+          if (key === undefined) return
+          this.opening = key
+          this.windowTool = false
+          const floor = item.h / floors(item)
+          const next = this.fitted(
+            { ...item, bays: { ...item.bays, [key]: 'Window' } },
+            key,
+            { along: slot.along, y: clamp(y - slot.level * floor - 1.034 - sillLift(floor), -0.5, 0.5) },
+            auto,
+          )
+          this.replace(next)
+          return
+        }
+      }
       this.drag.slot = slot.id
       if (item.kind === 'Cottage') this.drag.projectFit = this.fittingPlane(item, p, slot)
     }
@@ -929,7 +987,7 @@ export class Editor {
     }
     if (d.mode === 'place') {
       if (this.host) return wing(this.host, a, p)
-      if (building(a)) return d.moved ? footprint(a, d.start, p) : a
+      if (building(a)) return d.moved ? dock(footprint(a, d.start, p), this.world.items) : a
       return { ...a, ...p }
     }
     const x = p.x - d.start.x,
@@ -938,7 +996,13 @@ export class Editor {
       const points = a.points.map((v, i) => (i === d.node ? p : v))
       return { ...a, ...points[0], points }
     }
-    return { ...a, x: a.x + x, z: a.z + z, points: a.points.map((v) => ({ x: v.x + x, z: v.z + z })) }
+    const shifted = {
+      ...a,
+      x: a.x + x,
+      z: a.z + z,
+      points: a.points.map((v) => ({ x: v.x + x, z: v.z + z })),
+    }
+    return this.group.size || d.snap ? shifted : dock(shifted, this.world.items)
   }
   pan(i: World['camera'], dx: number, dy: number) {
     const c = this.world.camera
@@ -985,7 +1049,7 @@ export class Editor {
       }
       return
     }
-    if (d.mode === 'fit') d.snap = e.shiftKey
+    d.snap = e.shiftKey
     const dx = e.clientX - d.sx,
       dy = e.clientY - d.sy
     if (Math.hypot(dx, dy) > 4) d.moved = true
@@ -1128,6 +1192,7 @@ export class Editor {
         return
       }
       if (this.panel) {
+        this.restore()
         this.panel = ''
         this.redraw()
       } else if (this.options.focus) this.focus()
@@ -1149,9 +1214,10 @@ export class Editor {
       e.preventDefault()
     }
     if (e.key === 'Delete' || e.key === 'Backspace') this.remove()
-    if (e.key.toLowerCase() === 'r') {
-      if (this.item && building(this.item)) this.edit({ angle: (this.item.angle + 15) % 360 })
-      else this.rotation = (this.rotation + 15) % 360
+    if (!e.metaKey && !e.ctrlKey && ['r', 'q'].includes(e.key.toLowerCase())) {
+      const step = e.key.toLowerCase() === 'q' ? 90 : 15
+      if (this.item && building(this.item)) this.edit({ angle: (this.item.angle + step) % 360 })
+      else this.rotation = (this.rotation + step) % 360
     }
     if (e.key === '+' || e.key === '=') this.zoom(-0.15)
     if (e.key === '-') this.zoom(0.15)

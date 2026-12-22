@@ -1,3 +1,4 @@
+import { paints, bindWheel } from './paint'
 import { blank } from './landscape'
 import { defaultFit, entrance } from './context'
 import type { LineAction, Eraser } from './actions'
@@ -93,8 +94,13 @@ function inspector(a: Item, detail: boolean, e: Editor) {
         ['Shape', 'Roof', 'Base']
           .map((r) => btn(r, r + ' controls', undefined, `aria-pressed="${e.region === r}"`, r))
           .join('') +
+        (a.kind === 'Cottage'
+          ? btn('windows', 'Move or place windows', undefined, `aria-pressed="${e.windowTool}"`, 'Windows')
+          : '') +
+        btn('paint', 'Paint building', undefined, '', 'Paint') +
         (a.kind === 'Cottage' ? btn('extend', 'Extend', undefined, '', '+ Wing') : '') +
-        '</div>'
+        '</div>' +
+        (e.windowTool ? '<small>Drag an opening or click a bare wall to place a window.</small>' : '')
     return html
   }
   if (building(a)) {
@@ -121,6 +127,21 @@ function inspector(a: Item, detail: boolean, e: Editor) {
       html += select('form', 'Structure', a.form ?? 'House', ['House', 'Porch', 'Terrace', 'Ruin'])
     if (!tower && (!a.form || a.form === 'House'))
       html += toggle('chimney', 'Chimney', a.chimney) + toggle('passage', 'Archway', !!a.passage)
+    if (!tower && (!a.form || a.form === 'House') && a.lift < 1.8 && !a.passage && a.h >= 1.75) {
+      html += select('carve', 'Carve through', a.carve ?? 'None', ['None', 'Front', 'Side'])
+      if (a.carve)
+        html +=
+          range('cutOffset', 'Arch position', a.cutOffset ?? 0, -1, 1, 0.01) +
+          range(
+            'cutWidth',
+            'Arch width',
+            a.cutWidth ?? 1.86,
+            0.75,
+            Math.min(6, (a.carve === 'Front' ? a.w : a.d) - 0.65),
+            0.01,
+          ) +
+          range('cutHeight', 'Arch height', a.cutHeight ?? 2.14, 1.15, Math.min(6, a.h - 0.31), 0.01)
+    }
     html += `<label>Colours <span class="swatches">${(['wall', 'roof', 'shutters'] as const).map((k) => `<input type="color" title="${k}" aria-label="${k}" data-prop="${k}" value="${a[k]}">`).join('')}</span></label>`
     html +=
       '<label>Joinery <span class="swatches">' +
@@ -226,6 +247,7 @@ function panel(e: Editor) {
     w = e.world,
     p = e.panel
   let html = ''
+  if (p === 'Paint' && e.item) html = paints(e.item, e.paintKey)
   if (p === 'Worlds') {
     html = `<input type="text" aria-label="World name" data-prop="name" value="${escape(w.name)}" maxlength="32"><div class="worlds">${e.library.worlds.map((v, i) => btn('world' + i, escape(v.name), undefined, `aria-pressed="${w === v}"`)).join('')}</div>
  ${select('environment', 'Landscape', e.landscape, [...landscapes])}
@@ -274,7 +296,7 @@ function tools(e: Editor) {
  <div class="bottom left surface history">${btn('undo', 'Undo', 'undo', h.past.length ? '' : 'disabled')}${btn('redo', 'Redo', 'redo', h.future.length ? '' : 'disabled')}</div>
  <div class="bottom right surface">${btn('Controls', 'Controls', 'help')}</div>
  <div class="dock surface">${btn('close', 'Select', 'pointer', `aria-pressed="${!a}"`)}<i></i>${groups.map((ks, i) => btn('tool' + ks[0], ks[0], undefined, `aria-pressed="${!!a && ks.includes(a)}"`, `<span class="art" style="background-position:${((i % 4) * 100) / 3}% ${i < 4 ? 0 : 100}%"></span>`)).join('')}</div>
- ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${e.detail ? '' : e.opening === undefined ? gripHTML(e.item, e.region) : e.item.kind === 'Cottage' ? fittingHTML() : ''}<aside class="surface inspect ${!e.detail && e.opening === undefined && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail, e)}</aside>` : ''}`
+ ${a && !e.panel ? palette(e, a) : ''}${e.item && !e.panel ? `${e.detail || e.windowTool ? '' : e.opening === undefined ? gripHTML(e.item, e.region) : e.item.kind === 'Cottage' ? fittingHTML() : ''}<aside class="surface inspect ${!e.detail && e.opening === undefined && (building(e.item) || boundary(e.item)) ? 'compact' : ''}">${inspector(e.item, e.detail, e)}</aside>` : ''}`
 }
 function focus(e: Editor) {
   const c = e.options.clock
@@ -298,6 +320,7 @@ export function ui(e: Editor) {
       '<output id="crossing-hint" class="surface" hidden></output>' +
       (message ? `<output class="surface">${escape(message)}</output>` : '')
     // Place new handles synchronously so a quick second gesture hits its target.
+    bindWheel(main, e)
     e.controls()
     const b = main.querySelector('aside')
     if (b) {
@@ -336,13 +359,24 @@ export function ui(e: Editor) {
     if (t) t.textContent = display(o.clock)
   }
   const actions: Record<string, () => void> = {
+    paint: () => {
+      e.windowTool = false
+      e.paintKey = e.region === 'Roof' ? 'roof' : 'wall'
+      e.panel = 'Paint'
+    },
+    windows: () => {
+      e.windowTool = !e.windowTool
+    },
     Shape: () => {
+      e.windowTool = false
       e.region = 'Shape'
     },
     Roof: () => {
+      e.windowTool = false
       e.region = 'Roof'
     },
     Base: () => {
+      e.windowTool = false
       e.region = 'Base'
     },
     detach: () => e.edit({ support: undefined }),
@@ -479,7 +513,20 @@ export function ui(e: Editor) {
       k &&
       input.type === 'range' &&
       e.item &&
-      ['w', 'd', 'h', 'lift', 'angle', 'pitch', 'eaves', 'curve', 'thickness'].includes(k)
+      [
+        'w',
+        'd',
+        'h',
+        'lift',
+        'angle',
+        'pitch',
+        'eaves',
+        'curve',
+        'thickness',
+        'cutOffset',
+        'cutWidth',
+        'cutHeight',
+      ].includes(k)
     ) {
       const a = { ...e.item, [k]: +input.value }
       if (a.kind === 'Tower') a.d = a.w
@@ -530,7 +577,8 @@ export function ui(e: Editor) {
         if (v === 'Auto') delete bays[k.slice(3)]
         else bays[k.slice(3)] = v as 'Window'
         e.edit({ bays })
-      } else if (k === 'closed') e.edit({ closed: c })
+      } else if (k === 'carve') e.edit({ carve: v === 'None' ? undefined : (v as Item['carve']) })
+      else if (k === 'closed') e.edit({ closed: c })
       else if (k === 'passage') e.edit({ passage: c, lift: c ? Math.max(2.55, e.item.lift) : 0 })
       else if (k === 'lift') e.edit({ lift: n, passage: !!e.item.passage && n >= 1.8 })
       else if (k === 'form')

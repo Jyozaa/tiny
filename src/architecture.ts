@@ -1,3 +1,5 @@
+import { archCut, carve, inMouth } from './carve'
+import { roofEnds, valleys, gutters } from './docking'
 import type { OpeningAnchor } from './grips'
 import { dimensions, skin, courseBlocks, type Reveal } from './facade'
 import { landing, conflict } from './crossing'
@@ -327,7 +329,9 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
         Math.hypot(a.x - v.x, a.z - v.z) <
           Math.hypot(w, d) * 0.5 + Math.hypot(v.w, v.d) * 0.5 + e + v.eaves + 0.72,
     )
-    .map((v) => ({ v, top: f.base(v).y + v.h + (v.flat ? 0 : v.pitch) }))
+    .map((v) => ({ v, base: f.base(v).y, top: f.base(v).y + v.h + (v.flat ? 0 : v.pitch) }))
+  const cut = archCut(a)
+  const ends = roofEnds(a, y, near)
   const covered = (x: number, z: number, height: number, pad = 0.25) => {
     const pos = globalPoint(a, x, z)
     return near.some(({ v, top }) => {
@@ -428,6 +432,7 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
     const jetty =
       !tower &&
       !masonry &&
+      !(cut && !cut.across) &&
       a.finish === 'Timber' &&
       levels > 1 &&
       !(i % 2) &&
@@ -600,7 +605,7 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
             }
             b.box(0, high(0) - 0.06, z, width, 0.095, 0.119, oak)
           }
-        } else {
+        } else if (!(i === 0 ? ends.end : ends.start)) {
           b.part('infill' + i, masonry ? 'stone' : 'lime', 0.115)
           for (const m of [b, l]) m.place(jetty * Math.sin(t), 0, jetty * Math.cos(t), t)
           b.box(0, h - 0.028, z, width + 0.035, 0.11, 0.112, tone(oak, 0.8))
@@ -760,6 +765,7 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
         const xx = x * Math.cos(t) + (tower ? w * 0.5 : z) * Math.sin(t),
           zz = (tower ? d * 0.5 : z) * Math.cos(t) - x * Math.sin(t)
         // Test jambs and projecting shutters, not only the centre of a bay.
+        if (cut && v < cut.crown + 0.18 && inMouth(cut, i, x, fixture.half + 0.29)) continue
         const jambBlocked = (width: number) =>
           [-1, 0, 1].some((side) =>
             covered(xx + side * width * Math.cos(t), zz - side * width * Math.sin(t), v + 0.32, 0.09),
@@ -982,6 +988,14 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
       }
     }
   }
+  if (cut) {
+    carve(b, l, cut, bottom, sand, (masonry ? 0.101 : 0.029) + offset)
+    for (const side of [-1, 1])
+      for (let x = -cut.radius; x <= cut.radius + 0.2; x += 0.38) {
+        const z = (cut.depth / 2 + 0.48) * side
+        treads.push(cut.across ? globalPoint(a, z, -cut.center - x) : globalPoint(a, cut.center + x, z))
+      }
+  }
   // Batter the lower courses and their fittings as a single shell. Keep
   // the coping radius fixed, and leave the stair run in world units.
   if (tower)
@@ -1159,7 +1173,9 @@ export function architecture(a: Item, f: Field, auto = entrance(a, f)) {
     roof.place()
     const host = a.support ? near.find(({ v }) => v.id === a.support)?.v : undefined
     const seat = roofSeat(a, host, y, host ? f.base(host).y : 0)
-    pitched(a, roof, seat)
+    pitched(a, roof, seat, ends)
+    valleys(a, roof, ends)
+    gutters(a, y, near, roof)
     if (seat) {
       // A projecting verge just outside the host depth must terminate
       // on the same wall plane as the tiles within the host footprint.

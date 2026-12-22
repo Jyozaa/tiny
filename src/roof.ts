@@ -1,3 +1,4 @@
+import type { RoofEnds } from './docking'
 import { Batch, V, tone, color, type Vec } from './mesh'
 import { random, type Item } from './world'
 
@@ -30,11 +31,16 @@ export function clay(a: Item) {
 export function bow(a: Item, z: number) {
   return Math.min(0.127, a.d * 0.024) * Math.max(0, 1 - ((2 * z) / a.d) ** 2)
 }
-export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; x: number }) {
+export function pitched(
+  a: Item,
+  b: Batch,
+  seat?: { start: number; end: number; x: number },
+  ends: RoofEnds = {},
+) {
   const tile = clay(a)
   const run = a.w / 2 + a.eaves,
-    start = seat?.start ?? -a.d / 2 - a.eaves,
-    end = seat?.end ?? a.d / 2 + a.eaves,
+    start = seat?.start ?? ends.start?.edge ?? -a.d / 2 - a.eaves,
+    end = seat?.end ?? ends.end?.edge ?? a.d / 2 + a.eaves,
     length = end - start,
     middle = (end + start) / 2
   const peak = ridge(a)
@@ -68,6 +74,7 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
       }
       // A continuous timber bargeboard below the overhanging clay verge.
       for (const edge of [-1, 1]) {
+        if (edge < 0 ? ends.start : ends.end) continue
         b.box(
           peak + sign * reach * (u + t) * 0.5,
           (y0 + y1) * 0.5 - 0.018,
@@ -169,7 +176,7 @@ export function pitched(a: Item, b: Batch, seat?: { start: number; end: number; 
   for (let i = 0; i < cols; i++) {
     const z = start + i * step,
       next = i === cols - 1 ? end : z + step
-    if (!i || i === cols - 1) {
+    if ((!i && !ends.start) || (i === cols - 1 && !ends.end)) {
       const edge = i ? end : start
       b.part('finial' + (i ? 1 : -1), 'timber', 0.29)
       b.box(peak, a.h + a.pitch + 0.14, edge, 0.115, 0.53, 0.116, '#856544')

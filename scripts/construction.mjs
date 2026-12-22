@@ -70,6 +70,35 @@ const scenarios = {
     await plant('Tree', -6.37, 0.27)
     await stroke('Flowers', [2.9, 3.64], [4.1, 2.87])
   },
+  valley: async ({ house, stroke }) => {
+    await house(
+      -4,
+      -3.4,
+      4,
+      0.5,
+      { angle: 90, w: 3.9, d: 8, h: 3.4, pitch: 2.15 },
+      false,
+      'Orchard cottage',
+    )
+    await house(-1.84, 0.41, 1.84, 4.54, { pitch: 2.31 }, false, 'Clay cottage')
+    await stroke('Dirt', [0, 4.5], [0.5, 6.1], [1.8, 7.3])
+  },
+  arcade: async ({ house, stroke }) => {
+    await house(
+      -3.47,
+      -2,
+      3.47,
+      1.9,
+      { h: 4.15, pitch: 2.64, carve: 'Front', cutWidth: 2.14, cutHeight: 2.57, cutOffset: -0.21 },
+      false,
+      'Orchard cottage',
+    )
+    await stroke('Stone', [-0.45, -5.3], [-0.45, 2.3], [0.14, 4], [2.3, 6.4])
+  },
+  seam: async ({ house }) => {
+    await house(-2.1, -4, 2.1, 0, { w: 4.2, pitch: 2.5 }, false, 'Orchard cottage')
+    await house(-2.1, 0, 2.1, 4, { w: 4.2, pitch: 2.5 }, false, 'Orchard cottage')
+  },
   limits: async ({ house }) => {
     await house(-7, -2, -5, 2, { w: 1.8, d: 1.8, pitch: 6, profile: 'Offset', curve: 0.5, eaves: 0.08 })
     await house(-3, -1, 3, 2, { w: 6.8, d: 1.8, pitch: 0.45, profile: 'Hip', eaves: 0.8 })
@@ -248,6 +277,9 @@ async function construct(name) {
       bower: [-0.32, 0.34, -1, 'Morning'],
       ford: [0.46, 0.5, -1, 'Afternoon'],
       lane: [0.42, 0.32, -1, 'Afternoon'],
+      seam: [0.87, 0.48, -1, 'Afternoon'],
+      valley: [0.78, 0.64, 0, 'Afternoon'],
+      arcade: [0.17, 0.21, -1, 'Afternoon'],
       limits: [0.14, 0.38, 0, 'Afternoon'],
       terraces: [-0.34, 0.46, 0, 'Morning'],
       hillside: [-0.39, 0.31, -1, 'Morning'],
@@ -284,6 +316,9 @@ async function construct(name) {
         ford: 0,
         lane: 3,
         limits: 3,
+        seam: 2,
+        valley: 2,
+        arcade: 1,
         terraces: 4,
         hillside: 1,
         gatehouse: 3,
@@ -355,7 +390,7 @@ try {
     ...Object.keys(scenarios).filter(
       (k) =>
         process.argv.includes('--construct') ||
-        !['wings', 'bower', 'ford', 'terraces', 'limits', 'lane'].includes(k),
+        !['wings', 'bower', 'ford', 'terraces', 'limits', 'lane', 'seam', 'valley', 'arcade'].includes(k),
     ),
     'meadow',
   ]

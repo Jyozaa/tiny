@@ -1,5 +1,11 @@
 # Cottage review
 
+## Connected construction
+
+[Continuous ridge](joinery/after/seam.jpg) · [Perpendicular roofs](joinery/after/valley.jpg) · [Front view](joinery/after/valley-low.jpg) · [Carved gate](joinery/after/arcade.jpg) · [Playable saves](joinery/worlds)
+
+The inline pair reads as one long roof while retaining two dormers. The dark valley terminates at the lower eave of the host. Narrow or steep receiving roofs, oblique angles and hip intersections can still show independent trim. In the gate study, the first projecting floor hid the masonry arch. The revised front wall now frames the stone path through the whole building. Tests cast rays through both axes and into the solid shoulders. The gate cannot yet be sculpted into an arbitrary courtyard.
+
 ## Cottage styles and garden edges
 
 [Watch the 32-second build](cottage/study/play.mp4) · [Open the finished house](cottage/study/after/workshop.jpg) · [Import its save](cottage/study/worlds/workshop.json)

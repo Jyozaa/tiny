@@ -617,3 +617,59 @@ body[data-grabbing='height'] [data-size='height'] {
     border-right: 0;
   }
 }
+.zones {
+  flex-wrap: wrap;
+  max-width: min(410px, 84vw);
+}
+.compact small {
+  display: block;
+  max-width: 260px;
+  padding: 6px 0;
+}
+.targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.targets button {
+  font-size: 13px;
+  min-height: 30px;
+  padding: 3px 8px;
+  text-transform: capitalize;
+}
+.targets i {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid #0002;
+}
+.wheel {
+  position: relative;
+  width: min(193px, 43dvh);
+  aspect-ratio: 1;
+  margin: 18px auto;
+  border-radius: 50%;
+  background:
+    linear-gradient(rgb(0 0 0 / var(--shade)), rgb(0 0 0 / var(--shade))),
+    radial-gradient(closest-side, white, transparent),
+    conic-gradient(red, yellow, lime, cyan, blue, magenta, red);
+  box-shadow:
+    inset 0 1px 4px #35220435,
+    0 0 0 4px #fff9ef,
+    0 1px 7px 4px #70512229;
+  touch-action: none;
+  cursor: crosshair;
+}
+.wheel i {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px #38362a,
+    inset 0 0 0 1px #38362a;
+  pointer-events: none;
+}

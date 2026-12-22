@@ -42,3 +42,5 @@ On index-Bs_qmjSz.js, 79,747 intervals, 53.16 wall fps, 16.8 ms median, 33.6 p95
 ## Scope of the cottage style checkpoint
 
 Performance testing stopped at the user's request. The last AC control, collected before that change in scope, used the recovered bcc1ad8 build (index-CamT3eUf.js). Dense editing, sculpting and world changes measured 18.1, 33.7 and 73.3 ms p95 respectively, compared with 18.9, 33.6 and 72.8 ms on 84bf65e. These samples show similar results and do not establish a speedup. Both builds predate the new cottage palette, materials and garden edges. There are no timing claims for the style checkpoint.
+
+The roof, arch and paint checkpoint was checked with gameplay cases only. No new performance runs were requested or made.
